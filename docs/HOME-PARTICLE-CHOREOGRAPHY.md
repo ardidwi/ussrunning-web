@@ -87,3 +87,32 @@ non-homepage product source changed. No persistent data mutations, migrations,
 production email or deployment operations.
 Feature branch delivery only; main was not merged or pushed, and deployment/CI
 verification is not claimed.
+
+## Logo legibility pass (brand polish)
+
+Owner observation at 1280px: the USS letters formed, but particles filled the letter gaps and S
+counters, edges blurred and the ® became a blob. Changes, all homepage-only:
+
+- `particle-targets.ts`: the logo uses `sampleStratifiedMask` instead of random-with-replacement
+  sampling. Only solid pixels count (no anti-aliased fringe); a chamfer distance transform erodes the
+  mask so every target is at least ~1.5 formed-particle radii (converted through the projection scale)
+  inside the letters. 15% of particles (was 40%) form a blue-noise contour band (greedy dart throwing);
+  the rest sit on a jittered hex lattice kept clear of the contour points. Mask resolution is now
+  1024×384 desktop / 512×192 mobile. Logo targets are flat (z = 0). Output order is a seeded shuffle,
+  so transitions stay organic. Monas keeps the previous contour sampler unchanged.
+- The ® ring touches the final S, so it is cut out by a radius constant tied to `/public/uss-logo.png`
+  (`LOGO_REGISTERED_MARK`) and drawn crisp from the asset instead of as particles.
+- `particle-motion.ts` `logoHoldAmount()` ramps a "hold" in over the last 20% of assembly and out
+  over the first 20% of dispersal. While held, `ParticleField` removes positional jitter and alpha
+  twinkle, drops red accents, shrinks particles by 18%, flattens depth, and snaps each particle onto its
+  target once within 0.002 units, so the hold is pixel-still. Pointer disturbance is unchanged.
+- Legibility fallback (applied): during the hold only, the real logo is drawn beneath the particles at
+  20% opacity, with the ® at 62%. Without it, desktop particle coverage (~8% of the letter area)
+  read as a faint grey logo. Reduced motion shows the static crisp logo (92%) instead.
+  `data-particle-art` reports `off | underlay | crisp`.
+
+Evidence: `tests/home-logo-particles.test.mjs` (seeded: known gap regions in the real asset stay
+empty, every target is eroded, the ® is never particles, no clumps/holes) and
+`scripts/verify-home-motion.cjs` (strict 2px rendered-pixel containment > 97%). The "held logo keeps
+internal life" assertions were intentionally replaced by "held logo settles still"; Monas life checks
+are unchanged.

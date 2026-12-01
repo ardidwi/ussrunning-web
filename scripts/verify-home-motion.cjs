@@ -24,8 +24,8 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || path.join(process.
     await target.evaluate(p=>{const el=document.querySelector(".uss-motion-story");scrollTo({top:(el.offsetHeight-innerHeight)*p,behavior:"instant"});},progress);
     await target.waitForTimeout(wait);
   }
-  async function score(target,shape) {
-    return target.locator(".uss-motion-canvas").evaluate(async (canvas,shape)=>{
+  async function score(target,shape,reach=6) {
+    return target.locator(".uss-motion-canvas").evaluate(async (canvas,{shape,reach})=>{
       const image=new Image(); image.src=shape==="logo"?"/uss-logo.png":"/monas-hero.svg"; await image.decode();
       const rect=canvas.getBoundingClientRect(),w=rect.width,h=rect.height,mobile=innerWidth<=860;
       const cx=w*(mobile?.5:.73),cy=mobile?Math.min(240,Math.max(180,h*.28)):h*.5;
@@ -41,14 +41,14 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || path.join(process.
         const offset=(y*canvas.width+x)*4;
         if(rendered[offset+3]<60||rendered[offset]+rendered[offset+1]+rendered[offset+2]<270)continue;
         total++; let hit=false;
-        for(const dy of [-6,0,6])for(const dx of [-6,0,6]){
+        for(const dy of [-reach,0,reach])for(const dx of [-reach,0,reach]){
           const px=x+dx,py=y+dy;
           if(px>=0&&py>=0&&px<mask.width&&py<mask.height&&expected[(py*mask.width+px)*4+3]>45)hit=true;
         }
         if(hit)inside++;
       }
       return {ratio:inside/Math.max(1,total),pixels:total};
-    },shape);
+    },{shape,reach});
   }
   try {
     await page.goto(process.env.FE_BASE_URL||"http://localhost:3100",{waitUntil:"domcontentloaded"});
@@ -73,10 +73,14 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || path.join(process.
       ok(await field.getAttribute("data-particle-phase")==="FORMED","Logo hold reached without scroll");
       await page.screenshot({path:path.join(output,"02-uss-formed.png"),caret:"initial"});
     });
-    await check("Formed logo remains alive, and pointer disturbance stays readable",async()=>{
-      const before=await pixels();
-      await page.waitForFunction(snapshot => document.querySelector(".uss-motion-canvas").toDataURL() !== snapshot,before,{timeout:4000});
-      ok(before!==await pixels(),"Internal particle life continues in the held form");
+    // Brand polish spec: the formed logo hold is flat and still (no jitter/twinkle) so letter gaps stay legible.
+    await check("Formed logo settles still and legible, and pointer disturbance stays readable",async()=>{
+      const before=await pixels();await page.waitForTimeout(400);
+      ok(before===await pixels(),"Held logo has settled exactly on its targets (no jitter or twinkle)");
+      const strict=await score(page,"logo",2);
+      report.silhouettes.logoStrict=strict.ratio;
+      ok(strict.ratio>.97,`Particles stay inside the logo, gaps/counters empty: ${strict.ratio}`);
+      ok(await field.getAttribute("data-particle-art")==="underlay","Faint real-logo underlay and crisp ® only during the hold");
       const text=await page.locator(".uss-motion-copy h1").boundingBox();
       await page.mouse.move(1040,450);await page.waitForTimeout(250);
       ok(await field.getAttribute("data-particle-pointer")==="on","Fine pointer enables restrained disturbance");
@@ -91,6 +95,7 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || path.join(process.
       ok(await field.getAttribute("data-particle-phase")==="DISPERSING","Departure phase");
       await travel(.47);
       ok(await field.getAttribute("data-particle-phase")==="TRAVELING","Directional stream phase");
+      ok(await field.getAttribute("data-particle-art")==="off","Logo asset is not shown outside the hold");
       ok((await score(page,"logo")).ratio<formed.ratio-.2,"Material has left USS destinations");
       ok(await field.getAttribute("data-particle-generation")===generation,"Population buffer is retained");
       ok(await field.getAttribute("data-particle-count")===count,"Particles are not swapped for another layer");
@@ -130,7 +135,8 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || path.join(process.
     await check("Live reduced motion holds particle forms and disables pointer movement",async()=>{
       await page.emulateMedia({reducedMotion:"reduce"});
       await travel(.27,400);
-      ok((await score(page,"logo")).ratio>.75,"Reduced-motion logo uses particles");
+      ok((await score(page,"logo")).ratio>.75,"Reduced-motion logo reads");
+      ok(await field.getAttribute("data-particle-art")==="crisp","Reduced motion shows the static crisp logo");
       const before=await pixels();await page.mouse.move(1100,450);await page.waitForTimeout(250);
       ok(before===await pixels(),"No continuous or pointer motion");
       ok(await field.getAttribute("data-particle-pointer")==="off","Pointer remains off");
@@ -154,7 +160,8 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || path.join(process.
       await mobile.mouse.move(280,240);await mobile.waitForTimeout(250);
       ok(await canvas.getAttribute("data-particle-pointer")==="off","Touch/coarse pointers cannot disturb the field");
       const before=await canvas.evaluate(el=>el.toDataURL());await mobile.waitForTimeout(300);
-      ok(before!==await canvas.evaluate(el=>el.toDataURL()),"Mobile keeps internal particle motion");
+      ok(before===await canvas.evaluate(el=>el.toDataURL()),"Mobile logo hold settles still (brand polish spec)");
+      ok((await score(mobile,"logo",2)).ratio>.97,"Mobile logo gaps/counters stay empty");
       await mobile.screenshot({path:path.join(output,"mobile-uss.png"),caret:"initial"});
       await mobile.locator(".uss-hero-mobile-art").nth(1).evaluate(el => {
         const center=Math.min(240,Math.max(180,innerHeight*.28));
@@ -162,6 +169,8 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || path.join(process.
       });
       await mobile.waitForTimeout(1100);
       ok((await score(mobile,"monas")).ratio>.7,"Mobile monument uses the same particle language");
+      const monument=await canvas.evaluate(el=>el.toDataURL());await mobile.waitForTimeout(300);
+      ok(monument!==await canvas.evaluate(el=>el.toDataURL()),"Mobile monument keeps internal particle motion");
       ok(await mobile.locator(".uss-hero-mobile-art img").count()===0,"No static mobile replacement");
       ok(await mobile.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),"No mobile overflow");
       await mobile.screenshot({path:path.join(output,"mobile-monas.png"),caret:"initial"});
