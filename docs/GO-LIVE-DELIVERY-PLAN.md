@@ -116,7 +116,7 @@ flowchart LR
 | D2.6 | BE | Job pengiriman notifikasi: route `/api/jobs/notifications` dilindungi secret + Vercel Schedules | Email konfirmasi/waitlist/batal RSVP terkirim otomatis ≤ 5 menit; retry terbatas; status gagal terlihat | M |
 | D2.7 | FE | Antrian notifikasi di admin: lihat, kirim ulang, batalkan | Memakai action notifikasi yang ada | S |
 | D2.8 | FE | Overview admin dengan angka nyata | Jumlah member per status, event mendatang, antrian moderasi, notifikasi gagal | S |
-| D2.9 | FE | Modul Settings (minimal): template email, kontak & link sosial | Hanya `settings.manage`; perubahan teraudit; tidak ada rahasia di UI | M |
+| D2.9 | FE + BE | Modul Settings (minimal): template email, kontak & link sosial. Desain dan isi email mengikuti [EMAIL-DESIGN-BRIEF.md](EMAIL-DESIGN-BRIEF.md) (layout bersama, restyle T1/T4–T6, email welcome T2 baru) | Hanya `settings.manage`; perubahan teraudit; tidak ada rahasia di UI; kriteria §7 brief email lulus | M |
 | D2.10 | FE | Scanner check-in dipindah ke dalam `/admin` (route lama redirect) | Navigasi admin konsisten; izin tetap `events.manage` | S |
 
 **Exit Fase 2:** super admin mengelola semua akun & role tanpa SQL; email notifikasi terkirim otomatis.
@@ -275,7 +275,7 @@ Diperbarui 2026-11-27 oleh agent lead setelah integrasi wave 2 (Admin UI, Event 
 | D1.10 | Menunggu persetujuan Owner | Copy Join, Membership, Privacy. |
 | D2.1–D2.5, D2.7, D2.8, D2.10 | Kode di `main` (wave 2, deploy `e388baa`), menunggu migration 020–026 | Members, Roles, `members.read` terbatas (email disamarkan untuk admin, juga di daftar/CSV peserta), antrian foto, overview, peserta + CSV, antrian notifikasi, scanner di `/admin` + lookup Member ID. QA browser dengan fixture; belum diuji dengan sesi nyata. |
 | D2.6 | Kode di `main`, menunggu Owner | Job `/api/jobs/notifications` tiap 5 menit (Vercel Cron diterima saat deploy). Butuh `CRON_SECRET` (≥ 32 karakter) di Vercel, migration 021 dan D0.1 Resend. Saat ini route mengembalikan 503 (fail closed). |
-| D2.9 | Belum dimulai | Wave 3. |
+| D2.9 | Belum dimulai | Wave 3. Acuan desain email: [EMAIL-DESIGN-BRIEF.md](EMAIL-DESIGN-BRIEF.md) (2026-12-01). |
 | D3.1–D3.5, D3.8 | Kode di `main` (`6416748`), menunggu migration 023–024 + CORS bucket | Upload presigned + finalisasi server, media library, Story berbasis blok + editor, kategori/tag/byline, revalidasi tag, filter kategori `/stories`, guard DB 023 (referensi CMS tidak bisa ke avatar). Bucket butuh CORS PUT dari origin situs. |
 | D4.1 | Kode di `main`, menunggu migration 021 + kunci pass | Pass otomatis saat email konfirmasi diproses job. |
 | D3.6 | Kode di `main`, menunggu D0.2 | Halaman publik dari CMS tanpa data dummy; konten nyata tampil setelah migration diterapkan. |
