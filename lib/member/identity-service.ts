@@ -108,8 +108,10 @@ export async function reviewMemberAvatar(value: unknown) {
         reason.length > 240 || /[<>\u0000-\u001f\u007f]/.test(reason)))) {
     throw new IdentityError("PHOTO_REVIEW_INVALID");
   }
-  check((await saveReview(account.id, accountId, avatarId, decision, typeof reason === "string" ? reason.trim() : null))?.code);
-  return { status: decision };
+  const row = await saveReview(account.id, accountId, avatarId, decision, typeof reason === "string" ? reason.trim() : null);
+  check(row?.code);
+  const reviewedAt = row.reviewedAt == null ? null : new Date(row.reviewedAt).toISOString();
+  return { status: row.status ?? decision, reason: row.reason ?? null, outcome: row.outcome ?? "reviewed", reviewedAt };
 }
 
 export const { uploadOwnAvatar, lookupMember, lookupMemberById } = createMemberIdentityService(avatarStorage);

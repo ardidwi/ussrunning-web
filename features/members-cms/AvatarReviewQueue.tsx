@@ -5,10 +5,10 @@ import { useRouter } from "next/navigation";
 import { Badge, Button, EmptyState, Field, LinkButton, Textarea } from "@/components/ui";
 import { moderateMemberAvatar } from "@/lib/member/identity-actions";
 import type { AvatarQueueItem, AvatarQueuePage } from "@/lib/admin-users/user-types";
-import { PHOTO_MESSAGES, PHOTO_REASON_LIMITS, PHOTO_REJECTION_PRESETS, STATUS_LABELS, formatDate, isConflict, messageFor, reasonError } from "./model";
+import { PHOTO_MESSAGES, PHOTO_REASON_LIMITS, PHOTO_REJECTION_PRESETS, STATUS_LABELS, formatDate, isConflict, messageFor, reasonError, reviewNotice, type StoredReview } from "./model";
 
 type Review = (input: { accountId: string; avatarId: string; decision: "approved" | "rejected"; reason?: string }) =>
-  Promise<{ ok: true } | { ok: false; code: string }>;
+  Promise<{ ok: true; data?: StoredReview } | { ok: false; code: string }>;
 
 function QueueCard({ item, review, onDone }: { item: AvatarQueueItem; review: Review; onDone: (message: string) => void }) {
   const router = useRouter();
@@ -27,7 +27,7 @@ function QueueCard({ item, review, onDone }: { item: AvatarQueueItem; review: Re
     try {
       const result = await review({ accountId: item.accountId, avatarId: item.avatarId, decision,
         ...(decision === "rejected" ? { reason: reason.trim() } : {}) });
-      if (result.ok) onDone(decision === "approved" ? `Photo for ${item.name} approved.` : `Photo for ${item.name} rejected. The member is asked to upload a new photo.`);
+      if (result.ok) onDone(reviewNotice(item.name, decision, result.data));
       else setError({ code: result.code, message: messageFor(PHOTO_MESSAGES, result.code) });
     } catch {
       setError({ code: "NETWORK_ERROR", message: "We couldn't reach the server. Nothing was changed; try again." });

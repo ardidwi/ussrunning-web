@@ -188,6 +188,64 @@ test("staff moderation requires a reason, protects stale replacements and disabl
   assert.equal((await avatarRecord(member.id)).avatar_rejection_reason, null);
 });
 
+test("photo review: same result is a no-op, a changed rejection reason is an audited correction, replacements conflict", async () => {
+  const member = await fixture(), staff = await fixture("admin"), other = await fixture("admin");
+  actAs(member);
+  const image = await fixtureImage();
+  { const form = await payload(image); assert.equal((await identityResult(() => identity.uploadOwnAvatar(form))).ok, true); }
+  const avatarId = (await avatarRecord(member.id)).id;
+  const reviews = async () => (await query(`SELECT action,change_summary FROM uss.audit_logs
+    WHERE entity_id=$1 AND action LIKE 'member.avatar.review%' ORDER BY created_at,id`, [member.id]));
+  const review = input => identityResult(() => reviewMemberAvatar({ accountId: member.id, avatarId, ...input }));
+  actAs(staff);
+  const first = await review({ decision: "rejected", reason: "Use a well-lit photo." });
+  assert.equal(first.ok, true);
+  assert.equal(first.data.outcome, "reviewed");
+  assert.equal(first.data.status, "rejected");
+  assert.equal(first.data.reason, "Use a well-lit photo.");
+  assert.match(first.data.reviewedAt, /^\d{4}-\d{2}-\d{2}T/);
+  const [{ avatar_reviewed_at: stamped }] = await query("SELECT avatar_reviewed_at FROM uss.member_profiles WHERE account_id=$1", [member.id]);
+  // Identical status + reason: OK, no write, no audit, stored result returned.
+  const same = await review({ decision: "rejected", reason: "  Use a well-lit photo. " });
+  assert.equal(same.ok, true);
+  assert.deepEqual([same.data.outcome, same.data.status, same.data.reason, same.data.reviewedAt],
+    ["unchanged", "rejected", "Use a well-lit photo.", first.data.reviewedAt]);
+  const [{ avatar_reviewed_at: after }] = await query("SELECT avatar_reviewed_at FROM uss.member_profiles WHERE account_id=$1", [member.id]);
+  assert.equal(Date.parse(after), Date.parse(stamped));
+  assert.equal((await reviews()).length, 1);
+  // Another moderator re-rejects with a different reason: corrected and audited as a correction.
+  actAs(other);
+  const corrected = await review({ decision: "rejected", reason: "Face must be clearly visible." });
+  assert.equal(corrected.ok, true);
+  assert.deepEqual([corrected.data.outcome, corrected.data.status, corrected.data.reason],
+    ["reason_corrected", "rejected", "Face must be clearly visible."]);
+  assert.equal((await avatarRecord(member.id)).avatar_rejection_reason, "Face must be clearly visible.");
+  const log = await reviews();
+  assert.equal(log.length, 2);
+  assert.equal(log[1].action, "member.avatar.review_reason_corrected");
+  assert.equal(log[1].change_summary.previousReason, "Use a well-lit photo.");
+  assert.equal(log[1].change_summary.reason, "Face must be clearly visible.");
+  // Approval after rejection is a real review; approving again is unchanged.
+  assert.equal((await review({ decision: "approved" })).data.outcome, "reviewed");
+  const again = await review({ decision: "approved" });
+  assert.deepEqual([again.data.outcome, again.data.status, again.data.reason], ["unchanged", "approved", null]);
+  assert.equal((await reviews()).length, 3);
+  // Member replaces the photo while two moderators hold the old card: both conflict, neither writes.
+  actAs(member);
+  { const form = await payload(image); assert.equal((await identityResult(() => identity.uploadOwnAvatar(form))).ok, true); }
+  actAs(staff);
+  const stale = await Promise.all([review({ decision: "rejected", reason: "Old photo reason." }), (actAs(other), review({ decision: "approved" }))]);
+  assert.deepEqual(stale.map(result => result.code), ["AVATAR_CONFLICT", "AVATAR_CONFLICT"]);
+  assert.equal((await reviews()).length, 3);
+  assert.equal((await avatarRecord(member.id)).avatar_status, "approved");
+  // Unauthorized and invalid requests are refused before any write.
+  actAs(member);
+  assert.equal((await review({ decision: "approved" })).code, "INSUFFICIENT_PERMISSION");
+  actAs(staff);
+  assert.equal((await review({ decision: "rejected", reason: "<b>x</b> bad" })).code, "PHOTO_REVIEW_INVALID");
+  assert.equal((await reviews()).length, 3);
+});
+
 test("scanner authorizes staff, isolates DTO, and audits hits and misses without barcode values", async () => {
   const member = await fixture(), staff = await fixture("admin");
   actAs(member);
