@@ -21,10 +21,10 @@ This test proves **delivery readiness**. **Configuration readiness** is checked 
 
 | # | Precondition | Needed for |
 | --- | --- | --- |
-| P1 | A production deployment **created after** the env change (the deployment live on 2026-12-01, `a955c7f`, was built before `RESEND_API_KEY`/`EMAIL_FROM_*`/`APP_BASE_URL` were set and does not have them). The next main push (brand polish) satisfies this; or an owner-approved redeploy. | All |
+| P1 | The handoff records `a96fb07` deployed READY after configuration. GitHub shows Vercel success for that SHA and the live join page emits the apex canonical URL. Vercel environment metadata and Resend API key authorization were unavailable to recheck from the takeover session. | All |
 | P2 | Canonical host decided and aligned (see §5): today `ussrunning.com` 308-redirects to `www.ussrunning.com` while `APP_BASE_URL` is the apex. | All links, auth cookies, canonical URLs |
-| P3 | Neon Auth trusted origins / redirect URLs include the canonical production host (and the other host if both stay reachable). Owner checks in the Neon console. | Sign-up, sign-in, password reset |
-| P4 | Neon backup branch + `db:migrate --status`, then migrations 010–027 applied (owner-approved D0.2). Signup/verification/resend only need 001–009 (already applied); the rest need 017, 020, 021 and later. | T2, T4–T6, pass |
+| P3 | The inspected Neon Auth branch lists both production hosts. Confirm that Production uses that branch and exercise authenticated cookie attributes and callback continuity with an approved test account. | Sign-up, sign-in, password reset |
+| P4 | Neon backup branch + `db:migrate --status`, then migrations 010–027 applied (owner-approved D0.2). Current signup provisioning calls the migration 027 routine. Apply and verify the runtime grants before running E1–E2. The verified live ledger stopped at 009 on the inspected branch. | Signup, verification/resend, T2, T4–T6, pass |
 | P5 | `CRON_SECRET` (≥ 32 chars) set in Vercel Production — **owner activation**. Until then `/api/jobs/notifications` returns 503 and no notification email is sent. | T2, T4–T6, pass |
 | P6 | `EVENT_PASS_TOKEN_KEYS` + `EVENT_PASS_TOKEN_KEY_ID` set (D0.4). Without them T4 is sent without the pass link. | Event pass |
 | P7 | Storage + bucket CORS (D0.3) for the onboarding photo, so the member reaches "complete" for pass eligibility. | Event pass |
@@ -60,13 +60,14 @@ Check SPF/DKIM/DMARC = pass in "Show original" (Gmail) for each provider.
 ## 5. Domain findings to resolve before E1 (agent audit, 2026-12-01)
 
 - `http://ussrunning.com` → 308 `https://ussrunning.com/` → 308 `https://www.ussrunning.com/`. HSTS is sent. `www` serves 200 with a valid Let's Encrypt certificate for `www.ussrunning.com` (expires 2027-03-01).
-- `APP_BASE_URL` is the **apex**, but Vercel makes **www** the primary host. Effects after the next deploy:
+- The live join page emits the **apex** canonical URL, and **www** serves the page. Current effects:
   - every email link and the canonical/OG URL point at the apex and take one extra redirect (fragments such as `#token=` survive the 308, so verification still works);
-  - Neon Auth sessions are host-only cookies on `www`; a callback to the apex is redirected to `www` before the cookie is read, which works but must be listed in Neon Auth trusted origins;
+  - the inspected Neon Auth branch lists both hosts. Anonymous `/api/auth/get-session` returned 200 without issuing a session cookie, so live cookie attributes and callback continuity still need an authenticated check;
   - SEO canonical points at a redirecting URL.
-- **Recommendation (owner decision):** since the official domain is `https://ussrunning.com`, make the apex the primary domain in Vercel (redirect `www → apex`, 308) so it matches `APP_BASE_URL`. The alternative is `APP_BASE_URL=https://www.ussrunning.com`. Either way, add the chosen host (and the redirecting one) to Neon Auth trusted domains, then redeploy.
+- **Recommendation (owner decision):** since the official domain is `https://ussrunning.com`, make the apex the primary domain in Vercel (redirect `www → apex`, 308) so it matches `APP_BASE_URL`. The alternative is `APP_BASE_URL=https://www.ussrunning.com`. Confirm the production Auth branch trusts both hosts, then redeploy after the approved canonical-host change.
+- The sending subdomain publishes Resend DKIM and SPF TXT records. A public DNS TXT lookup found no DMARC policy at `_dmarc.ussrunning.com`. Confirm DMARC policy and verify inbox-level SPF, DKIM and DMARC alignment during E0.
 - Same-origin checks (`/api/member/data-export` Origin/Sec-Fetch-Site) compare against the request host, so they work on whichever host serves the page.
 
 ## 6. Exit
 
-D0.1 is **done** when E0–E2 pass on all three providers in the inbox. D2.6/D2.9 email acceptance is done when E4–E8 pass and the owner approves the copy. Record results (dates, provider, inbox/spam, minutes) in ENGINEERING-ROADMAP.md.
+D0.1 owner configuration is complete. Delivery acceptance requires E0–E2 to pass on all three providers in the inbox. D2.6/D2.9 email acceptance is done when E4–E8 pass and the owner approves the copy. Record results (dates, provider, inbox/spam, minutes) in ENGINEERING-ROADMAP.md.

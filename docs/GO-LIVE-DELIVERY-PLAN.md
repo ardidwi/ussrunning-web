@@ -264,12 +264,14 @@ Diperbarui 2026-12-01 oleh agent lead setelah remediasi audit P2 (Fase D) dan ko
 
 | ID | Status | Catatan |
 | --- | --- | --- |
-| D0.1 | Konfigurasi Owner selesai (2026-12-01); menunggu integrasi + uji email nyata | Resend workspace `ussrunning` (Tokyo), domain kirim `mail.ussrunning.com` (DNS terverifikasi), pengirim `USS Running <no-reply@mail.ussrunning.com>`, click/open tracking mati. Vercel Production memiliki `RESEND_API_KEY`, `EMAIL_FROM_ADDRESS`, `EMAIL_FROM_NAME` (sensitive, nilai tidak dibaca agent) dan `APP_BASE_URL=https://ussrunning.com`. **Belum aktif di situs:** deployment live `a955c7f` dibuat sebelum env diset; berlaku pada deploy production berikutnya. Temuan domain: apex 308 → `www`, padahal `APP_BASE_URL` = apex — keputusan Owner (lihat [EMAIL-ACCEPTANCE-TEST.md §5](EMAIL-ACCEPTANCE-TEST.md)). Kesiapan pengiriman dibuktikan lewat uji E0–E2 (butuh persetujuan terpisah). |
+| D0.1 | Konfigurasi Owner selesai (2026-12-01); pengiriman email belum terverifikasi | Resend: workspace `ussrunning`, domain `mail.ussrunning.com`, pengirim `USS Running <no-reply@mail.ussrunning.com>`, click/open tracking dimatikan menurut Owner. Konfigurasi Vercel Production dicatat pada `a96fb07`. SPF/DKIM terpublikasi. Domain apex mengarah ke `www`, sementara canonical yang dihasilkan situs memakai apex. Penyelarasan host dan uji E0–E2 tetap menunggu Owner. [Uji penerimaan email](EMAIL-ACCEPTANCE-TEST.md). |
 | D0.2–D0.4 | Menunggu Owner | migration 010–027 di Neon (urutan wajib; 027 lalu deploy lalu ulang `runtime-grants.sql`; runner menolak riwayat bukan prefiks), `CRON_SECRET`, CORS bucket, bucket storage + env, kunci event pass. Tidak ada migration atau perubahan env yang dijalankan agent. |
 | D0.5 | Kode di `main` | `npm run admin:bootstrap`; test PGlite termasuk penolakan saat super_admin aktif sudah ada. Butuh migration 020 + operator untuk dijalankan. |
 | D0.6 | Kode di `main` | Kode lama dihapus termasuk `lib/session.ts` dan `app/dashboard/actions.ts`; `signOut` pindah ke `lib/auth/flow-actions.ts`. Sisa referensi `public.*` hanya guard baca di `lib/auth/legacy-cutover.ts`. Drop tabel `public.*` tetap migration terpisah dengan persetujuan. |
 | D0.7 | Kode di `main` | Redirect tanpa sesi via `proxy.ts`, shell `/admin` bermerek, format tahun. |
-| D0.8–D0.10 | Belum dimulai | |
+| D0.8 | Berjalan | ESLint flat config dan perbaikan lint ada pada cabang lokal `local/tooling` (`5acec99`); lint CI dan Playwright menyusul setelah Brand Polish. |
+| D0.9 | Kode di `main` | Kebijakan K-07 tercatat di AGENTS.md §26. |
+| D0.10 | Menunggu Owner | Uji E0–E2 membutuhkan persetujuan pengiriman dan inbox uji. |
 | D1.1–D1.5 | Kode di `main`, menunggu D0.2/D0.3 | Avatar private + URL bertanda tangan, K-01, K-02, guard `PROFILE_INCOMPLETE`, `members.lookup` admin/super admin. Fitur menampilkan state "unavailable" sampai migration 020 dan storage aktif. |
 | D1.6 | Kode di `main` (`767b661`), menunggu migration 026 | Export JSON milik sendiri, lifecycle permintaan hapus + antrian super admin, eksekusi teraudit. Periode retensi dan teks Privacy menunggu persetujuan Owner ([DATA-RETENTION.md](DATA-RETENTION.md)). Hapus user Neon Auth masih manual. |
 | D1.7–D1.9, D1.11 | Kode di `main`, QA HP fisik tertunda | QA browser Chromium 320–1440px lulus; uji kamera/unduh di iOS Safari & Android Chrome masih gerbang launch. |
@@ -281,5 +283,5 @@ Diperbarui 2026-12-01 oleh agent lead setelah remediasi audit P2 (Fase D) dan ko
 | D4.1 | Kode di `main`, menunggu migration 021 + kunci pass | Pass otomatis saat email konfirmasi diproses job. |
 | D3.6 | Kode di `main`, menunggu D0.2 | Halaman publik dari CMS tanpa data dummy; konten nyata tampil setelah migration diterapkan. |
 | D3.7 | Kode di `main` | Metadata per halaman (termasuk `/join`, `/membership`, `/privacy`), OG image, sitemap, robots, ikon, 404, redirect `/events`. Uji preview share WhatsApp/IG tertunda. |
-| Audit P2-1..P2-8 | Kode di `main` (`92a8075`), menunggu migration 027 + staging | Semua 8 temuan P2 audit identitas independen diperbaiki (detail di roadmap). P2-3: hak role runtime dipersempit; perlu verifikasi di staging. P2-6: copy Privacy menunggu persetujuan Owner. |
-| D4.2–D4.5, D5.x | Belum dimulai | D4.2, D4.3, D5.1, D5.3, D5.4, D5.5 dijadwalkan di wave 3. |
+| Audit P2-1..P2-8 | Kode di `main` (`92a8075`), menunggu migration 027 + staging | 027 tercatat di Git. Ledger Neon yang diperiksa berhenti di 009 dan belum memiliki `uss.ensure_member_role(uuid)`. Verifikasi hak EXECUTE dan pembatasan DML role runtime dilakukan setelah rehearsal dan penerapan grant. Copy Privacy menunggu persetujuan Owner. |
+| D4.2–D4.5, D5.x | Pekerjaan Wave 3 dan gerbang Owner masih terbuka | D4.2, D4.3, D5.1, D5.3, D5.4, D5.5 dijadwalkan di wave 3. D5.8: HTTPS/HSTS dan redirect terverifikasi, penyelarasan canonical dan bukti DMARC masih terbuka. |
