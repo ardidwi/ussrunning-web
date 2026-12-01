@@ -115,14 +115,25 @@ export function MemberScanner({ lookup = lookupMemberBarcode, lookupById = looku
         ) : (
           <section ref={announcement} tabIndex={-1} aria-label="Scan result">
             {result.ok ? (
-              <div className="uss-card-identity">
-                {result.data.photo && <img className="uss-card-avatar" src={result.data.photo} alt="" width="84" height="84" referrerPolicy="no-referrer" />}
-                <div>
-                  <h2>{result.data.name}</h2>
-                  <p>{result.data.memberId}</p>
-                  <p>Account status: {result.data.status.replaceAll("_", " ")}</p>
+              <>
+                <div className="uss-card-identity">
+                  {result.data.photo
+                    ? <img className="uss-card-avatar" src={result.data.photo} alt="" width="84" height="84" referrerPolicy="no-referrer" />
+                    : <span className="uss-card-avatar uss-scanner-no-photo" aria-hidden="true">?</span>}
+                  <div>
+                    <h2>{result.data.name}</h2>
+                    <p>{result.data.memberId}</p>
+                    <p>Account status: {result.data.status.replaceAll("_", " ")}</p>
+                  </div>
                 </div>
-              </div>
+                {/* AUDIT P2-7: no photo (none on file, rejected, or storage unavailable) is never a silent pass. */}
+                {!result.data.photo && (
+                  <p className="uss-scanner-photo-note" role="note">
+                    <strong>Photo unavailable — verify the member another way.</strong> Ask for a photo ID or confirm details
+                    only the member would know before admitting them.
+                  </p>
+                )}
+              </>
             ) : blocked ? <ServiceFeedback code={result.code} returnTo="/admin?module=member-scanner" />
               : <p role="alert">{scannerErrors[result.code]}</p>}
             {remaining > 0 && <p>Try again in {remaining} seconds.</p>}

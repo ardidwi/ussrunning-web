@@ -292,3 +292,22 @@ test("late camera permission resolution cannot retain a stream after unmount", (
     assert.equal(stats().stopped, 1);
     assert.equal(video.srcObject, null);
   }));
+
+// AUDIT P2-7: source-level guards; behaviour is exercised by scripts/verify-member-identity-browser.cjs.
+test("member scanner shows explicit guidance when a lookup has no photo, without widening the DTO", async () => {
+  const { readFileSync } = await import("node:fs");
+  const scanner = readFileSync("features/member-scanner/MemberScanner.tsx", "utf8");
+  assert.match(scanner, /!result\.data\.photo && \(/);
+  assert.match(scanner, /Photo unavailable — verify the member another way\./);
+  const types = readFileSync("lib/member/identity-types.ts", "utf8");
+  assert.match(types, /MembershipLookup = \{ photo: string \| null; name: string; memberId: string; status: AccountStatus \}/);
+});
+test("avatar conflict recovers in place instead of asking for a full reload", async () => {
+  const { readFileSync } = await import("node:fs");
+  const editor = readFileSync("features/member-onboarding/AvatarEditor.tsx", "utf8");
+  assert.doesNotMatch(editor, /Reload the page/);
+  assert.doesNotMatch(editor, /location\.reload/);
+  assert.match(editor, /Update profile and save photo/);
+  assert.match(editor, /const latest = await readVersion\(\)/);
+  assert.match(editor, /setConflict\(false\);\s*setCrop\(initialCrop\)/);
+});

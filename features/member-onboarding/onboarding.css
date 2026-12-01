@@ -20,21 +20,40 @@
   min-width: 0;
 }
 
+/* AUDIT P2-7: the native "No file chosen" text truncates at 320px. Hide it (font-size 0) and make the picker
+   button fill the row; the selected file name is rendered below in wrapping text (.uss-avatar-filename). */
 .uss-avatar-inputs input {
   width: 100%;
   min-height: 44px;
   max-width: 100%;
+  font-size: 0;
+  color: transparent;
 }
 
 .uss-avatar-inputs input::file-selector-button {
+  width: 100%;
   min-height: 44px;
-  margin-inline-end: 0.65rem;
+  margin: 0;
   padding: 0 0.75rem;
   border: 1px solid var(--uss-border);
   background: var(--uss-surface);
   color: var(--uss-text);
   font: inherit;
+  font-size: 1rem;
   cursor: pointer;
+}
+
+.uss-avatar-filename {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.uss-scanner-photo-note {
+  margin-top: 1rem;
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--uss-border);
+  border-inline-start-width: 4px;
+  overflow-wrap: anywhere;
 }
 
 .uss-avatar-range input {
