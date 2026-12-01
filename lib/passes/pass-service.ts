@@ -14,10 +14,18 @@ function check(code:string) {
  if(code==='INSUFFICIENT_PERMISSION') throw new AuthorizationError('INSUFFICIENT_PERMISSION');
  if(code!=='OK') throw new PassError(code as PassCode);
 }
+/**
+ * Error precedence (AUDIT P2-2): eligibility codes from the locked SQL decision (PROFILE_INCOMPLETE,
+ * EVENT_PASS_NOT_ELIGIBLE, REVOKED, ...) always win over signing-configuration errors. When no signing
+ * candidate can be built, issuance still runs the same decision but can never insert (fail-closed), and the
+ * configuration error is raised only for an eligible registration without an already-issued pass.
+ */
 async function card(value:unknown,managed:boolean,issue:boolean):Promise<EventPassDTO> {
  const a=await actor(managed),v=reference(value);
- const result=await passTransaction({actorId:a.id,managed,...v,mode:issue?'issue':'read',candidate:issue?candidate(v.eventId,v.registrationId):undefined});
- check(result.code);if(!result.data) throw new PassError('EVENT_PASS_UNAVAILABLE');
+ let signing:ReturnType<typeof candidate>|undefined,configError:PassError|undefined;
+ if(issue){try{signing=candidate(v.eventId,v.registrationId);}catch(error){if(!(error instanceof PassError)) throw error;configError=error;}}
+ const result=await passTransaction({actorId:a.id,managed,...v,mode:issue?'issue':'read',candidate:signing});
+ check(result.code);if(!result.data) throw configError??new PassError('EVENT_PASS_UNAVAILABLE');
  return present(result.data);
 }
 export async function issueOwnPass(value:unknown) { return passOperation(()=>card(value,false,true)); }
@@ -31,7 +39,11 @@ export async function revokeManagedPass(value:unknown) {
   return {id:r.data.id,registrationId:r.data.registrationId,eventId:r.data.eventId,status:'revoked' as const,revokedAt:r.data.revokedAt,reason:r.data.revokedReason};
  });
 }
-/** Protected backend lookup only. This is NOT check-in authorization or an attendance write. */
+/**
+ * Protected backend lookup only. This is NOT check-in authorization or an attendance write.
+ * Product decision (AUDIT P2-2, owner may revisit): resolution deliberately does not apply the profile-completion
+ * predicate, so a pass issued before a later photo rejection stays resolvable at staff check-in.
+ */
 export async function resolveManagedPass(value:unknown):Promise<PassResolution> {
  return passOperation(async()=>{
   const a=await actor(true),v=resolution(value),r=await passTransaction({actorId:a.id,managed:true,eventId:v.eventId,lookupHash:v.hash,mode:'resolve'});
