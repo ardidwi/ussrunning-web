@@ -46,8 +46,8 @@ export function formatBytes(bytes: number) { return bytes >= 1048576 ? `${(bytes
 const KIND: Record<MediaUsage["kind"], string> = { story: "Story", gallery: "Gallery", event: "Event", partner: "Partner", site_content: "Website" };
 export function usageLabel(u: MediaUsage) { return `${KIND[u.kind]} · ${u.role.replace(/_/g, " ")}`; }
 export function usageHref(u: MediaUsage) {
-  const module = { story: "stories", gallery: "gallery", event: "events", partner: "partners", site_content: "content" }[u.kind];
-  return u.kind === "site_content" ? `/admin?module=${module}` : `/admin?module=${module}&view=edit&id=${encodeURIComponent(u.entityId)}`;
+  const moduleId = { story: "stories", gallery: "gallery", event: "events", partner: "partners", site_content: "content" }[u.kind];
+  return u.kind === "site_content" ? `/admin?module=${moduleId}` : `/admin?module=${moduleId}&view=edit&id=${encodeURIComponent(u.entityId)}`;
 }
 export function mediaMessage(code: string): string {
   const m: Record<string, string> = {

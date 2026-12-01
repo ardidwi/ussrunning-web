@@ -13,7 +13,7 @@ function Metric<T>({ title, metric, render, href, linkLabel }: {
     <article className="uss-member-panel uss-admin-metric" aria-labelledby={`metric-${title}`}>
       <h2 id={`metric-${title}`}>{title}</h2>
       {metric.state === "ok" ? render(metric.value) : (
-        <p className="uss-admin-unavailable" role="status">Unavailable. This data source isn't ready in this environment (pending migration or service outage).</p>
+        <p className="uss-admin-unavailable" role="status">Unavailable. This data source isn&apos;t ready in this environment (pending migration or service outage).</p>
       )}
       <LinkButton href={href} variant="text">{linkLabel} ↗</LinkButton>
     </article>

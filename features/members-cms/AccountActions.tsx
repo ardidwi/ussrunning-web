@@ -99,7 +99,7 @@ export function AccountActions({
       {canManageUsers && (
         <section aria-labelledby="account-status-actions">
           <h2 id="account-status-actions">Account status.</h2>
-          {isSelf ? <p className="uss-admin-muted">You can't change the status of your own account.</p>
+          {isSelf ? <p className="uss-admin-muted">You can&apos;t change the status of your own account.</p>
             : member.roles.includes("super_admin") ? <p className="uss-admin-muted">Super admin accounts are protected. Revoke the super admin role before changing status.</p>
               : !operations.length ? <p className="uss-admin-muted">No status change applies to this account.</p>
                 : <div className="uss-admin-button-row">{operations.map(operation => (
@@ -112,7 +112,7 @@ export function AccountActions({
         <section aria-labelledby="account-role-actions">
           <h2 id="account-role-actions">Roles.</h2>
           <p className="uss-admin-muted">Every account keeps the member role. Admin and super admin are granted on top.</p>
-          {isSelf ? <p className="uss-admin-muted">You can't change your own roles. Ask another super admin.</p> : (
+          {isSelf ? <p className="uss-admin-muted">You can&apos;t change your own roles. Ask another super admin.</p> : (
             <div className="uss-admin-button-row">
               {elevated.map(role => member.roles.includes(role)
                 ? <Button key={role} variant="danger" onClick={() => open({ kind: "role", operation: "revoke", role })}>Revoke {ROLE_LABELS[role]}</Button>

@@ -39,7 +39,6 @@ export function reasonError(value: string, limits: { min: number; max: number } 
   const text = value.trim();
   if (text.length < limits.min) return `Write a reason of at least ${limits.min} characters. It is kept in the audit history.`;
   if (value.length > limits.max) return `Keep the reason under ${limits.max} characters.`;
-  // eslint-disable-next-line no-control-regex
   if (/[<>\u0000-\u001f\u007f]/.test(value)) return "Use plain text without < > or control characters.";
   return null;
 }

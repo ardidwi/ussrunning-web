@@ -21,6 +21,7 @@ export function BrandedQrCode({
   const configKey = JSON.stringify(branding ?? {});
   useEffect(() => {
     let cancelled = false;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- clears the previous render before the async QR render for the new value starts; cancellation is owned by this effect.
     setResult(null);
     setError(false);
     setFailedLogos([]);
@@ -47,7 +48,7 @@ export function BrandedQrCode({
       {!result ? (
         error ? (
           <div role="alert">
-            <p>We couldn't render the QR.</p>
+            <p>We couldn&apos;t render the QR.</p>
             <Button
               variant="secondary"
               onClick={() => setAttempt((n) => n + 1)}

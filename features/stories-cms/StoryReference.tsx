@@ -23,8 +23,11 @@ const taxonomy: TaxonomyLists & { truncated: boolean } = { truncated: false,
   tags: [{ id: "66666666-6666-4666-8666-666666666661", name: "Night run", slug: "night-run", version: 1, usageCount: 2, updatedAt: now }],
   bylines: [{ id: "77777777-7777-4777-8777-777777777771", name: "Fictional Editor", slug: "fictional-editor", roleTitle: "Editor", isActive: true, version: 1, usageCount: 0, updatedAt: now }] };
 /** Development-only visual/interaction fixture; no production session, writes or MediaAsset storage. */
-export default function StoryReference({ scenario = "draft", view = "edit" }: { scenario?: string; view?: string }) {
+export default function StoryReference(props: { scenario?: string; view?: string }) {
   if (process.env.NODE_ENV !== "development") return null;
+  return <StoryReferenceFixture {...props} />;
+}
+function StoryReferenceFixture({ scenario = "draft", view = "edit" }: { scenario?: string; view?: string }) {
   const [current, setCurrent] = useState<EditorStory>(() => ({ ...base, status: scenario === "published" ? "published" : scenario === "scheduled" ? "scheduled" : scenario === "archived" ? "archived" : "draft", publishAt: scenario === "scheduled" ? "2026-12-01T11:00:00Z" : null, publishedAt: scenario === "published" ? now : null, cover: scenario === "media-unavailable" ? unavailableMedia : scenario === "no-cover" ? null : media, coverMediaId: scenario === "no-cover" ? null : scenario === "media-unavailable" ? unavailableMedia.id : media.id }));
   const [createRequests, setCreateRequests] = useState(0);
   const snapshot = { roles: ["admin" as const], permissions: ROLE_PERMISSIONS.admin, displayName: "Fictional CMS reviewer" };
