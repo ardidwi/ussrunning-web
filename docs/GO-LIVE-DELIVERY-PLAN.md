@@ -260,11 +260,12 @@ Kirim langsung ke main setelah gerbang §2 lulus; jangan push branch.
 
 ## 10. Status deliverable
 
-Diperbarui 2026-12-01 oleh agent lead setelah integrasi wave 2 dan remediasi audit P2 (Fase D). "Kode di `main`" berarti lulus gerbang §2 secara lokal dan sudah ter-deploy; deliverable baru dianggap **selesai** bila kriteria selesai di §4 terpenuhi di lingkungan live. Bukti lengkap ada di [ENGINEERING-ROADMAP.md](ENGINEERING-ROADMAP.md#lead-integration-log--go-live-lanes).
+Diperbarui 2026-12-01 oleh agent lead setelah remediasi audit P2 (Fase D) dan konfigurasi Resend oleh Owner (D0.1). "Kode di `main`" berarti lulus gerbang §2 secara lokal dan sudah ter-deploy; deliverable baru dianggap **selesai** bila kriteria selesai di §4 terpenuhi di lingkungan live. Bukti lengkap ada di [ENGINEERING-ROADMAP.md](ENGINEERING-ROADMAP.md#lead-integration-log--go-live-lanes).
 
 | ID | Status | Catatan |
 | --- | --- | --- |
-| D0.1–D0.4 | Menunggu Owner | Resend/DNS, migration 010–027 di Neon (urutan wajib; 027 lalu deploy lalu ulang `runtime-grants.sql`; runner menolak riwayat bukan prefiks), `CRON_SECRET`, CORS bucket, bucket storage + env, kunci event pass. Tidak ada migration atau perubahan env yang dijalankan agent. |
+| D0.1 | Konfigurasi Owner selesai (2026-12-01); menunggu integrasi + uji email nyata | Resend workspace `ussrunning` (Tokyo), domain kirim `mail.ussrunning.com` (DNS terverifikasi), pengirim `USS Running <no-reply@mail.ussrunning.com>`, click/open tracking mati. Vercel Production memiliki `RESEND_API_KEY`, `EMAIL_FROM_ADDRESS`, `EMAIL_FROM_NAME` (sensitive, nilai tidak dibaca agent) dan `APP_BASE_URL=https://ussrunning.com`. **Belum aktif di situs:** deployment live `a955c7f` dibuat sebelum env diset; berlaku pada deploy production berikutnya. Temuan domain: apex 308 → `www`, padahal `APP_BASE_URL` = apex — keputusan Owner (lihat [EMAIL-ACCEPTANCE-TEST.md §5](EMAIL-ACCEPTANCE-TEST.md)). Kesiapan pengiriman dibuktikan lewat uji E0–E2 (butuh persetujuan terpisah). |
+| D0.2–D0.4 | Menunggu Owner | migration 010–027 di Neon (urutan wajib; 027 lalu deploy lalu ulang `runtime-grants.sql`; runner menolak riwayat bukan prefiks), `CRON_SECRET`, CORS bucket, bucket storage + env, kunci event pass. Tidak ada migration atau perubahan env yang dijalankan agent. |
 | D0.5 | Kode di `main` | `npm run admin:bootstrap`; test PGlite termasuk penolakan saat super_admin aktif sudah ada. Butuh migration 020 + operator untuk dijalankan. |
 | D0.6 | Kode di `main` | Kode lama dihapus termasuk `lib/session.ts` dan `app/dashboard/actions.ts`; `signOut` pindah ke `lib/auth/flow-actions.ts`. Sisa referensi `public.*` hanya guard baca di `lib/auth/legacy-cutover.ts`. Drop tabel `public.*` tetap migration terpisah dengan persetujuan. |
 | D0.7 | Kode di `main` | Redirect tanpa sesi via `proxy.ts`, shell `/admin` bermerek, format tahun. |
