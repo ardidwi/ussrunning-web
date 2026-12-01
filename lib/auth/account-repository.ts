@@ -20,9 +20,9 @@ export function provisioningStatements(user: AuthenticatedUser): SqlStatement[] 
         SELECT id,$3 FROM uss.accounts WHERE auth_provider_user_id=$1 AND email=$2
         ON CONFLICT(account_id) DO NOTHING`, params },
     // Missing reference role fails NOT NULL, rather than committing an incomplete new account.
-    { text: `INSERT INTO uss.account_roles(account_id,role_id)
-        SELECT id,(SELECT id FROM uss.roles WHERE code='member') FROM uss.accounts
-        WHERE auth_provider_user_id=$1 AND email=$2 ON CONFLICT(account_id,role_id) DO NOTHING`, params: params.slice(0,2) },
+    // 027: the runtime role cannot INSERT role rows; the routine can only assign the baseline member role.
+    { text: `SELECT uss.ensure_member_role(id) FROM uss.accounts
+        WHERE auth_provider_user_id=$1 AND email=$2`, params: params.slice(0,2) },
     { text: `SELECT ${columns} FROM uss.accounts WHERE auth_provider_user_id=$1`, params: [user.providerUserId] },
   ];
 }
