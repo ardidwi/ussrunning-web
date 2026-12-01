@@ -68,3 +68,27 @@ test('parallel issue/cancel leaves no active usable pass for cancelled registrat
 test('fresh post-lock issuance snapshot reuses previous concurrent candidate',async()=>{const f=await fixture(),c=tokens.candidate(f.e.id,f.r.id);race=tx=>tx.query("INSERT INTO uss.event_passes(id,registration_id,event_id,token_hash,format_version,token_key_id) VALUES($1,$2,$3,$4,1,$5)",[c.id,f.r.id,f.e.id,c.hash,c.keyId]);const p=good(await issue(f));assert.equal(p.id,c.id);assert.equal(p.barcode.value,tokens.passValue(c.id,f.e.id,f.r.id,c.keyId));assert.equal((await audits(p)).length,0);});
 
 test('ineligible cancellation metadata invalidates pass even without status rewrite',async()=>{const f=await fixture(),p=good(await issue(f));await query('UPDATE uss.event_registrations SET cancelled_at=now() WHERE id=$1',[f.r.id]);assert.equal((await row(p)).status,'revoked');assert.equal((await row(p)).revoked_reason,'registration_ineligible');await query('UPDATE uss.event_registrations SET cancelled_at=NULL WHERE id=$1',[f.r.id]);assert.equal((await read(f)).code,'EVENT_PASS_REVOKED');});
+const withSigningConfig=async(keys,keyId,fn)=>{const saved=[process.env.EVENT_PASS_TOKEN_KEYS,process.env.EVENT_PASS_TOKEN_KEY_ID];if(keys===undefined)delete process.env.EVENT_PASS_TOKEN_KEYS;else process.env.EVENT_PASS_TOKEN_KEYS=keys;if(keyId===undefined)delete process.env.EVENT_PASS_TOKEN_KEY_ID;else process.env.EVENT_PASS_TOKEN_KEY_ID=keyId;try{return await fn();}finally{process.env.EVENT_PASS_TOKEN_KEYS=saved[0];process.env.EVENT_PASS_TOKEN_KEY_ID=saved[1];}};
+const passCount=async f=>(await query('SELECT count(*)::int n FROM uss.event_passes WHERE registration_id=$1',[f.r.id]))[0].n;
+const issueAudits=async f=>(await query("SELECT count(*)::int n FROM uss.audit_logs WHERE action='event_pass.issued' AND change_summary->>'registrationId'=$1",[f.r.id]))[0].n;
+test('P2-2 eligibility precedes signing configuration: incomplete profile is PROFILE_INCOMPLETE with valid or broken keyring',async()=>{
+ const configs=[[process.env.EVENT_PASS_TOKEN_KEYS,process.env.EVENT_PASS_TOKEN_KEY_ID],[undefined,undefined],[process.env.EVENT_PASS_TOKEN_KEYS,undefined],[process.env.EVENT_PASS_TOKEN_KEYS,'bad key id!'],['not json','first']];
+ for(const [keys,keyId] of configs){const f=await fixture();await query("UPDATE uss.member_profiles SET avatar_status='rejected',avatar_rejection_reason='Face hidden.',avatar_reviewed_at=now(),avatar_reviewed_by=account_id WHERE account_id=$1",[f.owner.id]);
+  await withSigningConfig(keys,keyId,async()=>{current=f.owner;assert.equal((await issue(f)).code,'PROFILE_INCOMPLETE');current=await member('active','admin');assert.equal((await api.issueEventPass(ref(f))).code,'PROFILE_INCOMPLETE');});
+  assert.equal(await passCount(f),0);assert.equal(await issueAudits(f),0);}
+ const ineligible=await fixture('waitlisted');await withSigningConfig(undefined,undefined,async()=>{current=ineligible.owner;assert.equal((await issue(ineligible)).code,'EVENT_PASS_NOT_ELIGIBLE');});
+});
+test('P2-2 eligible registration with broken keyring fails closed: NOT_CONFIGURED, no pass, no audit; existing pass still presented',async()=>{
+ const f=await fixture();await withSigningConfig(undefined,undefined,async()=>{assert.equal((await issue(f)).code,'EVENT_PASS_NOT_CONFIGURED');});
+ await withSigningConfig(process.env.EVENT_PASS_TOKEN_KEYS,undefined,async()=>{assert.equal((await issue(f)).code,'EVENT_PASS_NOT_CONFIGURED');});
+ assert.equal(await passCount(f),0);assert.equal(await issueAudits(f),0);
+ const p=good(await issue(f));
+ await withSigningConfig(process.env.EVENT_PASS_TOKEN_KEYS,undefined,async()=>{assert.deepEqual(good(await issue(f)),p);});
+ await withSigningConfig(undefined,undefined,async()=>{assert.equal((await issue(f)).code,'EVENT_PASS_NOT_CONFIGURED');});
+ assert.equal(await passCount(f),1);assert.equal(await issueAudits(f),1);
+});
+test('P2-2 decision recorded: an issued pass stays resolvable at staff check-in after a later photo rejection',async()=>{
+ const f=await fixture(),p=good(await issue(f));await query("UPDATE uss.member_profiles SET avatar_status='rejected',avatar_rejection_reason='Face hidden.',avatar_reviewed_at=now(),avatar_reviewed_by=account_id WHERE account_id=$1",[f.owner.id]);
+ current=f.owner;assert.equal((await read(f)).code,'PROFILE_INCOMPLETE');assert.equal((await issue(f)).code,'PROFILE_INCOMPLETE');
+ current=await member('active','admin');assert.equal((await resolvePass(f,p)).passId,p.id);assert.equal((await row(p)).status,'active');
+});

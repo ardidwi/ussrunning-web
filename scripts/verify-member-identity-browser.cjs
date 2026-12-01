@@ -7,10 +7,11 @@ const sharp = require("sharp");
 const playwright = process.env.MEMBER_QA_PLAYWRIGHT ||
   path.join(os.homedir(), ".cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright");
 const { chromium } = require(playwright);
-const base = process.env.MEMBER_QA_URL || "http://127.0.0.1:4300";
+const base = process.env.MEMBER_QA_URL || "http://localhost:4300";
 const executablePath = process.env.MEMBER_QA_CHROME || "C:/Program Files/Google/Chrome/Application/chrome.exe";
 const evidence = fs.mkdtempSync(path.join(os.tmpdir(), "uss-identity-browser-"));
 const barcode = "USS-11111111-1111-4111-8111-111111111111";
+const noPhotoBarcode = "USS-22222222-2222-4222-8222-222222222222";
 const fixtureId = "11111111-1111-4111-8111-111111111111";
 const fixture = "/design-system/member-identity";
 const failures = [];
@@ -63,7 +64,7 @@ async function fakeCameraFromCard(filename) {
   const portrait = await sharp({ create: { width: 700, height: 900, channels: 3, background: "#a2522b" } }).jpeg().toBuffer();
   let exported;
   try {
-    for (const width of [320, 375, 768, 1024, 1440]) {
+    for (const width of (process.env.MEMBER_QA_WIDTHS || "320,375,768,1024,1440").split(",").map(Number)) {
       for (const [route, content] of [["/join", "permanent USS Member ID"], ["/membership", "Authorized USS staff"], ["/privacy", "limit access to you and authorized USS staff"]]) {
         const page = await open(browser, route, width);
         await page.getByText(content, { exact: false }).first().waitFor();
@@ -72,9 +73,17 @@ async function fakeCameraFromCard(filename) {
       }
 
       const page = await open(browser, fixture, width, { isMobile: width < 500, hasTouch: width < 500 });
+      // AUDIT P2-7: native file inputs show no truncated filename; the selected name wraps in its own line.
+      await page.getByText("No new photo selected.").waitFor();
+      for (const label of ["Choose a profile photo", "Take a photo"]) {
+        const box = await page.getByLabel(label).boundingBox();
+        assert.ok(box && box.width <= width && box.height >= 44, label + " fits and keeps a 44px target");
+        assert.equal(await page.getByLabel(label).evaluate(node => getComputedStyle(node).fontSize), "0px");
+      }
       await page.getByLabel("Choose a profile photo").setInputFiles({ name: "invalid.jpg", mimeType: "image/jpeg", buffer: Buffer.from("invalid") });
       await page.getByText("This photo could not be opened.", { exact: false }).waitFor();
-      await page.getByLabel("Choose a profile photo").setInputFiles({ name: "synthetic.jpg", mimeType: "image/jpeg", buffer: portrait });
+      await page.getByLabel("Choose a profile photo").setInputFiles({ name: "synthetic-runner-portrait-with-a-very-long-camera-file-name.jpg", mimeType: "image/jpeg", buffer: portrait });
+      await page.getByText("synthetic-runner-portrait-with-a-very-long-camera-file-name.jpg").waitFor();
       await page.getByRole("img", { name: "Square profile photo preview" }).waitFor();
       const zoom = page.getByRole("slider", { name: "Zoom" });
       await zoom.focus();
@@ -119,7 +128,32 @@ async function fakeCameraFromCard(filename) {
       await scanner.getByRole("button", { name: "Look up barcode", exact: true }).click();
       await scanner.getByRole("alert").filter({ hasText: "No member matched" }).waitFor();
       await record(scanner, "scanner-no-match-" + width);
+      // AUDIT P2-7: successful lookup without a photo shows explicit verification guidance.
+      await scanner.getByRole("button", { name: "Scan another member" }).click();
+      await scanner.getByRole("textbox", { name: "Member barcode", exact: true }).fill(noPhotoBarcode);
+      await scanner.getByRole("button", { name: "Look up barcode", exact: true }).click();
+      await scanner.getByRole("heading", { name: "Synthetic No-Photo Runner" }).waitFor();
+      await scanner.getByRole("note").filter({ hasText: "Photo unavailable — verify the member another way." }).waitFor();
+      assert.equal(await scanner.getByRole("region", { name: "Scan result" }).locator("img").count(), 0);
+      await record(scanner, "scanner-no-photo-" + width, width === 320 || width === 1440);
       await scanner.close();
+
+      // AUDIT P2-7: AVATAR_CONFLICT recovers in place, keeping the crop, without a page reload.
+      const conflict = await open(browser, fixture + "?surface=conflict", width, { isMobile: width < 500, hasTouch: width < 500 });
+      await conflict.evaluate(() => { window.__ussNoReload = true; });
+      await conflict.getByLabel("Choose a profile photo").setInputFiles({ name: "synthetic.jpg", mimeType: "image/jpeg", buffer: portrait });
+      const conflictZoom = conflict.getByRole("slider", { name: "Zoom" });
+      await conflictZoom.focus();
+      await conflictZoom.press("ArrowRight");
+      const zoomed = await conflictZoom.inputValue();
+      await conflict.getByRole("button", { name: "Save photo" }).click();
+      await conflict.getByRole("alert").filter({ hasText: "Your crop is kept" }).waitFor();
+      assert.equal(await conflictZoom.inputValue(), zoomed);
+      await record(conflict, "avatar-conflict-" + width, width === 320 || width === 1440);
+      await conflict.getByRole("button", { name: "Update profile and save photo" }).click();
+      await conflict.getByText("Profile photo saved.").waitFor();
+      assert.equal(await conflict.evaluate(() => window.__ussNoReload), true, "no full page reload");
+      await conflict.close();
     }
 
     const request = await browser.newPage();

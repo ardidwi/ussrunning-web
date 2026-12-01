@@ -5,13 +5,19 @@ import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui";
 import { MemberAvatar } from "@/features/member-card/components/MemberAvatar";
 import { uploadOwnAvatar } from "@/lib/member/identity-actions";
+import { getOwnMemberProfile } from "@/lib/member/profile-actions";
 import { AVATAR_EDGE, type IdentityResult } from "@/lib/member/identity-types";
 import type { AvatarDTO } from "@/lib/member/profile-types";
 import { compressCrop, drawCrop, initialCrop, type Crop } from "./avatar-image";
 
-export function AvatarEditor({ photo, name, version, onSaved, upload = uploadOwnAvatar }: {
+type ReadVersion = () => Promise<{ ok: true; data: { profile: { version: string } } } | { ok: false; code: string }>;
+const readOwnVersion: ReadVersion = getOwnMemberProfile;
+
+export function AvatarEditor({ photo, name, version: initialVersion, onSaved, upload = uploadOwnAvatar, readVersion = readOwnVersion }: {
   photo: AvatarDTO | null; name: string; version: string;
   onSaved?: () => void; upload?: (form: FormData) => Promise<IdentityResult<unknown>>;
+  /** AUDIT P2-7: re-reads the current profile version after AVATAR_CONFLICT so the kept crop can be saved in place. */
+  readVersion?: ReadVersion;
 }) {
   const router = useRouter();
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -22,6 +28,8 @@ export function AvatarEditor({ photo, name, version, onSaved, upload = uploadOwn
   const [pending, setPending] = useState(false);
   const [message, setMessage] = useState("");
   const [saved, setSaved] = useState(false);
+  const [version, setVersion] = useState(initialVersion);
+  const [conflict, setConflict] = useState(false);
 
   useEffect(() => {
     setImage(null);
@@ -53,20 +61,32 @@ export function AvatarEditor({ photo, name, version, onSaved, upload = uploadOwn
     if (image && canvas.current) drawCrop(canvas.current, image, crop);
   }, [image, crop]);
 
-  async function save() {
+  async function save(refresh = false) {
     if (!canvas.current || !image || lock.current) return;
     lock.current = true;
     setPending(true);
     setMessage("");
     setSaved(false);
     try {
+      let current = version;
+      if (refresh) {
+        const latest = await readVersion();
+        if (!latest.ok) {
+          setMessage("We couldn't check your profile. Your crop is kept; try again.");
+          return;
+        }
+        current = latest.data.profile.version;
+        setVersion(current);
+      }
       const file = await compressCrop(canvas.current);
       const form = new FormData();
       form.set("photo", file);
-      form.set("version", version);
+      form.set("version", current);
       const result = await upload(form);
+      setConflict(!result.ok && result.code === "AVATAR_CONFLICT");
       if (!result.ok) {
-        setMessage(result.code === "AVATAR_CONFLICT" ? "Your profile changed. Reload the page before saving your photo."
+        setMessage(result.code === "AVATAR_CONFLICT"
+          ? "Your profile changed in another tab or device. Your crop is kept: save it again over the latest profile, or choose a different photo."
           : result.code === "IDENTITY_RATE_LIMITED" ? "Too many photo uploads. Try again in an hour."
           : result.code === "AVATAR_INVALID" ? "Choose a clear photo at least 128 pixels wide and high."
           : "Your photo could not be saved. Try again.");
@@ -103,6 +123,7 @@ export function AvatarEditor({ photo, name, version, onSaved, upload = uploadOwn
               onChange={event => {
                 const next = event.currentTarget.files?.[0];
                 if (next) {
+                  setConflict(false);
                   setCrop(initialCrop);
                   setFile(next);
                   setMessage("");
@@ -112,6 +133,7 @@ export function AvatarEditor({ photo, name, version, onSaved, upload = uploadOwn
           </label>
         ))}
       </div>
+      <p className="uss-avatar-filename">{file ? <>Selected photo: <span>{file.name || "camera photo"}</span></> : "No new photo selected."}</p>
       {file && !image && !message && <p role="status">Opening photo…</p>}
       {image && (
         <div className="uss-avatar-crop">
@@ -120,7 +142,9 @@ export function AvatarEditor({ photo, name, version, onSaved, upload = uploadOwn
             {range("Zoom", "zoom", 1, 3, 0.05)}
             {range("Horizontal position", "x", 0, 100)}
             {range("Vertical position", "y", 0, 100)}
-            <Button onClick={save} disabled={pending}>{pending ? "Saving photo…" : "Save photo"}</Button>
+            {conflict
+              ? <Button onClick={() => void save(true)} disabled={pending}>{pending ? "Saving photo…" : "Update profile and save photo"}</Button>
+              : <Button onClick={() => void save()} disabled={pending}>{pending ? "Saving photo…" : "Save photo"}</Button>}
           </div>
         </div>
       )}

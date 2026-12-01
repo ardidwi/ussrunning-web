@@ -9,6 +9,7 @@ import type { MemberProfileDTO } from "@/lib/member/profile-types";
 import type { MemberCardPresentationDTO } from "@/lib/member/member-card-types";
 
 const barcode = "USS-11111111-1111-4111-8111-111111111111";
+const noPhotoBarcode = "USS-22222222-2222-4222-8222-222222222222";
 const photo = { id: "11111111-1111-4111-8111-111111111111", url: "/uss-logo.png", width: 512, height: 512, altText: "Fictional QA photo" };
 const account = { id: photo.id, email: "runner@fixture.invalid", memberId: "USS-000123", status: "active", emailVerified: true, displayName: "Synthetic Runner" } as const;
 const profile: MemberProfileDTO["profile"] = {
@@ -27,7 +28,18 @@ export function IdentityReference({ surface }: { surface: string | undefined }) 
   if (process.env.NODE_ENV !== "development") return null;
   if (surface === "scanner") return <MemberScanner lookup={async value => value === barcode
     ? { ok: true, data: { name: account.displayName, memberId: account.memberId, status: "active", photo: photo.url } }
-    : { ok: false, code: "MEMBER_NOT_FOUND" }} />;
+    : value === noPhotoBarcode
+      ? { ok: true, data: { name: "Synthetic No-Photo Runner", memberId: "USS-000124", status: "active", photo: null } }
+      : { ok: false, code: "MEMBER_NOT_FOUND" }} />;
+  // AUDIT P2-7: first save conflicts (profile changed elsewhere); recovery re-reads the version and keeps the crop.
+  if (surface === "conflict") return (
+    <section className="uss-member-panel">
+      <h1>Set up your membership.</h1>
+      <AvatarEditor photo={null} name={account.displayName} version={profile.version} onSaved={() => undefined}
+        readVersion={async () => ({ ok: true, data: { profile: { version: "2".repeat(64) } } })}
+        upload={async form => form.get("version") === "2".repeat(64) ? { ok: true, data: null } : { ok: false, code: "AVATAR_CONFLICT" }} />
+    </section>
+  );
   if (surface === "card" || step === 2) return <MemberCard card={card} />;
   return (
     <section className="uss-member-panel">

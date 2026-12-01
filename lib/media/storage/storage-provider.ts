@@ -15,7 +15,8 @@ export interface StorageProvider {
  readonly id:string;
  put(key:string,bytes:Uint8Array,mime:MediaMime,visibility:MediaVisibility):Promise<void>;
  getPrivate?(key:string):Promise<Uint8Array>;
- deliveryUrl(key:string,visibility:MediaVisibility):Promise<string|null>;
+ /** maxAgeSeconds caps a private URL's lifetime below the configured TTL (member avatars: AUDIT P2-5). */
+ deliveryUrl(key:string,visibility:MediaVisibility,options?:{maxAgeSeconds?:number}):Promise<string|null>;
  presignPut?(key:string,mime:MediaMime,bytes:number,visibility:MediaVisibility,expiresSeconds:number):Promise<{url:string;headers:Record<string,string>}>;
  /** Missing object -> null. bytes is null when the stored size exceeds maxBytes (never buffered). */
  readObject?(key:string,visibility:MediaVisibility,maxBytes:number):Promise<StoredObject|null>;

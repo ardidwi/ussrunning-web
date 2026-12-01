@@ -66,10 +66,25 @@ export function attachAvatar(actor: string, expectedVersion: string, asset: Priv
     ]);
 }
 
+export type AvatarReviewOutcome = "reviewed" | "reason_corrected" | "unchanged";
+export type AvatarReviewRow = {
+  code: string; outcome: AvatarReviewOutcome | null; status: "approved" | "rejected" | null;
+  reason: string | null; reviewedAt: string | null;
+};
+
+/**
+ * Same-result semantics (P2-1). Both account rows are locked FOR UPDATE first, so concurrent moderators of one
+ * member serialize and the later one decides against the committed state:
+ * - photo replaced since the moderator loaded it -> AVATAR_CONFLICT (no write, no audit);
+ * - identical reviewed status and reason -> OK/"unchanged" (no write, no audit);
+ * - already rejected, rejected again with another reason -> OK/"reason_corrected" (reason updated, audited as a correction);
+ * - anything else -> OK/"reviewed".
+ * The stored status/reason/reviewedAt are returned so the UI can show what is actually recorded.
+ */
 export function reviewAvatar(actor: string, target: string, avatarId: string, status: "approved" | "rejected", reason: string | null) {
-  return transaction<{code: string}>(actor, "members.photo.review", `
+  return transaction<AvatarReviewRow>(actor, "members.photo.review", `
     WITH authority AS (${authority}), current AS MATERIALIZED (
-      SELECT p.avatar_media_id FROM uss.member_profiles p
+      SELECT p.avatar_media_id,p.avatar_status,p.avatar_rejection_reason,p.avatar_reviewed_at FROM uss.member_profiles p
       JOIN uss.media_assets m ON m.id=p.avatar_media_id
         AND m.uploaded_by=p.account_id AND m.purpose='member_avatar' AND m.status='active'
       WHERE p.account_id=$3
@@ -77,18 +92,31 @@ export function reviewAvatar(actor: string, target: string, avatarId: string, st
       SELECT CASE WHEN NOT EXISTS (SELECT 1 FROM authority) THEN 'INSUFFICIENT_PERMISSION'
         WHEN NOT EXISTS (SELECT 1 FROM current) THEN 'PROFILE_NOT_FOUND'
         WHEN NOT EXISTS (SELECT 1 FROM current WHERE avatar_media_id=$4::uuid) THEN 'AVATAR_CONFLICT'
-        ELSE 'OK' END AS code
+        ELSE 'OK' END AS code,
+      (SELECT CASE WHEN c.avatar_reviewed_at IS NOT NULL AND c.avatar_status=$5
+          AND c.avatar_rejection_reason IS NOT DISTINCT FROM $6::text THEN 'unchanged'
+        WHEN c.avatar_reviewed_at IS NOT NULL AND c.avatar_status=$5 AND $5='rejected' THEN 'reason_corrected'
+        ELSE 'reviewed' END FROM current c) AS outcome
     ), changed AS (
       UPDATE uss.member_profiles p SET avatar_status=$5,avatar_reviewed_by=$1,
         avatar_reviewed_at=clock_timestamp(),avatar_rejection_reason=$6
-      FROM decision WHERE decision.code='OK' AND p.account_id=$3
-        AND (p.avatar_status IS DISTINCT FROM $5 OR p.avatar_reviewed_at IS NULL)
-      RETURNING p.account_id,p.avatar_media_id
+      FROM decision, current WHERE decision.code='OK' AND decision.outcome<>'unchanged' AND p.account_id=$3
+      RETURNING p.account_id,p.avatar_media_id,p.avatar_status,p.avatar_rejection_reason,p.avatar_reviewed_at
     ), audit AS (
       INSERT INTO uss.audit_logs(actor_account_id,action,entity_type,entity_id,change_summary)
-      SELECT $1,'member.avatar.reviewed','member_profile',account_id,
-        jsonb_build_object('assetId',avatar_media_id,'status',$5::text,'reason',$6::text) FROM changed
-    ) SELECT code FROM decision`, [target, avatarId, status, reason], target);
+      SELECT $1,CASE WHEN d.outcome='reason_corrected' THEN 'member.avatar.review_reason_corrected'
+          ELSE 'member.avatar.reviewed' END,'member_profile',changed.account_id,
+        jsonb_build_object('assetId',changed.avatar_media_id,'status',$5::text,'reason',$6::text)
+          || CASE WHEN d.outcome='reason_corrected'
+            THEN jsonb_build_object('previousReason',(SELECT avatar_rejection_reason FROM current)) ELSE '{}'::jsonb END
+      FROM changed, decision d
+    ) SELECT d.code, CASE WHEN d.code='OK' THEN d.outcome END AS outcome,
+      CASE WHEN d.code='OK' THEN COALESCE((SELECT avatar_status FROM changed),(SELECT avatar_status FROM current)) END AS status,
+      CASE WHEN d.code='OK' THEN CASE WHEN EXISTS (SELECT 1 FROM changed) THEN (SELECT avatar_rejection_reason FROM changed)
+        ELSE (SELECT avatar_rejection_reason FROM current) END END AS reason,
+      CASE WHEN d.code='OK' THEN COALESCE((SELECT avatar_reviewed_at FROM changed),(SELECT avatar_reviewed_at FROM current)) END
+        AS "reviewedAt"
+    FROM decision d`, [target, avatarId, status, reason], target);
 }
 
 // One 30/minute staff quota covers barcode scans and manual Member ID entry.

@@ -43,7 +43,7 @@ export async function passTransaction<T = null>(v:Request,effect?:PassEffect<T>)
  ELSE 'OK' END code),
  inserted AS (INSERT INTO uss.event_passes(id,registration_id,event_id,token_hash,format_version,token_key_id,expires_at)
  SELECT $7,r.id,$4,$8,1,$9,e.ends_at FROM registration r,event e,decision d
- WHERE d.code='OK' AND $6='issue' AND NOT EXISTS(SELECT 1 FROM current) RETURNING *),
+ WHERE d.code='OK' AND $6='issue' AND $7::uuid IS NOT NULL AND NOT EXISTS(SELECT 1 FROM current) RETURNING *),
  updated AS (UPDATE uss.event_passes p SET status='revoked',revoked_at=clock_timestamp(),revoked_reason='admin_revoked'
  FROM current c,decision d WHERE p.id=c.id AND d.code='OK' AND $6='revoke' AND c.status='active' RETURNING p.*),
  changes AS MATERIALIZED(SELECT * FROM inserted UNION ALL SELECT * FROM updated),

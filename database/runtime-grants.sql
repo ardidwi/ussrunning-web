@@ -5,6 +5,18 @@
 GRANT USAGE ON SCHEMA uss TO :"app_role";
 GRANT SELECT, INSERT, UPDATE ON ALL TABLES IN SCHEMA uss TO :"app_role";
 REVOKE UPDATE ON uss.site_content_revisions,uss.story_revisions,uss.partner_revisions,uss.event_revisions,uss.audit_logs,uss.check_ins FROM :"app_role";
+-- AUDIT P2-3 (027): no direct role administration. Role rows change only through uss.ensure_member_role
+-- (baseline member at provisioning), uss.manage_role (SECURITY DEFINER, BE-18) and owner-only bootstrap.
+-- One lock-only UPDATE column each keeps runtime FOR SHARE locks working; 027 triggers reject real updates.
+REVOKE INSERT, UPDATE ON uss.roles, uss.account_roles FROM :"app_role";
+GRANT UPDATE (description) ON uss.roles TO :"app_role";
+GRANT UPDATE (granted_at) ON uss.account_roles TO :"app_role";
+GRANT EXECUTE ON FUNCTION uss.ensure_member_role(uuid) TO :"app_role";
+-- Accounts: provisioning inserts identity columns (keys/member number come from defaults); lifecycle and email
+-- verification update status/verification only. Identity, email and erasure changes are owner/definer-only.
+REVOKE INSERT, UPDATE ON uss.accounts FROM :"app_role";
+GRANT INSERT (auth_provider_user_id, email, display_name) ON uss.accounts TO :"app_role";
+GRANT UPDATE (status, email_verified_at) ON uss.accounts TO :"app_role";
 -- No DELETE/TRUNCATE, schema CREATE, migration-ledger access or credential grants.
 -- New migrations must deliberately grant needed privileges on their new tables.
 

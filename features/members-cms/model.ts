@@ -114,3 +114,14 @@ export function formatDate(value: string | null) {
   if (!value) return "—";
   return new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeZone: "Asia/Jakarta" }).format(new Date(value));
 }
+
+export type StoredReview = { status?: string; reason?: string | null; outcome?: "reviewed" | "reason_corrected" | "unchanged" };
+
+/** Announces the stored result, not the request: a repeat decision is a no-op and a re-rejection corrects the reason. */
+export function reviewNotice(name: string, decision: "approved" | "rejected", data?: StoredReview) {
+  const status = data?.status === "approved" || data?.status === "rejected" ? data.status : decision;
+  if (data?.outcome === "unchanged") return status === "approved" ? `Photo for ${name} was already approved. Nothing changed.`
+    : `Photo for ${name} was already rejected with this reason. Nothing changed.`;
+  if (data?.outcome === "reason_corrected") return `Rejection reason for ${name} updated to: “${data.reason ?? ""}”.`;
+  return status === "approved" ? `Photo for ${name} approved.` : `Photo for ${name} rejected. The member is asked to upload a new photo.`;
+}

@@ -66,3 +66,11 @@ test("check-in moved into /admin; legacy routes redirect", () => {
     assert.match(readFileSync(file, "utf8"), /redirect\(/);
   assert.ok(!readFileSync("features/check-in/components/ScannerScreen.tsx", "utf8").includes("/dashboard/check-in"));
 });
+
+test("photo review notice reports the stored result, including no-op repeats and reason corrections", () => {
+  assert.match(model.reviewNotice("Ana", "approved"), /approved\.$/);
+  assert.match(model.reviewNotice("Ana", "rejected", { outcome: "unchanged", status: "rejected", reason: "x" }), /already rejected.*Nothing changed/);
+  assert.match(model.reviewNotice("Ana", "approved", { outcome: "unchanged", status: "approved" }), /already approved/);
+  assert.match(model.reviewNotice("Ana", "rejected", { outcome: "reason_corrected", status: "rejected", reason: "Face hidden." }), /reason for Ana updated to: “Face hidden\.”/);
+  assert.match(model.reviewNotice("Ana", "rejected", { outcome: "reviewed", status: "rejected", reason: "Face hidden." }), /rejected\. The member/);
+});
