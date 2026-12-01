@@ -260,11 +260,11 @@ Kirim langsung ke main setelah gerbang §2 lulus; jangan push branch.
 
 ## 10. Status deliverable
 
-Diperbarui 2026-11-27 oleh agent lead setelah integrasi wave 2 (Admin UI, Event ops, CMS media, Data rights). "Kode di `main`" berarti lulus gerbang §2 secara lokal dan sudah ter-deploy; deliverable baru dianggap **selesai** bila kriteria selesai di §4 terpenuhi di lingkungan live. Bukti lengkap ada di [ENGINEERING-ROADMAP.md](ENGINEERING-ROADMAP.md#lead-integration-log--go-live-lanes).
+Diperbarui 2026-12-01 oleh agent lead setelah integrasi wave 2 dan remediasi audit P2 (Fase D). "Kode di `main`" berarti lulus gerbang §2 secara lokal dan sudah ter-deploy; deliverable baru dianggap **selesai** bila kriteria selesai di §4 terpenuhi di lingkungan live. Bukti lengkap ada di [ENGINEERING-ROADMAP.md](ENGINEERING-ROADMAP.md#lead-integration-log--go-live-lanes).
 
 | ID | Status | Catatan |
 | --- | --- | --- |
-| D0.1–D0.4 | Menunggu Owner | Resend/DNS, migration 010–026 di Neon (urutan wajib; runner menolak riwayat bukan prefiks), `CRON_SECRET`, CORS bucket, bucket storage + env, kunci event pass. Tidak ada migration atau perubahan env yang dijalankan agent. |
+| D0.1–D0.4 | Menunggu Owner | Resend/DNS, migration 010–027 di Neon (urutan wajib; 027 lalu deploy lalu ulang `runtime-grants.sql`; runner menolak riwayat bukan prefiks), `CRON_SECRET`, CORS bucket, bucket storage + env, kunci event pass. Tidak ada migration atau perubahan env yang dijalankan agent. |
 | D0.5 | Kode di `main` | `npm run admin:bootstrap`; test PGlite termasuk penolakan saat super_admin aktif sudah ada. Butuh migration 020 + operator untuk dijalankan. |
 | D0.6 | Kode di `main` | Kode lama dihapus termasuk `lib/session.ts` dan `app/dashboard/actions.ts`; `signOut` pindah ke `lib/auth/flow-actions.ts`. Sisa referensi `public.*` hanya guard baca di `lib/auth/legacy-cutover.ts`. Drop tabel `public.*` tetap migration terpisah dengan persetujuan. |
 | D0.7 | Kode di `main` | Redirect tanpa sesi via `proxy.ts`, shell `/admin` bermerek, format tahun. |
@@ -280,4 +280,5 @@ Diperbarui 2026-11-27 oleh agent lead setelah integrasi wave 2 (Admin UI, Event 
 | D4.1 | Kode di `main`, menunggu migration 021 + kunci pass | Pass otomatis saat email konfirmasi diproses job. |
 | D3.6 | Kode di `main`, menunggu D0.2 | Halaman publik dari CMS tanpa data dummy; konten nyata tampil setelah migration diterapkan. |
 | D3.7 | Kode di `main` | Metadata per halaman (termasuk `/join`, `/membership`, `/privacy`), OG image, sitemap, robots, ikon, 404, redirect `/events`. Uji preview share WhatsApp/IG tertunda. |
+| Audit P2-1..P2-8 | Kode di `main` (`92a8075`), menunggu migration 027 + staging | Semua 8 temuan P2 audit identitas independen diperbaiki (detail di roadmap). P2-3: hak role runtime dipersempit; perlu verifikasi di staging. P2-6: copy Privacy menunggu persetujuan Owner. |
 | D4.2–D4.5, D5.x | Belum dimulai | D4.2, D4.3, D5.1, D5.3, D5.4, D5.5 dijadwalkan di wave 3. |
