@@ -72,3 +72,15 @@ test("browser fixture is development-only", () => {
   assert.match(page, /process\.env\.NODE_ENV !== "development"\) notFound\(\)/);
   assert.match(source("features/data-rights-cms/DataRightsReference.tsx"), /process\.env\.NODE_ENV !== "development"\) return null/);
 });
+
+test("privacy collected-data list matches the profile fields and the photo's staff verification purpose (AUDIT P2-6)", () => {
+  const privacy = source("app/privacy/page.tsx");
+  const profile = source("lib/member/profile-repository.ts");
+  for (const [field, copy] of [["city", /city/], ["instagramHandle", /Instagram/], ["birthDate", /date of birth/], ["gender", /gender/], ["jerseySize", /jersey size/]]) {
+    assert.match(profile, new RegExp(`"${field}"`), `profile still accepts ${field}`);
+    assert.match(privacy, copy, `privacy lists ${field}`);
+  }
+  assert.match(privacy, /authorized USS staff confirm your identity at events from your photo and barcode/);
+  assert.match(source("app/join/page.tsx"), /staff identity checks/);
+  assert.match(privacy, /staff identity checks/);
+});
