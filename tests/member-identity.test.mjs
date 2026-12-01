@@ -8,7 +8,7 @@ import { citext } from "@electric-sql/pglite/contrib/citext";
 import { pgcrypto } from "@electric-sql/pglite/contrib/pgcrypto";
 import { loader } from "./frontend-loader.mjs";
 import { loadMigrations, migrate } from "../scripts/database/migrations.mjs";
-import { bootstrapSuperAdmin } from "../scripts/admin/bootstrap.mjs";
+import { assertCitextInPublic, bootstrapSuperAdmin, BootstrapPreflightError } from "../scripts/admin/bootstrap.mjs";
 
 const pg = new PGlite({ extensions: { citext, pgcrypto } });
 const query = async (text, params = []) => (await pg.query(text, params)).rows;
@@ -312,4 +312,26 @@ test("downloadable card data carries no email, phone or emergency contact", asyn
   const fields = new Set([...source.matchAll(/(?<![-\w])card\.(\w+)/g)].map(match => match[1]));
   assert.deepEqual([...fields].sort(), ["avatar", "barcode", "displayName", "memberId"]);
   assert.ok(!/email|phone|emergency/i.test(source));
+});
+
+test("bootstrap preflight requires citext in public and refuses other or missing namespaces", async () => {
+  assert.equal(await assertCitextInPublic(query), "public");
+  const isolated = new PGlite({ extensions: { citext } });
+  const q = async (text, params = []) => (await isolated.query(text, params)).rows;
+  try {
+    await assert.rejects(assertCitextInPublic(q), error => error instanceof BootstrapPreflightError && /not installed/.test(error.message));
+    await isolated.exec("CREATE SCHEMA extensions; CREATE EXTENSION citext SCHEMA extensions");
+    await assert.rejects(assertCitextInPublic(q),
+      error => error instanceof BootstrapPreflightError && /schema "extensions"/.test(error.message) && /requires it in "public"/.test(error.message));
+    await isolated.exec("ALTER EXTENSION citext SET SCHEMA public");
+    assert.equal(await assertCitextInPublic(q), "public");
+  } finally {
+    await isolated.close();
+  }
+  await assert.rejects(assertCitextInPublic(async () => []), BootstrapPreflightError);
+  const script = readFileSync("scripts/admin/bootstrap.mjs", "utf8");
+  const main = script.slice(script.indexOf("async function main"));
+  assert.ok(main.indexOf("assertCitextInPublic(query)") > 0 && main.indexOf("assertCitextInPublic(query)") < main.indexOf("bootstrapSuperAdmin(query"),
+    "admin:bootstrap runs the citext preflight before any bootstrap call");
+  assert.match(main, /instanceof BootstrapPreflightError\) throw error/);
 });

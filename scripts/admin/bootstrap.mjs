@@ -1,6 +1,22 @@
 import { pathToFileURL } from 'node:url';
 import { neon } from '@neondatabase/serverless';
 
+export class BootstrapPreflightError extends Error {}
+
+/**
+ * AUDIT P2-4: applied migration 020 (immutable) resolves e-mail through public.citext and its operator.
+ * Refuse before touching any role data when the extension lives in another schema or is missing.
+ */
+export async function assertCitextInPublic(query) {
+  const rows = await query(`SELECT n.nspname AS schema FROM pg_catalog.pg_extension e
+    JOIN pg_catalog.pg_namespace n ON n.oid=e.extnamespace WHERE e.extname='citext'`, []);
+  const schema = rows?.[0]?.schema;
+  if (schema === 'public') return schema;
+  throw new BootstrapPreflightError(schema
+    ? `Bootstrap refused: the citext extension is installed in schema "${schema}", but migration 020 requires it in "public". Move it (ALTER EXTENSION citext SET SCHEMA public) on the target database or ship a forward migration before bootstrapping.`
+    : 'Bootstrap refused: the citext extension is not installed on the target database. Apply the USS migrations first.');
+}
+
 export async function bootstrapSuperAdmin(query, value) {
   const email = value?.trim().toLowerCase();
   if (!email || email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
@@ -15,8 +31,11 @@ async function main() {
   if (!url) throw new Error('Set DATABASE_URL_UNPOOLED to the intended database owner connection.');
   let code;
   try {
-    code = await bootstrapSuperAdmin(neon(url).query, process.env.USS_SUPER_ADMIN_EMAIL);
-  } catch {
+    const query = neon(url).query;
+    await assertCitextInPublic(query);
+    code = await bootstrapSuperAdmin(query, process.env.USS_SUPER_ADMIN_EMAIL);
+  } catch (error) {
+    if (error instanceof BootstrapPreflightError) throw error;
     throw new Error('Bootstrap could not run. Check the owner connection, migration 020 and USS_SUPER_ADMIN_EMAIL.');
   }
   if (code === 'OK' || code === 'ALREADY_BOOTSTRAPPED') {
