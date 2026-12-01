@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useRef, useState, useTransition, type ReactNode } from "react";
+import { useRef, useState, useTransition, type ReactNode } from "react";
 import { Button, Modal, ToastProvider } from "@/components/ui";
 import { PermissionGate } from "@/features/permissions/Permissions";
 import { CMS_ACCESS } from "@/features/permissions/model";
@@ -56,7 +56,13 @@ export default function MemberDashboardShell({
       ? "/dashboard/events"
       : currentPath;
   const [open, setOpen] = useState(false);
-  useEffect(() => setOpen(false), [pathname]);
+  // Close the mobile menu on navigation by adjusting state during render
+  // (https://react.dev/learn/you-might-not-need-an-effect#adjusting-some-state-when-a-prop-changes).
+  const [menuPath, setMenuPath] = useState(pathname);
+  if (menuPath !== pathname) {
+    setMenuPath(pathname);
+    setOpen(false);
+  }
   const links = (mobile = false) => (
     <nav
       aria-label={mobile ? "Mobile member navigation" : "Member navigation"}

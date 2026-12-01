@@ -88,7 +88,7 @@ export function MemberScanner({ lookup = lookupMemberBarcode, lookupById = looku
     <>
       <header className="uss-member-intro">
         <h1>Scan member.</h1>
-        <p>Scan a USS Member Card, or type the Member ID printed on it, to verify the member's identity and current account status.</p>
+        <p>Scan a USS Member Card, or type the Member ID printed on it, to verify the member&apos;s identity and current account status.</p>
       </header>
       <section className="uss-member-panel" aria-label="Member barcode lookup">
         {!result ? (

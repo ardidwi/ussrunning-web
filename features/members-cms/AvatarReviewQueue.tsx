@@ -96,7 +96,7 @@ export function AvatarReviewQueue({ initial, cursor, review = moderateMemberAvat
       <header className="uss-member-intro">
         <p className="uss-member-kicker">USS CMS / PHOTO REVIEW</p>
         <h1 id="moderation-heading">PHOTO REVIEW.</h1>
-        <p>New profile photos are live as soon as they are uploaded. Approve to confirm, or reject with a reason: the member's card,
+        <p>New profile photos are live as soon as they are uploaded. Approve to confirm, or reject with a reason: the member&apos;s card,
           RSVP and event pass pause until they upload a new photo.</p>
         <p><Badge tone={remaining ? "warning" : "success"}>{remaining} waiting</Badge></p>
       </header>

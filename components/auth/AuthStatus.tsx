@@ -71,7 +71,7 @@ export function AuthStatus({
         <LinkButton href={loginHref}>Sign in ↗</LinkButton>
         {result.state === "recovery_sent" && (
           <p>
-            Check your spam folder too. If the email doesn't arrive, you can try
+            Check your spam folder too. If the email doesn&apos;t arrive, you can try
             again.
           </p>
         )}

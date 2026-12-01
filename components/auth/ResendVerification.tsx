@@ -34,7 +34,7 @@ export default function ResendVerification({
   const pending = request.state.phase === "submitting";
   return (
     <div className="uss-auth-resend">
-      <h3>Didn't receive the email?</h3>
+      <h3>Didn&apos;t receive the email?</h3>
       <p>Requests go only to your signed-in account email. Sign in again if your session has expired.</p>
       <form
         method="post"

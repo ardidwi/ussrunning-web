@@ -77,6 +77,7 @@ function FlowContent({
     const fragment = new URLSearchParams(window.location.hash.slice(1));
     const query = new URLSearchParams(window.location.search);
     const incoming = fragment.get("token") ?? (flow === "reset" ? query.get("token") : null);
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- the proof token lives in window.location (client-only external state); it is read once after hydration and stripped from the URL.
     if (incoming && incoming.length <= 512) setProof(incoming);
     query.delete("token");
     window.history.replaceState(null, "", window.location.pathname + (query.size ? "?" + query.toString() : ""));

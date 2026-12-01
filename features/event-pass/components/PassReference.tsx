@@ -13,6 +13,8 @@ import type { QrBranding } from "@/features/qr/branding";
 
 export default function PassReference({ scenario }: { scenario: string }) {
   const [requests, setRequests] = useState(0);
+  // Fixed once per mount: the "expiry" fixture expires 4 s after first render (Date.now is impure in render).
+  const [expiryAt] = useState(() => new Date(Date.now() + 4000).toISOString());
   if (process.env.NODE_ENV !== "development") return null;
   const reference = {
     eventId: "11111111-1111-4111-8111-111111111111",
@@ -49,7 +51,7 @@ export default function PassReference({ scenario }: { scenario: string }) {
     issuedAt: "2035-10-01T00:00:00Z",
     expiresAt:
       scenario === "expiry"
-        ? new Date(Date.now() + 4000).toISOString()
+        ? expiryAt
         : "2035-10-12T03:00:00Z",
     formatVersion: 1,
     barcode: {

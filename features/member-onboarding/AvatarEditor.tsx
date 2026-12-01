@@ -24,6 +24,7 @@ export function AvatarEditor({ photo, name, version, onSaved, upload = uploadOwn
   const [saved, setSaved] = useState(false);
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- the decoded image is tied to the File/object-URL lifecycle managed (and revoked) by this effect.
     setImage(null);
     if (!file) return;
     if (file.size > 25_000_000) {
