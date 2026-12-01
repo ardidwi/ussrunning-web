@@ -4,6 +4,7 @@ import type { SystemRole } from "@/lib/authz/permissions";
 /** Pure UI policy for the Members, Roles and Photo review workspaces. The server re-validates everything. */
 export const MEMBER_STATUSES = ["pending_verification", "active", "suspended", "deactivated"] as const satisfies readonly AccountStatus[];
 export const MEMBER_PAGE_SIZE = 20;
+export const MEMBER_ROLES = ["member", "admin", "super_admin"] as const satisfies readonly SystemRole[];
 export const REASON_LIMITS = { min: 5, max: 500 } as const;
 export const PHOTO_REASON_LIMITS = { min: 5, max: 240 } as const;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -91,19 +92,22 @@ export const PHOTO_REJECTION_PRESETS = [
 ] as const;
 
 export type MemberQuery =
-  | { ok: true; status: AccountStatus | null; search: string; cursor: string; member: string | null }
+  | { ok: true; status: AccountStatus | null; search: string; cursor: string; member: string | null; role?: SystemRole }
   | { ok: false };
 export function memberQuery(read: (key: string) => string): MemberQuery {
   const status = read("status"), search = read("search").trim(), cursor = read("cursor"), member = read("member");
+  const role = read("role");
+  if (role && !MEMBER_ROLES.some(value => value === role)) return { ok: false };
   if (status && !MEMBER_STATUSES.some(value => value === status)) return { ok: false };
   if (search.length > 100 || (search.length > 0 && search.length < 3) || /[<>\u0000-\u001f\u007f]/.test(search)) return { ok: false };
   if (cursor.length > 512 || (cursor && !/^[A-Za-z0-9_-]+$/.test(cursor))) return { ok: false };
   if (member && !UUID.test(member)) return { ok: false };
-  return { ok: true, status: (status || null) as AccountStatus | null, search, cursor, member: member || null };
+  return { ok: true, status: (status || null) as AccountStatus | null, search, cursor, member: member || null, ...(role ? { role: role as SystemRole } : {}) };
 }
-export function membersHref(params: { status?: string | null; search?: string; cursor?: string; member?: string }) {
+export function membersHref(params: { status?: string | null; search?: string; cursor?: string; member?: string; role?: SystemRole | null }) {
   const search = new URLSearchParams({ module: "members" });
   if (params.status) search.set("status", params.status);
+  if (params.role) search.set("role", params.role);
   if (params.search) search.set("search", params.search);
   if (params.cursor) search.set("cursor", params.cursor);
   if (params.member) search.set("member", params.member);

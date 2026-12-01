@@ -1,10 +1,18 @@
 "use client";
-import { useState, type ReactNode } from "react";
+import { Fragment, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { Button, Modal } from "@/components/ui";
 import { CMS_MODULES, type CmsModule } from "./navigation";
 import { usePermissions } from "@/features/permissions/Permissions";
 import MemberNavigationGuard from "@/components/dashboard/MemberNavigationGuard";
+const NAV_GROUPS = [
+  ["start", "Overview"],
+  ["content", "Content"],
+  ["events", "Event operations"],
+  ["people", "Members & access"],
+  ["system", "System"],
+] as const;
+
 export function CmsShell({
   module,
   children,
@@ -21,19 +29,26 @@ export function CmsShell({
       aria-label={mobile ? "Mobile CMS navigation" : "CMS navigation"}
       className="uss-member-nav"
     >
-      {CMS_MODULES.filter((item) => access.canAny(item.permissions)).map(
-        (item) => (
-          <Link
-            key={item.id}
-            href={`/admin?module=${item.id}`}
-            aria-current={module === item.id ? "page" : undefined}
-            onClick={() => setOpen(false)}
-          >
-            {item.label}
-            <span aria-hidden="true">↗</span>
-          </Link>
-        ),
-      )}
+      {NAV_GROUPS.map(([group, label]) => {
+        const items = CMS_MODULES.filter(item => item.group === group && access.canAny(item.permissions));
+        if (!items.length) return null;
+        return (
+          <Fragment key={group}>
+            {group !== "start" && <p className="uss-member-kicker">{label}</p>}
+            {items.map(item => (
+              <Link
+                key={item.id}
+                href={`/admin?module=${item.id}`}
+                aria-current={module === item.id ? "page" : undefined}
+                onClick={() => setOpen(false)}
+              >
+                {item.label}
+                <span aria-hidden="true">↗</span>
+              </Link>
+            ))}
+          </Fragment>
+        );
+      })}
     </nav>
   );
   return <MemberNavigationGuard subject={module === "partners" ? "partner" : module === "events" ? "Event" : module === "gallery" ? "Gallery" : module === "stories" ? "Story" : "workspace"}>

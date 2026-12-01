@@ -1,8 +1,9 @@
 import { Badge, EmptyState, LinkButton } from "@/components/ui";
 import type { MemberDirectoryDetail, MemberDirectoryEntry, MemberDirectoryPage } from "@/lib/admin-users/user-types";
 import type { AccountStatus } from "@/lib/db/types";
+import type { SystemRole } from "@/lib/authz/permissions";
 import { AccountActions, type AccountActionAdapters } from "./AccountActions";
-import { MEMBER_STATUSES, ROLE_LABELS, STATUS_LABELS, formatDate, membersHref, statusTone } from "./model";
+import { MEMBER_STATUSES, MEMBER_ROLES, ROLE_LABELS, STATUS_LABELS, formatDate, membersHref, statusTone } from "./model";
 
 const nameOf = (member: MemberDirectoryEntry) => member.profile.fullName || member.displayName || "USS member";
 const emailOf = (member: MemberDirectoryEntry) => member.view === "full" ? member.email : member.emailMasked;
@@ -20,7 +21,7 @@ export function MembersIntro({ restricted }: { restricted: boolean }) {
   );
 }
 
-export function MemberFilters({ status, search }: { status: AccountStatus | null; search: string }) {
+export function MemberFilters({ status, search, role }: { status: AccountStatus | null; search: string; role?: SystemRole }) {
   return (
     <form action="/admin" method="get" className="uss-admin-filters" role="search" aria-label="Filter members">
       <input type="hidden" name="module" value="members" />
@@ -36,6 +37,13 @@ export function MemberFilters({ status, search }: { status: AccountStatus | null
           {MEMBER_STATUSES.map(value => <option key={value} value={value}>{STATUS_LABELS[value]}</option>)}
         </select>
       </label>
+      <label className="uss-field">
+        <span className="uss-field-label">Role</span>
+        <select className="uss-control" name="role" defaultValue={role ?? ""}>
+          <option value="">All roles</option>
+          {MEMBER_ROLES.map(value => <option key={value} value={value}>{ROLE_LABELS[value]}</option>)}
+        </select>
+      </label>
       <div className="uss-admin-button-row">
         <button type="submit" className="uss-button uss-button-primary"><span className="uss-button-content">Apply filters</span></button>
         <LinkButton href={membersHref({})} variant="text">Clear</LinkButton>
@@ -44,16 +52,16 @@ export function MemberFilters({ status, search }: { status: AccountStatus | null
   );
 }
 
-export function MemberDirectoryView({ page, status, search, cursor }: {
-  page: MemberDirectoryPage; status: AccountStatus | null; search: string; cursor: string;
+export function MemberDirectoryView({ page, status, search, cursor, role }: {
+  page: MemberDirectoryPage; status: AccountStatus | null; search: string; cursor: string; role?: SystemRole;
 }) {
   return (
     <section className="uss-admin-workspace" aria-labelledby="members-heading">
       <MembersIntro restricted={page.view === "restricted"} />
-      <MemberFilters status={status} search={search} />
+      <MemberFilters status={status} search={search} role={role} />
       {!page.items.length ? (
         <div className="uss-member-panel" role="status">
-          <EmptyState title="No members match these filters." description="Try another status, or search by full name prefix or member ID." />
+          <EmptyState title="No members match these filters." description="Try another status or role, or search by full name prefix or member ID." />
         </div>
       ) : (
         <table className="uss-admin-table" aria-label="Members">
@@ -83,8 +91,8 @@ export function MemberDirectoryView({ page, status, search, cursor }: {
         </table>
       )}
       <nav className="uss-admin-pager" aria-label="Member pages">
-        {cursor && <LinkButton href={membersHref({ status, search })} variant="text">First page ↗</LinkButton>}
-        {page.nextCursor && <LinkButton href={membersHref({ status, search, cursor: page.nextCursor })} variant="secondary">Next page ↗</LinkButton>}
+        {cursor && <LinkButton href={membersHref({ status, search, role })} variant="text">First page ↗</LinkButton>}
+        {page.nextCursor && <LinkButton href={membersHref({ status, search, role, cursor: page.nextCursor })} variant="secondary">Next page ↗</LinkButton>}
       </nav>
     </section>
   );

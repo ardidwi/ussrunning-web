@@ -24,7 +24,7 @@ export function RolesView({ superAdmins, admins }: { superAdmins: RoleList; admi
                 </li>
               ))}
             </ul>)}
-      {result.ok && result.data.nextCursor && <p className="uss-admin-muted">More accounts hold this role. Filter the member directory by role to see all.</p>}
+      {result.ok && result.data.nextCursor && <LinkButton href={membersHref({ role })} variant="secondary">View all {ROLE_LABELS[role].toLowerCase()} accounts ↗</LinkButton>}
     </section>
   );
   return (

@@ -21,7 +21,7 @@ export async function MembersWorkspace({ query, canManageUsers = false, canManag
 }) {
   const input = memberQuery(key => text(query, key));
   if (!input.ok)
-    return <Unavailable title="Invalid member filter." body="Use a listed status and a search of 3–100 plain characters." />;
+    return <Unavailable title="Invalid member filter." body="Use a listed status or role and a search of 3–100 plain characters." />;
   if (input.member) {
     const result = await getMemberDirectoryEntry({ id: input.member });
     if (!result.ok) {
@@ -35,6 +35,7 @@ export async function MembersWorkspace({ query, canManageUsers = false, canManag
   const result = await listMemberDirectory({
     limit: MEMBER_PAGE_SIZE,
     ...(input.status ? { status: input.status } : {}),
+    ...(input.role ? { role: input.role } : {}),
     ...(input.search ? { search: input.search } : {}),
     ...(input.cursor ? { cursor: input.cursor } : {}),
   });
@@ -45,5 +46,5 @@ export async function MembersWorkspace({ query, canManageUsers = false, canManag
       return <Unavailable title="Members unavailable." body="The member directory could not be loaded. No account changes were made." />;
     return <ServiceFeedback code={result.code === "USER_FORBIDDEN" ? "INSUFFICIENT_PERMISSION" : result.code} returnTo="/admin?module=members" />;
   }
-  return <MemberDirectoryView page={result.data} status={input.status} search={input.search} cursor={input.cursor} />;
+  return <MemberDirectoryView page={result.data} status={input.status} search={input.search} cursor={input.cursor} role={input.role} />;
 }
