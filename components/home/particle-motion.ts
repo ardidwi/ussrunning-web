@@ -21,6 +21,17 @@ export function particlePose(progress: number, entrance: number, reduced: boolea
   return { from: "monas", to: "release", blend: smoothRange(.85, 1, p), phase: p < .92 ? "DISPERSING" : "TRAVELING" };
 }
 
+/**
+ * 0..1 presence of the still, legible logo hold. It ramps in only at the end of assembly and out at the
+ * start of dispersal, so jitter/twinkle/depth return smoothly instead of popping.
+ */
+export function logoHoldAmount(pose: ParticlePose) {
+  if (pose.from === "logo" && pose.to === "logo") return 1;
+  if (pose.to === "logo") return pose.blend >= 1 ? 1 : smoothRange(.8, 1, pose.blend);
+  if (pose.from === "logo") return 1 - smoothRange(0, .2, pose.blend);
+  return 0;
+}
+
 export function seed(index: number) {
   const value = Math.sin(index * 12.9898 + 78.233) * 43758.5453;
   return value - Math.floor(value);

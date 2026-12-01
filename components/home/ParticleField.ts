@@ -1,7 +1,10 @@
-import { generateTargets, type ParticleTargets } from "./particle-targets";
-import { particleBudget, particlePose, particleProjection, seed, staggerBlend, type ParticleShape } from "./particle-motion";
+import { generateTargets, type LogoArt, type ParticleTargets } from "./particle-targets";
+import { logoHoldAmount, particleBudget, particlePose, particleProjection, seed, staggerBlend, type ParticleShape } from "./particle-motion";
 
-/** One persistent particle population; masks only supply destinations, never visible layers. */
+/** Opacity of the real logo asset during the hold: faint underlay, crisp ®, reduced-motion static mark. */
+export const HOLD_ART = { underlay: .2, mark: .62, crisp: .92 } as const;
+
+/** One persistent particle population; masks supply destinations; the logo asset appears only during its hold. */
 export class ParticleField {
   private ctx: CanvasRenderingContext2D | null;
   private targets: ParticleTargets | null = null;
@@ -52,7 +55,7 @@ export class ParticleField {
       }
       const generation = ++this.generation;
       this.canvas.dataset.particleGeneration = String(generation);
-      generateTargets(count,this.mobile).then(targets => {
+      generateTargets(count,this.mobile,particleProjection(this.width,this.height,this.mobile).scale).then(targets => {
         if (this.disposed || generation !== this.generation) return;
         this.targets = targets;
         this.formationStart = this.clock;
@@ -85,6 +88,14 @@ export class ParticleField {
 
   private request() {
     if (!this.frame && !this.disposed && this.visible && this.ctx) this.frame=requestAnimationFrame(this.draw);
+  }
+
+  private drawLogoArt(art: LogoArt,cx: number,cy: number,scale: number,alpha: number) {
+    if (!this.ctx || alpha<=0) return;
+    this.ctx.save();
+    this.ctx.globalAlpha=alpha;
+    this.ctx.drawImage(art.image,cx+art.left*scale,cy-art.top*scale,art.width*scale,art.height*scale);
+    this.ctx.restore();
   }
 
   private writeShape(shape: ParticleShape,index: number,out: Float32Array,offset: number) {
@@ -125,13 +136,15 @@ export class ParticleField {
     const { scale,x:cx,y:cy }=particleProjection(this.width,this.height,this.mobile);
     const t=this.reduced ? 0 : this.clock;
     const energy=-2.5+(t%6500)/6500*5;
+    // Logo hold: flat, still, slightly finer particles that settle exactly on their targets.
+    const hold=unavailable ? 0 : logoHoldAmount(pose);
     for (let i=0;i<this.count;i++) {
       const offset=i*3, s=this.seeds[i];
       this.writeShape(pose.from,i,this.destination,0);
       const ax=this.destination[0],ay=this.destination[1],az=this.destination[2];
       this.writeShape(pose.to,i,this.destination,0);
       const blend=staggerBlend(pose.blend,s);
-      const life=this.reduced ? 0 : i%19===0 ? .065 : .012;
+      const life=this.reduced ? 0 : (i%19===0 ? .065 : .012)*(1-hold);
       let tx=ax+(this.destination[0]-ax)*blend+Math.sin(t*.0011+i*.73)*life;
       let ty=ay+(this.destination[1]-ay)*blend+Math.cos(t*.0009+i*.37)*life;
       const tz=az+(this.destination[2]-az)*blend;
@@ -148,10 +161,13 @@ export class ParticleField {
       this.positions[offset]+=(tx-this.positions[offset])*ease;
       this.positions[offset+1]+=(ty-this.positions[offset+1])*ease;
       this.positions[offset+2]+=(tz-this.positions[offset+2])*ease;
+      if (hold===1 && Math.abs(tx-this.positions[offset])<.002 && Math.abs(ty-this.positions[offset+1])<.002 && Math.abs(tz-this.positions[offset+2])<.002) {
+        this.positions[offset]=tx; this.positions[offset+1]=ty; this.positions[offset+2]=tz;
+      }
       const depth=12/(12-this.positions[offset+2]);
       const x=cx+this.positions[offset]*scale*depth, y=cy-this.positions[offset+1]*scale*depth;
       const red=i%53===0 || (pose.to==="monas" && Math.abs(this.positions[offset+1]-energy)<.085 && i%4===0);
-      const alpha=i%19===0 ? .38 : .68+(this.reduced ? 0 : Math.sin(t*.0016+i)*.15);
+      const alpha=i%19===0 ? .38 : .68+(this.reduced ? 0 : Math.sin(t*.0016+i)*.15*(1-hold));
       this.tails[i*2]=x; this.tails[i*2+1]=y;
       if (!this.reduced && pose.phase!=="FORMED" && i%7===0 && Number.isFinite(this.previous[i*2])) {
         const dx=x-this.previous[i*2],dy=y-this.previous[i*2+1],length=Math.hypot(dx,dy)||1;
@@ -159,10 +175,14 @@ export class ParticleField {
         this.tails[i*2]=x-dx*tail; this.tails[i*2+1]=y-dy*tail;
       }
       this.rendered[i*4]=x; this.rendered[i*4+1]=y;
-      this.rendered[i*4+2]=(this.mobile ? .6 : .65)+s*.5;
-      this.rendered[i*4+3]=red ? (alpha>.75 ? 5 : 4) : i%19===0 ? 0 : alpha<.62 ? 1 : alpha<.74 ? 2 : 3;
+      this.rendered[i*4+2]=((this.mobile ? .6 : .65)+s*.5)*(1-.18*hold);
+      this.rendered[i*4+3]=hold>.5 ? 3 : red ? (alpha>.75 ? 5 : 4) : i%19===0 ? 0 : alpha<.62 ? 1 : alpha<.74 ? 2 : 3;
       this.previous[i*2]=x; this.previous[i*2+1]=y;
     }
+    // During the hold only, a faint real-logo underlay gives the dotted letters body at every width.
+    const art=unavailable ? null : this.targets?.art ?? null;
+    this.canvas.dataset.particleArt=!art || hold<=0 ? "off" : this.reduced ? "crisp" : "underlay";
+    if (art && hold>0 && !this.reduced) this.drawLogoArt(art,cx,cy,scale,HOLD_ART.underlay*hold);
     // Batch canvas submissions by a small shimmer palette instead of thousands of fills.
     const palette=["rgba(248,247,242,.34)","rgba(248,247,242,.58)","rgba(248,247,242,.72)","rgba(248,247,242,.86)","rgba(255,59,33,.65)","rgba(255,59,33,.88)"];
     for (let bin=0;bin<palette.length;bin++) {
@@ -172,6 +192,20 @@ export class ParticleField {
         ctx.moveTo(x+r,y); ctx.arc(x,y,r,0,Math.PI*2);
       }
       ctx.fillStyle=palette[bin]; ctx.fill();
+    }
+    if (art && hold>0) {
+      if (this.reduced) {
+        // Reduced motion: the static, crisp mark itself.
+        this.drawLogoArt(art,cx,cy,scale,HOLD_ART.crisp*hold);
+      } else {
+        // The ® is too small to survive as particles; it is drawn crisp from the source asset.
+        const {mark}=art, size=mark.diameter*scale, x=cx+mark.x*scale, y=cy-mark.y*scale;
+        ctx.save();
+        ctx.globalAlpha=HOLD_ART.mark*hold;
+        ctx.beginPath(); ctx.arc(x,y,size/2,0,Math.PI*2); ctx.clip();
+        ctx.drawImage(art.image,mark.sx,mark.sy,mark.size,mark.size,x-size/2,y-size/2,size,size);
+        ctx.restore();
+      }
     }
     if (!this.reduced && pose.phase!=="FORMED") for(let red=0;red<2;red++) {
       ctx.beginPath();
