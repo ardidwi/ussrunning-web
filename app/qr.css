@@ -55,14 +55,14 @@
   margin-top:9px;
 }
 .uss-qr-meta span{
-  font-size:7px;
+  font-size:var(--uss-type-caption);
   font-weight:900;
   letter-spacing:.11em;
   color:#77736b;
 }
 .uss-qr-meta strong{
   font-family:monospace;
-  font-size:10px;
+  font-size:var(--uss-type-caption);
   color:#111;
 }
 .member-id-card .uss-qr-pass{

@@ -51,7 +51,7 @@
   min-width: 0;
 }
 .uss-public-nav a {
-  font-size: var(--uss-type-caption);
+  font-size: var(--uss-type-label);
   font-weight: 800;
   letter-spacing: 0.12em;
   white-space: nowrap;
@@ -76,7 +76,7 @@
   border-radius: 999px;
   min-width: 180px;
   min-height: 56px;
-  font-size: var(--uss-type-caption);
+  font-size: var(--uss-type-label);
   letter-spacing: 0.12em;
 }
 .uss-public-header .uss-public-menu-trigger {
@@ -134,7 +134,7 @@
   line-height: 1.5;
 }
 .uss-page-description {
-  font-size: var(--uss-type-body);
+  font-size: var(--uss-type-lead);
   line-height: 1.7;
   color: var(--uss-muted);
   max-width: 38rem;
@@ -241,7 +241,7 @@
   min-height: 24px;
 }
 .uss-footer .uss-footer-brand p {
-  font-size: var(--uss-type-small);
+  font-size: var(--uss-type-body);
   line-height: 1.6;
   color: var(--uss-muted);
 }
@@ -257,7 +257,7 @@
   font-size: var(--uss-type-public-section);
 }
 .uss-footer .uss-newsletter p {
-  font-size: var(--uss-type-small);
+  font-size: var(--uss-type-body);
   line-height: 1.6;
   color: var(--uss-muted);
 }

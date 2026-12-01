@@ -190,7 +190,7 @@
 }
 .uss-member-completion p {
   color: var(--uss-muted);
-  font-size: var(--uss-type-small);
+  font-size: var(--uss-type-body);
   margin: var(--space-4) 0;
   overflow-wrap: anywhere;
 }

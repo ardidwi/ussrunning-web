@@ -61,7 +61,7 @@ html:has(.uss-motion-story) {
   top:132px;
   right:4vw;
   color:#aaa;
-  font-size:10px;
+  font-size:var(--uss-type-caption);
   font-weight:800;
   letter-spacing:.16em;
 }
@@ -76,7 +76,7 @@ html:has(.uss-motion-story) {
   padding-left:16px;
   border-left:1px solid #555;
   color:#aaa;
-  font-size:9px;
+  font-size:var(--uss-type-caption);
   letter-spacing:.14em;
   line-height:1.5;
 }
@@ -119,7 +119,7 @@ html:has(.uss-motion-story) {
   gap:12px;
   margin-bottom:24px;
   color:#c7c7c4;
-  font-size:11px;
+  font-size:var(--uss-type-caption);
   font-weight:700;
   letter-spacing:.14em;
 }
@@ -147,7 +147,7 @@ html:has(.uss-motion-story) {
   max-width:44ch;
   margin:0 0 24px;
   color:#bdbdbd;
-  font-size:clamp(12px,.95vw,15px);
+  font-size:var(--uss-type-lead);
   line-height:1.65;
   letter-spacing:.025em;
 }
@@ -158,7 +158,7 @@ html:has(.uss-motion-story) {
   padding:8px 0;
   border-bottom:1px solid #888;
   color:#fff;
-  font-size:12px;
+  font-size:var(--uss-type-label);
   font-weight:800;
   letter-spacing:.1em;
   scroll-margin-block:112px 96px;
@@ -230,7 +230,7 @@ html:has(.uss-motion-story) {
   display:none;
 }
 .uss-motion-distance,.uss-motion-scrubber>a {
-  font-size:11px;
+  font-size:var(--uss-type-caption);
   font-weight:700;
   letter-spacing:.1em;
   white-space:nowrap;
@@ -261,7 +261,7 @@ html:has(.uss-motion-story) {
   .uss-motion-est {
     top:100px;
     right:16px;
-    font-size:9px;
+    font-size:var(--uss-type-caption);
   }
   .uss-motion-hud {
     display:none;
@@ -301,11 +301,11 @@ html:has(.uss-motion-story) {
   }
   .uss-motion-copy p {
     max-width:48ch;
-    font-size:13px;
+    font-size:var(--uss-type-lead);
     margin-bottom:16px;
   }
   .uss-motion-kicker {
-    font-size:10px;
+    font-size:var(--uss-type-caption);
     letter-spacing:.1em;
     gap:8px;
     margin-bottom:16px;
@@ -323,7 +323,7 @@ html:has(.uss-motion-story) {
     display:none;
   }
   .uss-motion-distance,.uss-motion-scrubber>a {
-    font-size:10px;
+    font-size:var(--uss-type-caption);
     letter-spacing:.06em;
   }
 }

@@ -8,12 +8,25 @@ colors:
   border: "#424242"
   muted: "#bdbdbd"
 typography:
+  scaleRatio: 1.618
+  caption:
+    fontSize: "0.8125rem"
+  label:
+    fontSize: "0.875rem"
   body:
     fontFamily: "Arial, Helvetica, sans-serif"
     fontSize: "1rem"
+    fontSizeFrom1024: "1.0625rem"
     lineHeight: "1.55"
+  lead:
+    fontSize: "clamp(1.125rem, 1.0893rem + 0.1786vw, 1.25rem)"
+  subheading:
+    fontSize: "1.625rem"
+  heading:
+    fontSize: "clamp(2rem, 1.8214rem + 0.8929vw, 2.625rem)"
   display:
     fontFamily: "Impact, Arial Narrow, sans-serif"
+    fontSize: "clamp(2.625rem, 2.1607rem + 2.3214vw, 4.25rem)"
 rounded:
   DEFAULT: "0px"
 spacing:
@@ -33,7 +46,29 @@ Runtime ownership: app/globals.css defines brand --black, --white, --red. app/cm
 
 ## Typography
 
-Impact display headlines used sparingly. Arial body and controls, minimum 14px labels, 16px inputs. Monospace only for account IDs.
+Impact display headlines used sparingly. Arial body and controls. Monospace only for account IDs.
+
+### Type scale (brand polish, owner-approved)
+
+A 1.618 (golden ratio) modular scale from a 16px base. Tokens live in components/ui/ui.css `:root`;
+every stylesheet (public, auth, member, CMS/admin) consumes them instead of literal sizes.
+
+| Token | Size | Role |
+| --- | --- | --- |
+| `--uss-type-caption` | 13px | captions, kickers, eyebrows, meta, badges, HUD labels (floor) |
+| `--uss-type-label` / `--uss-type-small` / helper / error / section | 14px | labels, navigation, buttons, hints, secondary notes |
+| `--uss-type-input` | 16px | form controls (also avoids iOS focus zoom) |
+| `--uss-type-body` | 16px, 17px from 1024px | running copy (set on `body`) |
+| `--uss-type-lead` | 18px → 20px (320 → 1440) | hero and page intros |
+| `--uss-type-subheading` (= h3) | 26px (16 × 1.618) | subheadings, panel titles |
+| `--uss-type-heading` (= h2) | 32px → 42px (16 × 1.618²) | section headings |
+| `--uss-type-display` | 42px → 68px (16 × 1.618³) | non-hero display |
+| `--uss-type-h1`, `--uss-type-public-*`, homepage Impact hero | unchanged | brand exception: existing Impact hero/display sizes |
+
+Rules: nothing renders below 13px; steps below body are fixed floors rather than ratio steps
+(16 / 1.618 would be 9.9px). Running copy is capped near 60–75 characters (legal copy 60ch ≈ 72 Arial characters).
+`tests/type-scale.test.mjs` scans stylesheets; `scripts/verify-type-scale.cjs` checks computed
+sizes, overflow and measure on public/auth/member/admin/CMS fixtures at 320/375/768/1440px.
 
 ## Layout
 
@@ -67,11 +102,8 @@ use --uss-shadow-modal. No new font or UI dependency is introduced.
 Spacing tokens: --space-1/2/3/4/5/6/8/10/12/16 = 4/8/12/16/20/24/32/40/48/64px.
 Shared controls use --control-height (52px), body input text 16px, labels/hints/errors 14px.
 
-Typography token roles: display (64–128px responsive Impact), H1 (48–96px responsive Impact),
-H2 (32px), H3 (24px), section title (14px bold uppercase), body (16px/1.5),
-small body/label/helper/error (14px/1.5), caption (12px). Existing public editorial headlines retain
-their approved responsive sizes; these role tokens guide new member/auth/CMS surfaces rather than
-globally restyling public pages. Body and controls use Arial/Helvetica.
+Typography token roles: superseded by "Type scale" above (H1 remains 48–96px responsive Impact;
+H2/H3 now map to heading/subheading; caption is 13px). Body and controls use Arial/Helvetica.
 
 Form sections own 24px padding and 24px field gaps (16px on narrow screens).
 Error regions reserve three lines with visible, operable overflow for longer feedback.
