@@ -27,18 +27,29 @@
   --control-height: 3.25rem;
   --uss-font-body: Arial, Helvetica, sans-serif;
   --uss-font-display: Impact, "Arial Narrow", sans-serif;
-  --uss-type-display: clamp(4rem, 8vw, 8rem);
-  --uss-type-h1: clamp(3rem, 6vw, 6rem);
-  --uss-type-h2: 2rem;
-  --uss-type-h3: 1.5rem;
-  --uss-type-section: 0.875rem;
-  --uss-type-body: 1rem;
-  --uss-type-small: 0.875rem;
-  --uss-type-label: 0.875rem;
+  /* Type scale (DESIGN.md "Type scale"): 1.618 modular scale from a 16px base.
+     Floors: nothing below 13px; labels 14px; inputs 16px. Impact hero/H1 sizes are the brand exception. */
+  --uss-type-caption: 0.8125rem; /* 13px captions, kickers, meta */
+  --uss-type-label: 0.875rem; /* 14px labels, navigation, buttons */
+  --uss-type-small: 0.875rem; /* 14px secondary notes and metadata, never running copy */
   --uss-type-helper: 0.875rem;
   --uss-type-error: 0.875rem;
-  --uss-type-caption: 0.75rem;
+  --uss-type-section: 0.875rem; /* 14px uppercase section title */
+  --uss-type-input: 1rem; /* 16px: readable and avoids iOS focus zoom */
+  --uss-type-body: 1rem; /* 16px; 17px from 1024px */
+  --uss-type-lead: clamp(1.125rem, 1.0893rem + 0.1786vw, 1.25rem); /* 18px at 320 → 20px at 1440 */
+  --uss-type-subheading: 1.625rem; /* 26px = 16 × 1.618 */
+  --uss-type-heading: clamp(2rem, 1.8214rem + 0.8929vw, 2.625rem); /* 32 → 42px = 16 × 1.618² */
+  --uss-type-display: clamp(2.625rem, 2.1607rem + 2.3214vw, 4.25rem); /* 42 → 68px = 16 × 1.618³ */
+  --uss-type-h1: clamp(3rem, 6vw, 6rem); /* Impact brand exception */
+  --uss-type-h2: var(--uss-type-heading);
+  --uss-type-h3: var(--uss-type-subheading);
   --uss-shadow-modal: 0 1.5rem 4rem rgb(0 0 0 / 0.45);
+}
+@media (min-width: 64rem) {
+  :root {
+    --uss-type-body: 1.0625rem;
+  }
 }
 .uss-theme-light,
 .login-panel-v3,
@@ -287,7 +298,7 @@ select.uss-control {
   letter-spacing: 0.08em;
 }
 .uss-section-description {
-  font-size: var(--uss-type-small);
+  font-size: var(--uss-type-body);
   color: var(--uss-muted);
   line-height: 1.5;
   margin: 0 0 var(--space-6);
