@@ -335,3 +335,26 @@ test("bootstrap preflight requires citext in public and refuses other or missing
     "admin:bootstrap runs the citext preflight before any bootstrap call");
   assert.match(main, /instanceof BootstrapPreflightError\) throw error/);
 });
+
+test("member photo URLs are capped at 300s regardless of the configured private TTL; CMS keeps its TTL", async () => {
+  const { NeonS3Storage } = load("lib/media/storage/neon-s3-provider.ts");
+  const { signedAvatar, AVATAR_URL_MAX_SECONDS } = load("lib/member/avatar-storage.ts");
+  assert.equal(AVATAR_URL_MAX_SECONDS, 300);
+  const s3 = new NeonS3Storage({ endpoint: "https://storage.example.invalid/", region: "us-east-1", accessKeyId: "AKIDEXAMPLE",
+    secretAccessKey: "example-secret-not-real", publicBucket: "uss-public", privateBucket: "uss-private", privateUrlTtlSeconds: 900 });
+  const cms = new URL(await s3.deliveryUrl("uss-media/cms.webp", "private"));
+  assert.equal(cms.searchParams.get("X-Amz-Expires"), "900");
+  const record = { id: randomUUID(), storageKey: `member-avatars/${randomUUID()}.webp`, provider: "neon-s3", width: 512, height: 512 };
+  const avatar = new URL((await signedAvatar(record, s3)).url);
+  assert.equal(avatar.searchParams.get("X-Amz-Expires"), "300");
+  const short = new NeonS3Storage({ endpoint: "https://storage.example.invalid/", region: "us-east-1", accessKeyId: "AKIDEXAMPLE",
+    secretAccessKey: "example-secret-not-real", publicBucket: "uss-public", privateBucket: "uss-private", privateUrlTtlSeconds: 120 });
+  assert.equal(new URL((await signedAvatar(record, short)).url).searchParams.get("X-Amz-Expires"), "120");
+  // A provider that ignores the cap (or returns a malformed expiry) never yields a usable identity URL.
+  const fake = expires => ({ id: "fake", put: async () => {}, deliveryUrl: async () => `https://private.example.test/x.webp?X-Amz-Expires=${expires}` });
+  const fakeRecord = { ...record, provider: "fake" };
+  assert.equal(await signedAvatar(fakeRecord, fake("900")), null);
+  assert.equal(await signedAvatar(fakeRecord, fake("abc")), null);
+  assert.ok(await signedAvatar(fakeRecord, fake("300")));
+  assert.equal(await signedAvatar({ ...record, storageKey: "uss-media/not-an-avatar.webp" }, s3), null);
+});

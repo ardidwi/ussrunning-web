@@ -60,10 +60,11 @@ export class NeonS3Storage implements StorageProvider{
   try{await this.client.send(new DeleteObjectCommand({Bucket:this.bucket(visibility),Key:objectKey(key)}));}
   catch{throw new MediaError('MEDIA_STORAGE_UNAVAILABLE');}
  }
- async deliveryUrl(key:string,visibility:MediaVisibility){
+ async deliveryUrl(key:string,visibility:MediaVisibility,options?:{maxAgeSeconds?:number}){
   const k=objectKey(key);
   if(visibility==='public'){const endpoint=new URL(this.config.endpoint);endpoint.pathname=`/${encodeURIComponent(this.config.publicBucket)}/${encodeKey(k)}`;return endpoint.toString();}
-  return getSignedUrl(this.client,new GetObjectCommand({Bucket:this.config.privateBucket,Key:k,ResponseContentDisposition:'inline'}),{expiresIn:this.config.privateUrlTtlSeconds});
+  const cap=options?.maxAgeSeconds,expiresIn=Number.isInteger(cap)&&cap!>=1?Math.min(this.config.privateUrlTtlSeconds,cap!):this.config.privateUrlTtlSeconds;
+  return getSignedUrl(this.client,new GetObjectCommand({Bucket:this.config.privateBucket,Key:k,ResponseContentDisposition:'inline'}),{expiresIn});
  }
 }
 
