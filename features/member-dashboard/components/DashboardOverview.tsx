@@ -4,12 +4,16 @@ import { completionGuidance, type DashboardMember } from "../model";
 import { DashboardSection, DashboardUnavailable } from "./DashboardSection";
 import { DashboardRegistrations } from "@/features/event-registration/components/DashboardRegistrations";
 import type { HistoryResult } from "@/features/event-registration/model";
+import type { MemberDashboardSummary } from "@/lib/member/dashboard-summary";
+import { MemberSummaryPanels } from "./MemberSummaryPanels";
 export function DashboardOverview({
   member,
   registrations,
+  summary,
 }: {
   member: DashboardMember;
   registrations?: HistoryResult;
+  summary?: MemberDashboardSummary;
 }) {
   return (
     <>
@@ -21,8 +25,8 @@ export function DashboardOverview({
           <span>{member.displayName}.</span>
         </h1>
         <p>
-          Your USS home. Keep your profile current and find your membership
-          details in one place.
+          Your USS home: your Member Card, your next run and the runs you
+          actually showed up for.
         </p>
       </header>
       <div className="uss-member-grid">
@@ -99,25 +103,7 @@ export function DashboardOverview({
             </DashboardSection>
           </>
         )}
-        <DashboardSection title="Attendance">
-          <p>See the runs where crew checked you in and your current weekly streak.</p>
-          <LinkButton href="/dashboard/events#attendance" variant="text">View attendance history ↗</LinkButton>
-        </DashboardSection>
-        <DashboardSection title="Event passes">
-          <DashboardUnavailable
-            title="Check your Event Pass."
-            description="Open a confirmed registration to check or request its Event Pass. Availability is checked by USS Running; your Member Card is separate."
-          />
-          <LinkButton href="/dashboard/events" variant="text">
-            Open registrations ↗
-          </LinkButton>
-        </DashboardSection>
-        <DashboardSection title="Notifications">
-          <DashboardUnavailable
-            title="Updates from your USS community."
-            description="Notifications are not available yet."
-          />
-        </DashboardSection>
+        <MemberSummaryPanels summary={summary} />
       </div>
       <section className="uss-member-quick">
         <h2>Make it yours.</h2>

@@ -7,15 +7,18 @@ import type { DashboardResult, DashboardState } from "../model";
 import { DashboardOverview } from "./DashboardOverview";
 import { DashboardLoading } from "./DashboardLoading";
 import type { HistoryResult } from "@/features/event-registration/model";
+import type { MemberDashboardSummary } from "@/lib/member/dashboard-summary";
 export type DashboardAdapter = () => Promise<DashboardResult>;
 export function DashboardScreen({
   initial,
   adapter = refreshDashboard,
   registrations,
+  summary,
 }: {
   initial: DashboardResult;
   adapter?: DashboardAdapter;
   registrations?: HistoryResult;
+  summary?: MemberDashboardSummary;
 }) {
   const [state, setState] = useState<DashboardState>({
     phase: "settled",
@@ -64,6 +67,7 @@ export function DashboardScreen({
       <DashboardOverview
         member={state.result.data}
         registrations={registrations}
+        summary={summary}
       />
       <Button variant="text" onClick={refresh}>
         Refresh dashboard

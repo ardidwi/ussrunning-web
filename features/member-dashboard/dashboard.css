@@ -183,3 +183,16 @@
 .uss-settings-frame { max-width: 100%; overflow-x: auto; background: #efede6; border: 1px solid var(--uss-border); }
 .uss-settings-frame iframe { display: block; max-width: none; border: 0; background: #efede6; }
 .uss-settings-preview pre { white-space: pre-wrap; overflow-wrap: anywhere; font-size: var(--uss-type-small); }
+
+/* 6.5 member overview: next run, attendance stats, recent activity. */
+.uss-dashboard-run-title { margin: 0 0 var(--space-3); font-size: var(--uss-type-subheading); overflow-wrap: anywhere; }
+.uss-dashboard-facts, .uss-dashboard-stats { display: grid; gap: var(--space-2); margin: 0 0 var(--space-4); }
+.uss-dashboard-facts div, .uss-dashboard-stats div { display: grid; grid-template-columns: minmax(6rem, auto) 1fr; gap: var(--space-3); }
+.uss-dashboard-facts dt, .uss-dashboard-stats dt { color: var(--uss-muted); font-size: var(--uss-type-small); }
+.uss-dashboard-facts dd, .uss-dashboard-stats dd { margin: 0; overflow-wrap: anywhere; }
+.uss-dashboard-stats { grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr)); }
+.uss-dashboard-stats div { grid-template-columns: 1fr; gap: var(--space-1); }
+.uss-dashboard-stats dd { font-family: var(--uss-font-display); font-size: var(--uss-type-heading); line-height: 1; }
+.uss-dashboard-activity { display: grid; gap: var(--space-3); margin: 0 0 var(--space-4); padding: 0; list-style: none; }
+.uss-dashboard-activity li { display: grid; gap: var(--space-1); padding-bottom: var(--space-3); border-bottom: 1px solid var(--uss-border); overflow-wrap: anywhere; }
+.uss-dashboard-activity time { color: var(--uss-muted); font-size: var(--uss-type-small); }
