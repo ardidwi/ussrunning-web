@@ -196,3 +196,20 @@
 .uss-dashboard-activity { display: grid; gap: var(--space-3); margin: 0 0 var(--space-4); padding: 0; list-style: none; }
 .uss-dashboard-activity li { display: grid; gap: var(--space-1); padding-bottom: var(--space-3); border-bottom: 1px solid var(--uss-border); overflow-wrap: anywhere; }
 .uss-dashboard-activity time { color: var(--uss-muted); font-size: var(--uss-type-small); }
+
+/* Settings tabs and read-only System Health. */
+.uss-settings-tabs { display: flex; flex-wrap: wrap; gap: var(--space-2); border-bottom: 1px solid var(--uss-border); }
+.uss-settings-tabs a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 var(--space-4); color: var(--uss-text); text-decoration: none; border-bottom: 3px solid transparent; font-size: var(--uss-type-label); font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; }
+.uss-settings-tabs a[aria-current="page"] { border-bottom-color: var(--red); }
+.uss-settings-tabs a:focus-visible { outline: 2px solid var(--uss-focus); outline-offset: 2px; }
+.uss-health-summary { display: flex; flex-wrap: wrap; gap: var(--space-2); margin: 0; }
+.uss-health-list { display: grid; gap: var(--space-3); margin: 0; padding: 0; list-style: none; }
+.uss-health-item { display: grid; gap: var(--space-2); padding: var(--space-4); border: 1px solid var(--uss-border); border-left-width: 4px; min-width: 0; overflow-wrap: anywhere; }
+.uss-health-item.is-ok { border-left-color: var(--uss-success); }
+.uss-health-item.is-failing { border-left-color: var(--uss-danger); }
+.uss-health-item.is-not_configured { border-left-color: var(--uss-warning); }
+.uss-health-head { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; justify-content: space-between; }
+.uss-health-head h3 { margin: 0; font-size: var(--uss-type-body); }
+.uss-health-item p { margin: 0; }
+.uss-health-details { display: flex; flex-wrap: wrap; gap: var(--space-2); margin: 0; padding: 0; list-style: none; }
+.uss-health-details code { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: var(--uss-type-small); }
