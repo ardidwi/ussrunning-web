@@ -30,8 +30,24 @@ Facts and options: [USS-OWNERSHIP-MIGRATION-PLAN.md §14](USS-OWNERSHIP-MIGRATIO
 
 ## F1 — Production database: identify, back up, rehearse, migrate, grants
 
-Known: the inspected default branch of `lingering-lab-29979216` had ledger **001–009** and no
-`uss.ensure_member_role(uuid)`. Vercel Production's actual `DATABASE_URL` branch is **not yet proven** to be that branch.
+Known: the production branch (`br-autumn-glitter-auh7rine`, owner-reported) is at **009**; the QA branch
+`br-little-butterfly-auzt580t` is at **029** with a 010–029 rehearsal, rate-limit, runtime-grant and Super Admin boundary
+checks done (owner/ChatGPT-reported; backup snapshot `snap-delicate-bread-au8hmeiz`). Vercel Production's
+`DATABASE_URL`/`NEON_AUTH_BASE_URL` come from Neon integration store `store_ZqVIZRXK5ey7H0yV` (neon-aqua-battery,
+shared with Preview); equality with endpoint `ep-still-river-au4rkcdl` and the connection role are **not yet proven**
+(no Vercel CLI here; nothing decrypted). The runtime almost certainly connects as the integration owner.
+
+**Hard rule:** migrate production **009 → 030 in one window**. The candidate code calls `uss.member_privacy_acknowledged`
+(030); never run it against a database at 020–029 without 030. Apply 030 to the QA branch first and re-run the
+membership acceptance there before production.
+
+**Least-privilege runtime role (after migrating):** create `uss_app` (LOGIN, no CREATEDB/CREATEROLE/BYPASSRLS, not a
+member of the owner role) → `psql "<owner unpooled URL>" -v app_role=uss_app -f database/runtime-grants.sql` → verify
+with `npm run prod:ready` against a gitignored env using `uss_app` (runtime privileges OK, EXECUTE on
+`uss.ensure_member_role(uuid)` and `uss.consume_rate_limit`, 027 guards enabled, not table owner) → Preview smoke →
+owner replaces Production `DATABASE_URL`/`DATABASE_URL_UNPOOLED` with the `uss_app` URLs (first confirm the Neon
+integration does not overwrite custom values; if it does, use new variable names plus a small `lib/db` change) →
+redeploy. Migrations always run with the owner URL, never `uss_app`. Rollback: restore the previous URL and redeploy.
 
 1. **Identify** (read-only, approved): owner opens Neon console → project → branches and confirms which branch/endpoint
    Vercel Production uses; agent compares by endpoint ID only (`vercel env pull` to a gitignored file, never printed) and
@@ -106,7 +122,7 @@ do not redo it. Delivery is **unverified**.
 ## F6 — Super Admin bootstrap and signed-in operational acceptance
 
 - [ ] Owner signs up with the intended super admin email on production and verifies it (E1).
-- [ ] Owner sets `USS_SUPER_ADMIN_EMAIL` in the environment used for the command (local gitignored file).
+- [ ] Owner sets `USS_SUPER_ADMIN_EMAIL` (e.g. `ussrunning@gmail.com`) **only** in the local environment used for the bootstrap command (gitignored file); it is not needed in Vercel Production. Note: `prod:ready`/System Health still list it as required — known P2.
 - [ ] After approval: `npm run admin:bootstrap` (refuses unless the account is active+verified, no other active super_admin
       exists, and citext lives in `public`; audited).
 - [ ] Grant a second super admin from `/admin?module=roles` (avoid single point of failure).
