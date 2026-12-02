@@ -5,6 +5,7 @@ import { MediaLibraryWorkspace } from "@/features/media/MediaLibraryWorkspace";
 import { ParticipantsWorkspace } from "@/features/events-cms/ParticipantsWorkspace";
 import { NotificationsWorkspace } from "@/features/notifications-cms/NotificationsWorkspace";
 import { DataRightsWorkspace } from "@/features/data-rights-cms/DataRightsWorkspace";
+import { SettingsWorkspace } from "@/features/settings-cms/SettingsWorkspace";
 
 /**
  * Admin workspace slots for modules owned by other lanes.
@@ -20,7 +21,7 @@ import { DataRightsWorkspace } from "@/features/data-rights-cms/DataRightsWorksp
  */
 export type AdminSlotProps = { query: Query };
 export type AdminSlotComponent = (props: AdminSlotProps) => ReactNode | Promise<ReactNode>;
-export const ADMIN_SLOT_IDS = ["media", "participants", "notifications", "data-rights"] as const satisfies readonly CmsModule[];
+export const ADMIN_SLOT_IDS = ["media", "participants", "notifications", "data-rights", "settings"] as const satisfies readonly CmsModule[];
 export type AdminSlotId = (typeof ADMIN_SLOT_IDS)[number];
 export type AdminSlotRegistry = Record<AdminSlotId, AdminSlotComponent>;
 
@@ -29,6 +30,7 @@ export const ADMIN_SLOTS: AdminSlotRegistry = {
   participants: ParticipantsWorkspace,
   notifications: NotificationsWorkspace,
   "data-rights": DataRightsWorkspace,
+  settings: SettingsWorkspace,
 };
 
 export function isAdminSlot(module: CmsModule): module is AdminSlotId {
@@ -51,5 +53,9 @@ export const ADMIN_SLOT_COPY: Record<AdminSlotId, { title: string; description: 
   "data-rights": {
     title: "Data requests",
     description: "Member data exports and account deletion requests.",
+  },
+  settings: {
+    title: "System settings",
+    description: "Email copy, contact and social links. Super Admin only.",
   },
 };

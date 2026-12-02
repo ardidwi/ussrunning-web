@@ -29,13 +29,13 @@ test("every mandatory slot is wired in the live registry and is a permission-gat
   // The registry used to be empty (entries only in a doc comment), which shipped "not connected" admin modules.
   const registry = src.match(/export const ADMIN_SLOTS: AdminSlotRegistry = \{([\s\S]*?)\};/);
   assert.ok(registry, "runtime registry declaration exists");
-  for (const [id, component] of [["media", "MediaLibraryWorkspace"], ["participants", "ParticipantsWorkspace"], ["notifications", "NotificationsWorkspace"], ["\"data-rights\"", "DataRightsWorkspace"]])
+  for (const [id, component] of [["media", "MediaLibraryWorkspace"], ["participants", "ParticipantsWorkspace"], ["notifications", "NotificationsWorkspace"], ["\"data-rights\"", "DataRightsWorkspace"], ["settings", "SettingsWorkspace"]])
     assert.match(registry[1], new RegExp(`^\\s*${id}: ${component},`, "m"), id);
   assert.match(src, /export type AdminSlotRegistry = Record<AdminSlotId, AdminSlotComponent>;/, "required, not Partial");
   const page = readFileSync("app/admin/page.tsx", "utf8");
   assert.match(page, /isAdminSlot\(module\)/);
   assert.ok(page.indexOf("access.canAny(item.permissions)") < page.indexOf("isAdminSlot(module)"), "permission check precedes slot rendering");
-  for (const id of ["media", "participants", "notifications", "data-rights"]) assert.ok(CMS_MODULES.some(item => item.id === id && item.permissions.length));
+  for (const id of ["media", "participants", "notifications", "data-rights", "settings"]) assert.ok(CMS_MODULES.some(item => item.id === id && item.permissions.length));
 });
 
 test("lifecycle actions mirror backend transitions and never offer super_admin changes", () => {

@@ -24,7 +24,6 @@ import { MemberScanner } from "@/features/member-scanner/MemberScanner";
 import { MembersWorkspace } from "@/features/members-cms/MembersWorkspace";
 import { RolesWorkspace } from "@/features/members-cms/RolesWorkspace";
 import { ModerationWorkspace } from "@/features/members-cms/ModerationWorkspace";
-import { SettingsWorkspace } from "@/features/settings-cms/SettingsWorkspace";
 import { AdminOverview } from "@/features/cms/AdminOverview";
 import { CheckInWorkspace } from "@/features/cms/CheckInWorkspace";
 import { ADMIN_SLOTS, isAdminSlot } from "@/features/cms/admin-slots";
@@ -65,8 +64,6 @@ export default async function AdminPage({
   } else if (isAdminSlot(module)) {
     const Slot = ADMIN_SLOTS[module];
     content = Slot ? <Slot query={query} /> : <CmsModuleBoundary module={module} />;
-  } else if (module === "settings") {
-    content = <SettingsWorkspace />;
   } else if (module === "content") {
     content = <SiteContentWorkspace />;
   } else if (module === "stories") {

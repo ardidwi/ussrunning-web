@@ -27,15 +27,18 @@ const workspaceImports = {
   "@/features/events-cms/ParticipantsWorkspace": { ParticipantsWorkspace: "participants-workspace" },
   "@/features/notifications-cms/NotificationsWorkspace": { NotificationsWorkspace: "notifications-workspace" },
   "@/features/data-rights-cms/DataRightsWorkspace": { DataRightsWorkspace: "data-rights-workspace" },
+  "@/features/settings-cms/SettingsWorkspace": { SettingsWorkspace: "settings-workspace" },
 };
 const slots = load("features/cms/admin-slots.tsx", workspaceImports);
 const navigation = load("features/cms/navigation.ts");
 const permissions = load("lib/authz/permissions.ts");
 const permissionModel = load("features/permissions/model.ts");
-const expected = { media: "media-workspace", participants: "participants-workspace", notifications: "notifications-workspace", "data-rights": "data-rights-workspace" };
+const expected = { media: "media-workspace", participants: "participants-workspace", notifications: "notifications-workspace", "data-rights": "data-rights-workspace", settings: "settings-workspace" };
+// settings.manage and users.manage stay Super Admin only.
+const superAdminOnly = new Set(["data-rights", "settings"]);
 
 test("every mandatory admin slot is registered, not just imported", () => {
-  assert.equal(Object.keys(slots.ADMIN_SLOTS).length, 4);
+  assert.equal(Object.keys(slots.ADMIN_SLOTS).length, 5);
   for (const [id, component] of Object.entries(expected)) {
     assert.equal(slots.isAdminSlot(id), true);
     assert.equal(slots.ADMIN_SLOTS[id], component);
@@ -55,7 +58,7 @@ function route(context) {
     "@/features/shared/ServiceFeedback": { ServiceFeedback: "feedback" },
     "@/features/history/query": { text: (query, key) => typeof query[key] === "string" ? query[key] : "" },
   };
-  // Other workspace imports are deliberately inert. Only the four audited routes
+  // Other workspace imports are deliberately inert. Only the audited slot routes
   // are exercised here; unexpected execution of another service will fail.
   for (const path of [
     "@/features/history/AuditHistory", "@/features/history/RevisionHistory", "@/lib/audit/audit-actions",
@@ -81,7 +84,7 @@ for (const role of ["admin", "super_admin", "member"]) {
         { ok: true, data: { roles: [role], permissions: permissions.ROLE_PERMISSIONS[role], displayName: "Synthetic account" } };
       const query = { module: id };
       const view = await route(context)({ searchParams: Promise.resolve(query) });
-      const allowed = role === "super_admin" || (role === "admin" && id !== "data-rights");
+      const allowed = role === "super_admin" || (role === "admin" && !superAdminOnly.has(id));
       assert.equal(Boolean(find(view, component)), allowed);
       assert.equal(Boolean(find(view, "feedback")), !allowed);
       assert.equal(Boolean(find(view, "placeholder")), false);
