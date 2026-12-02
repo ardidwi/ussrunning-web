@@ -56,8 +56,13 @@ test("community run: create, onboard, RSVP + waitlist, pass, check-in, duplicate
   await admin.getByLabel("Check-in closes").fill(iso(24 * 60));
   await admin.getByRole("button", { name: "Create draft" }).click();
   await expect(admin.getByRole("heading", { name: "MANAGE EVENT." })).toBeVisible();
-  // Wait for each transition to settle (the editor re-renders with the new version) before the next one.
+  // Each transition re-mounts the editor with the new version (which also closes any open dialog), so reload to a
+  // settled render before starting the next transition.
+  await expect(admin).toHaveURL(/view=edit/);
+  const editorUrl = admin.url();
   for (const [step, status] of [["Publish", "published"], ["Open registration", "registration open"]]) {
+    await admin.goto(editorUrl);
+    await admin.waitForLoadState("networkidle");
     await expect(admin.locator(".uss-event-lifecycle").getByRole("button", { name: step })).toBeEnabled();
     await admin.locator(".uss-event-lifecycle").getByRole("button", { name: step }).click();
     const dialog = admin.getByRole("dialog");
@@ -66,6 +71,8 @@ test("community run: create, onboard, RSVP + waitlist, pass, check-in, duplicate
     await expect(dialog).toHaveCount(0);
     await expect(admin.locator(".uss-event-rail h3").first()).toHaveText(status);
   }
+  await admin.goto(editorUrl);
+  await expect(admin.locator(".uss-event-rail h3").first()).toHaveText("registration open");
   const [event] = await sql(request, "SELECT id,checkin_enabled::text enabled,capacity::text capacity FROM uss.events WHERE slug=$1", [slug]);
   expect(event).toMatchObject({ enabled: "true", capacity: "2" });
 
