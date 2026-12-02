@@ -1,4 +1,5 @@
-const requiredFieldCount = 4;
+/** Mirrors uss.member_profile_missing: fullName, phone, emergencyContact, avatar, privacyConsent (030). */
+const requiredFieldCount = 5;
 
 export function profileCompletion(missingFields: string[]) {
   return {

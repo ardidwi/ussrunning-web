@@ -28,7 +28,8 @@ async function transaction<T>(actor: string, permission: Permission, statement: 
 const avatarDecision = `CASE WHEN NOT EXISTS (SELECT 1 FROM authority) THEN 'INSUFFICIENT_PERMISSION'
   WHEN NOT EXISTS (SELECT 1 FROM uss.member_profiles WHERE account_id=$1) THEN 'PROFILE_NOT_FOUND'
   WHEN NOT EXISTS (SELECT 1 FROM uss.member_profiles p WHERE account_id=$1 AND ${profileVersionSql}=$3)
-    THEN 'AVATAR_CONFLICT'`;
+    THEN 'AVATAR_CONFLICT'
+  WHEN NOT uss.member_privacy_acknowledged($1) THEN 'PRIVACY_CONSENT_REQUIRED'`;
 
 export function reserveAvatarUpload(actor: string, expectedVersion: string) {
   return transaction<{code: string}>(actor, "media.upload.self", `

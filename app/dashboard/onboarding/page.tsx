@@ -1,8 +1,10 @@
 import { redirect } from "next/navigation";
 import { AvatarEditor } from "@/features/member-onboarding/AvatarEditor";
 import { OnboardingDetails } from "@/features/member-onboarding/OnboardingDetails";
+import { OnboardingPrivacy } from "@/features/member-onboarding/OnboardingPrivacy";
 import { loadOnboarding } from "@/features/member-onboarding/server";
 import { ServiceFeedback } from "@/features/shared/ServiceFeedback";
+import { profileIssueLabels } from "@/lib/member/contract";
 
 export const metadata = { title: "Set up your membership — USS Running" };
 
@@ -11,7 +13,11 @@ export default async function OnboardingPage() {
   if (!result.ok) return <ServiceFeedback code={result.code} returnTo="/dashboard/onboarding" />;
   const { account, profile, completion } = result.data;
   if (!completion.missingFields.length) redirect("/dashboard/member-card");
+  // AUDIT-01 (030): the privacy acknowledgment comes first because photo processing requires it.
+  const needsPrivacy = completion.missingFields.includes("privacyConsent");
   const needsPhoto = completion.missingFields.includes("avatar");
+  const heading = needsPrivacy ? `1 of 3 · ${profileIssueLabels.privacyConsent}`
+    : needsPhoto ? "1 of 2 · Add a profile photo" : "2 of 2 · Add your contact details";
   return (
     <>
       <header className="uss-member-intro">
@@ -19,8 +25,8 @@ export default async function OnboardingPage() {
         <p>Complete your profile to open your Member Card and RSVP to USS events. You can come back anytime.</p>
       </header>
       <section className="uss-member-panel" aria-labelledby="onboarding-step">
-        <h2 id="onboarding-step">{needsPhoto ? "1 of 2 · Add a profile photo" : "2 of 2 · Add your contact details"}</h2>
-        {needsPhoto ? (
+        <h2 id="onboarding-step">{heading}</h2>
+        {needsPrivacy ? <OnboardingPrivacy key={profile.version} version={profile.version} /> : needsPhoto ? (
           <>
             <p>Use a clear photo of your face so USS staff can confirm your identity when you show your Member Card.</p>
             {profile.avatarStatus === "rejected" && <p role="status">Your photo needs replacing. {profile.avatarRejectionReason}</p>}

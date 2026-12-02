@@ -77,6 +77,8 @@ const completionLabels: Record<string, string> = {
   phone: "a phone number",
   city: "your city",
   emergencyContact: "an emergency contact",
+  avatar: "a profile photo",
+  privacyConsent: "your privacy acknowledgment",
 };
 export function completionGuidance(completion: DashboardMember["completion"]) {
   if (!completion.missingFields.length)

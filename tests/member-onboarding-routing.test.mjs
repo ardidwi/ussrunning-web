@@ -49,3 +49,24 @@ test("session and account-state errors do not redirect (page guards render them)
   await redirectIncompleteMember();
   assert.deepEqual(redirects, []);
 });
+
+test("AUDIT-01 (030): a missing privacy acknowledgment routes to onboarding, which renders and records it first", async () => {
+  const { readFileSync } = await import("node:fs");
+  assert.equal(await incompleteMemberRedirect(async () => ({ missing_fields: ["privacyConsent"] })), ONBOARDING_PATH);
+  const page = readFileSync("app/dashboard/onboarding/page.tsx", "utf8");
+  assert.match(page, /missingFields\.includes\("privacyConsent"\)/);
+  assert.match(page, /needsPrivacy \? <OnboardingPrivacy/, "privacy step precedes the photo step (photo processing needs it)");
+  assert.match(page, /profileIssueLabels\.privacyConsent/, "uses the existing 'Privacy acknowledgment' label");
+  const step = readFileSync("features/member-onboarding/OnboardingPrivacy.tsx", "utf8");
+  assert.match(step, /changes: \{ privacyConsent: true \}/, "records through the audited owner profile path");
+  assert.match(step, /updateOwnMemberProfile/);
+  assert.match(step, /useState\(false\)/, "never pre-ticked");
+  assert.match(step, /href="\/privacy"/);
+  assert.ok(!/marketingConsent/.test(step), "no marketing opt-in is bundled with the privacy acknowledgment");
+  const contract = load("lib/member/contract.ts");
+  assert.equal(contract.profileIssueLabels.privacyConsent, "Privacy acknowledgment");
+  const completion = load("lib/member/profile-completion.ts");
+  assert.deepEqual(completion.profileCompletion(["privacyConsent"]), { percentage: 80, missingFields: ["privacyConsent"] });
+  const editor = readFileSync("features/member-onboarding/AvatarEditor.tsx", "utf8");
+  assert.match(editor, /PRIVACY_CONSENT_REQUIRED/);
+});

@@ -7,6 +7,7 @@ import { PGlite } from "@electric-sql/pglite";
 import { citext } from "@electric-sql/pglite/contrib/citext";
 import { pgcrypto } from "@electric-sql/pglite/contrib/pgcrypto";
 import { loader } from "./frontend-loader.mjs";
+import { addApprovedPhoto } from "./member-identity-fixtures.mjs";
 import { loadMigrations, migrate } from "../scripts/database/migrations.mjs";
 import { assertCitextInPublic, bootstrapSuperAdmin, BootstrapPreflightError } from "../scripts/admin/bootstrap.mjs";
 
@@ -27,7 +28,7 @@ const load = loader({
 });
 const { createMemberIdentityService, identityResult, normalizeAvatar, reviewMemberAvatar } = load("lib/member/identity-service.ts");
 const { MemoryStorage } = load("lib/media/storage/memory-provider.ts");
-const { getOwnMemberProfile } = load("lib/member/profile-actions.ts");
+const { getOwnMemberProfile, updateOwnMemberProfile } = load("lib/member/profile-actions.ts");
 const { getOwnMemberCardPresentation } = load("lib/member/member-card-actions.ts");
 const { registerCurrentAccountForEvent } = load("lib/registrations/registration-actions.ts");
 const { getCurrentEventPass } = load("lib/passes/pass-actions.ts");
@@ -45,12 +46,12 @@ function actAs(account) {
   current = account ? { id: account.id, status: account.status, emailVerifiedAt: account.email_verified_at } : null;
 }
 
-async function fixture(role = "member", status = "active") {
+async function fixture(role = "member", status = "active", privacy = true) {
   const [account] = await query(`INSERT INTO uss.accounts(auth_provider_user_id,email,status,email_verified_at)
     VALUES($1,$2,$3,CASE WHEN $3='active' THEN now() END) RETURNING *`, [randomUUID(), `${randomUUID()}@fixture.invalid`, status]);
   await query("INSERT INTO uss.account_roles(account_id,role_id) SELECT $1,id FROM uss.roles WHERE code=$2", [account.id, role]);
-  await query(`INSERT INTO uss.member_profiles(account_id,full_name,phone,emergency_contact_name,emergency_contact_phone)
-    VALUES($1,'Synthetic Runner','+12025550100','Synthetic Contact','+12025550101')`, [account.id]);
+  await query(`INSERT INTO uss.member_profiles(account_id,full_name,phone,emergency_contact_name,emergency_contact_phone,privacy_consent_at)
+    VALUES($1,'Synthetic Runner','+12025550100','Synthetic Contact','+12025550101',CASE WHEN $2 THEN now() END)`, [account.id, privacy]);
   return account;
 }
 
@@ -357,4 +358,38 @@ test("member photo URLs are capped at 300s regardless of the configured private 
   assert.equal(await signedAvatar(fakeRecord, fake("abc")), null);
   assert.ok(await signedAvatar(fakeRecord, fake("300")));
   assert.equal(await signedAvatar({ ...record, storageKey: "uss-media/not-an-avatar.webp" }, s3), null);
+});
+
+test("AUDIT-01 (030): a sign-up that bypassed /join gets no card, RSVP, pass, job pass or photo processing until privacy is acknowledged", async () => {
+  // Shape of an account provisioned from a direct Neon Auth sign-up: active, verified, member role, full contact
+  // details and an approved photo, but recordSignupPrivacy never ran (privacy_consent_at IS NULL).
+  const member = await fixture("member", "active", false);
+  await addApprovedPhoto(query, member.id);
+  assert.deepEqual((await query("SELECT uss.member_profile_missing($1) missing", [member.id]))[0].missing, ["privacyConsent"]);
+  assert.equal((await query("SELECT uss.member_privacy_acknowledged($1) ok", [member.id]))[0].ok, false);
+  const [event] = await query(`INSERT INTO uss.events(slug,title,starts_at,ends_at,status,registration_opens_at,registration_closes_at,capacity)
+    VALUES($1,'Consent Run',now()+interval '2 days',now()+interval '3 days','registration_open',now()-interval '1 day',now()+interval '1 day',10) RETURNING id`, [randomUUID()]);
+  const [registration] = await query("INSERT INTO uss.event_registrations(event_id,account_id,status) VALUES($1,$2,'confirmed') RETURNING id", [event.id, member.id]);
+  actAs(member);
+  const profile = await getOwnMemberProfile();
+  assert.equal(profile.ok, true);
+  assert.deepEqual(profile.data.completion.missingFields, ["privacyConsent"]);
+  assert.equal(profile.data.completion.percentage, 80);
+  assert.equal((await getOwnMemberCardPresentation()).code, "PROFILE_INCOMPLETE");
+  const [other] = await query(`INSERT INTO uss.events(slug,title,starts_at,ends_at,status,capacity) VALUES($1,'Second Run',now()+interval '2 days',now()+interval '3 days','registration_open',10) RETURNING id`, [randomUUID()]);
+  assert.equal((await registerCurrentAccountForEvent({ eventId: other.id })).code, "PROFILE_INCOMPLETE");
+  assert.equal((await getCurrentEventPass({ eventId: event.id, registrationId: registration.id })).code, "PROFILE_INCOMPLETE");
+  const [job] = await query("SELECT * FROM uss.issue_event_pass_for_job($1,$2,$3,'k1')", [registration.id, randomUUID(), "a".repeat(64)]);
+  assert.equal(job.code, "PROFILE_INCOMPLETE");
+  assert.equal((await query("SELECT count(*)::int n FROM uss.event_passes WHERE registration_id=$1", [registration.id]))[0].n, 0);
+  const photo = await payload(await fixtureImage());
+  assert.equal((await identityResult(() => identity.uploadOwnAvatar(photo))).code, "PRIVACY_CONSENT_REQUIRED");
+  assert.equal((await query("SELECT count(*)::int n FROM uss.audit_logs WHERE actor_account_id=$1 AND action LIKE 'member.avatar.%'", [member.id]))[0].n, 0);
+  // The existing audited owner path records the acknowledgment; the member is then complete.
+  const saved = await updateOwnMemberProfile({ expectedVersion: profile.data.profile.version, changes: { privacyConsent: true } });
+  assert.equal(saved.ok, true, JSON.stringify(saved));
+  assert.deepEqual(saved.data.completion.missingFields, []);
+  assert.equal((await query("SELECT count(*)::int n FROM uss.audit_logs WHERE actor_account_id=$1 AND action='member.privacy_consent.accepted'", [member.id]))[0].n, 1);
+  assert.equal((await getOwnMemberCardPresentation()).ok, true);
+  assert.equal((await registerCurrentAccountForEvent({ eventId: other.id })).ok, true);
 });
