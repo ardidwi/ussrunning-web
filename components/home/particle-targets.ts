@@ -1,18 +1,7 @@
 import { seed } from "./particle-motion";
 
-/**
- * The real logo asset in particle world units (y up). It is shown only during the logo hold: as a faint
- * underlay beneath the particles, the crisp ® (too small to survive as particles), and the static
- * reduced-motion mark.
- */
-export type LogoArt = {
-  image: CanvasImageSource;
-  /** Whole asset: left/top edge, size. */
-  left: number; top: number; width: number; height: number;
-  /** ®: source crop in asset pixels, destination centre/diameter in world units. */
-  mark: { sx: number; sy: number; size: number; x: number; y: number; diameter: number };
-};
-export type ParticleTargets = { logo: Float32Array; monas: Float32Array; ready: boolean; art: LogoArt | null };
+/** Source artwork supplies targets only; the visible hero is entirely particles. */
+export type ParticleTargets = { logo: Float32Array; monas: Float32Array; ready: boolean; registered: Uint8Array };
 const images = new Map<string, Promise<HTMLImageElement | null>>();
 
 /**
@@ -23,8 +12,12 @@ const images = new Map<string, Promise<HTMLImageElement | null>>();
 export const LOGO_REGISTERED_MARK = { cx: 451 / 502, cy: 50 / 184, r: 40.5 / 502 } as const;
 /** Logo world extent; the mask canvas keeps this aspect so mask pixels stay square. */
 export const LOGO_WORLD = { width: 6.4, height: 2.4 } as const;
-/** Largest formed-hold particle radius in CSS px (see ParticleField). */
+/** Reference radius in CSS px, retained for callers of logoErosion. */
 export const FORMED_PARTICLE_RADIUS = 1;
+export const REGISTERED_RADIUS_RATIO = .72;
+export function formedParticleRadius(scale: number) {
+  return Math.max(.85, Math.min(1.6, scale * .012));
+}
 
 function source(url: string) {
   if (!images.has(url)) images.set(url, new Promise(resolve => {
@@ -185,6 +178,8 @@ export type StratifiedOptions = {
   edgeShare: number;
   /** Optional circle (mask pixels) removed before sampling, e.g. the ®. */
   exclude?: { x: number; y: number; r: number } | null;
+  /** Partition candidate centres without eroding a fictitious seam in the source shape. */
+  region?: { x: number; y: number; r: number; inside: boolean };
 };
 
 /** Geometric distance from a pixel centre to the nearest empty pixel's boundary. */
@@ -198,18 +193,21 @@ const clearance = (distance: number) => distance - .5;
 export function sampleStratifiedMask(data: Uint8ClampedArray, width: number, height: number, count: number, scaleX: number, scaleY: number, options: StratifiedOptions) {
   const mask = solidMask(data, width, height, options.exclude);
   const distance = insideDistance(mask, width, height);
+  const region = options.region;
+  const inRegion = (i: number) => !region ||
+    (Math.hypot(i % width + .5 - region.x, Math.floor(i / width) + .5 - region.y) <= region.r) === region.inside;
   let erode = Math.max(1, options.erode), eligible = 0;
   // Very thin shapes keep a form rather than vanishing: relax erosion until there is room.
   for (;;) {
     eligible = 0;
-    for (let i = 0; i < distance.length; i++) if (distance[i] && clearance(distance[i]) >= erode) eligible++;
+    for (let i = 0; i < distance.length; i++) if (distance[i] && clearance(distance[i]) >= erode && inRegion(i)) eligible++;
     if (eligible >= count * 1.5 || erode <= 1) break;
     erode = Math.max(1, erode * .75);
   }
   if (!eligible) return null;
   const band = 1.5, edgePool = new Uint8Array(width * height), fillPool = new Uint8Array(width * height);
   for (let i = 0; i < distance.length; i++) {
-    if (!distance[i] || clearance(distance[i]) < erode) continue;
+    if (!distance[i] || clearance(distance[i]) < erode || !inRegion(i)) continue;
     if (clearance(distance[i]) < erode + band) edgePool[i] = 1; else fillPool[i] = 1;
   }
   const edgeCount = Math.round(count * Math.max(0, Math.min(1, options.edgeShare)));
@@ -239,9 +237,38 @@ export function logoMaskSize(mobile: boolean) {
 }
 
 /** Erosion in mask pixels: ~1.5 formed particle radii, converted from screen px through the projection scale. */
-export function logoErosion(maskWidth: number, projectionScale: number) {
+export function logoErosion(maskWidth: number, projectionScale: number, radius = FORMED_PARTICLE_RADIUS) {
   const maskPxPerScreenPx = maskWidth / (LOGO_WORLD.width * Math.max(1, projectionScale));
-  return 1.5 * FORMED_PARTICLE_RADIUS * maskPxPerScreenPx;
+  return 1.5 * radius * maskPxPerScreenPx;
+}
+
+/** Reserve small dots for the ®; shuffle the combined population for continuous choreography. */
+export function sampleLogoParticles(data: Uint8ClampedArray, width: number, height: number, count: number, scale: number, ring: { x: number; y: number; r: number } | null) {
+  const erode = logoErosion(width, scale, formedParticleRadius(scale));
+  const registered = new Uint8Array(count);
+  const markCount = ring ? Math.round(count * .12) : 0;
+  const mark = ring && markCount ? sampleStratifiedMask(data, width, height, markCount, LOGO_WORLD.width, LOGO_WORLD.height, {
+    erode: erode * REGISTERED_RADIUS_RATIO, edgeShare: .15, region: { ...ring, inside: true },
+  }) : null;
+  const bodyCount = mark ? count - markCount : count;
+  const body = sampleStratifiedMask(data, width, height, bodyCount, LOGO_WORLD.width, LOGO_WORLD.height, {
+    erode, edgeShare: .15, region: mark && ring ? { ...ring, inside: false } : undefined,
+  });
+  if (!body) return { logo: null, registered };
+  if (!mark) return { logo: body, registered };
+  const logo = new Float32Array(count * 3);
+  const order = Array.from({ length: count }, (_, i) => i);
+  for (let i = count - 1; i > 0; i--) {
+    const j = Math.floor(seed(i + 8100) * (i + 1));
+    [order[i], order[j]] = [order[j], order[i]];
+  }
+  for (let i = 0; i < count; i++) {
+    const source = order[i], isMark = source >= bodyCount;
+    const offset = (isMark ? source - bodyCount : source) * 3;
+    logo.set((isMark ? mark : body).subarray(offset, offset + 3), i * 3);
+    registered[i] = Number(isMark);
+  }
+  return { logo, registered };
 }
 
 export async function generateTargets(count: number, mobile: boolean, projectionScale = mobile ? 40 : 100): Promise<ParticleTargets> {
@@ -265,7 +292,8 @@ export async function generateTargets(count: number, mobile: boolean, projection
   }
   const size = logoMaskSize(mobile);
   const logoRaster = raster(logoImage, size.width, size.height, "USS");
-  let logo: Float32Array | null = null, art: LogoArt | null = null;
+  let logo: Float32Array | null = null;
+  let registered = new Uint8Array(count);
   if (logoRaster) {
     const { placement } = logoRaster;
     const ring = logoImage ? {
@@ -273,24 +301,9 @@ export async function generateTargets(count: number, mobile: boolean, projection
       y: placement.top + LOGO_REGISTERED_MARK.cy * placement.h,
       r: LOGO_REGISTERED_MARK.r * placement.w,
     } : null;
-    logo = sampleStratifiedMask(logoRaster.data, size.width, size.height, count, LOGO_WORLD.width, LOGO_WORLD.height, {
-      erode: logoErosion(size.width, projectionScale), edgeShare: .15, exclude: ring,
-    });
-    if (logoImage && ring) {
-      const unit = LOGO_WORLD.width / size.width;
-      const toX = (px: number) => (px / size.width - .5) * LOGO_WORLD.width;
-      const toY = (py: number) => (.5 - py / size.height) * LOGO_WORLD.height;
-      art = {
-        image: logoImage,
-        left: toX(placement.left), top: toY(placement.top), width: placement.w * unit, height: placement.h * unit,
-        mark: {
-          sx: (LOGO_REGISTERED_MARK.cx - LOGO_REGISTERED_MARK.r) * logoImage.naturalWidth,
-          sy: LOGO_REGISTERED_MARK.cy * logoImage.naturalHeight - LOGO_REGISTERED_MARK.r * logoImage.naturalWidth,
-          size: LOGO_REGISTERED_MARK.r * 2 * logoImage.naturalWidth,
-          x: toX(ring.x), y: toY(ring.y), diameter: ring.r * 2 * unit,
-        },
-      };
-    }
+    const sampled = sampleLogoParticles(logoRaster.data, size.width, size.height, count, projectionScale, ring);
+    logo = sampled.logo;
+    registered = sampled.registered;
   }
   const monasRaster = raster(monasImage, mobile ? 210 : 360, mobile ? 315 : 540);
   const monas = monasRaster ? sampleMask(monasRaster.data, mobile ? 210 : 360, mobile ? 315 : 540, count, 3.33, 5, mobile ? 3 : 2) : null;
@@ -298,6 +311,6 @@ export async function generateTargets(count: number, mobile: boolean, projection
     logo: logo || new Float32Array(count*3),
     monas: monas || new Float32Array(count*3),
     ready: Boolean(logoImage && monasImage && logo && monas),
-    art,
+    registered,
   };
 }
