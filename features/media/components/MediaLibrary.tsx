@@ -31,6 +31,7 @@ export function MediaLibrary({ page, query, error, operations }: { page: MediaLi
   const [selected, setSelected] = useState<MediaLibraryItem | null>(null);
   const input = useRef<HTMLInputElement>(null);
   const uploading = queue.some((q) => q.state === "uploading");
+  // eslint-disable-next-line react-hooks/set-state-in-effect -- resync the optimistic local list when the server-provided page changes.
   useEffect(() => setItems(page?.items ?? []), [page]);
   useEffect(() => () => queue.forEach((q) => URL.revokeObjectURL(q.preview)), []); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
@@ -125,6 +126,7 @@ function MediaDetail({ item, onClose, ops, onChanged }: { item: MediaLibraryItem
   const lock = useRef(false);
   useEffect(() => {
     if (!item) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- switching the selected asset resets the edit form and starts a cancellable usage fetch in the same effect.
     setAlt(item.altText ?? ""); setCaption(item.caption ?? ""); setVisibility(item.visibility); setMessage(null); setConfirm(false); setUsage(null); setUsageError(false);
     let live = true;
     ops.getLibraryMediaUsage({ id: item.id }).then((r) => { if (!live) return; if (r.ok) setUsage(r.data); else setUsageError(true); }).catch(() => live && setUsageError(true));

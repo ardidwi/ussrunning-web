@@ -24,9 +24,14 @@ test("admin sees members (restricted), photo review, scanner and event ops but n
 test("super_admin sees every module", () => assert.deepEqual(visible("super_admin"), CMS_MODULES.map(item => item.id)));
 test("unknown module falls back to overview", () => assert.equal(cmsModule("../etc"), "overview"));
 
-test("slot registry is empty by default and every slot is a permission-gated nav module", () => {
+test("every mandatory slot is wired in the live registry and is a permission-gated nav module", () => {
   const src = readFileSync("features/cms/admin-slots.tsx", "utf8");
-  assert.match(src, /export const ADMIN_SLOTS: AdminSlotRegistry = \{\s*(\/\/[^\n]*\n\s*)*\};/);
+  // The registry used to be empty (entries only in a doc comment), which shipped "not connected" admin modules.
+  const registry = src.match(/export const ADMIN_SLOTS: AdminSlotRegistry = \{([\s\S]*?)\};/);
+  assert.ok(registry, "runtime registry declaration exists");
+  for (const [id, component] of [["media", "MediaLibraryWorkspace"], ["participants", "ParticipantsWorkspace"], ["notifications", "NotificationsWorkspace"], ["\"data-rights\"", "DataRightsWorkspace"]])
+    assert.match(registry[1], new RegExp(`^\\s*${id}: ${component},`, "m"), id);
+  assert.match(src, /export type AdminSlotRegistry = Record<AdminSlotId, AdminSlotComponent>;/, "required, not Partial");
   const page = readFileSync("app/admin/page.tsx", "utf8");
   assert.match(page, /isAdminSlot\(module\)/);
   assert.ok(page.indexOf("access.canAny(item.permissions)") < page.indexOf("isAdminSlot(module)"), "permission check precedes slot rendering");
@@ -73,4 +78,11 @@ test("photo review notice reports the stored result, including no-op repeats and
   assert.match(model.reviewNotice("Ana", "approved", { outcome: "unchanged", status: "approved" }), /already approved/);
   assert.match(model.reviewNotice("Ana", "rejected", { outcome: "reason_corrected", status: "rejected", reason: "Face hidden." }), /reason for Ana updated to: “Face hidden\.”/);
   assert.match(model.reviewNotice("Ana", "rejected", { outcome: "reviewed", status: "rejected", reason: "Face hidden." }), /rejected\. The member/);
+});
+
+test("grouped admin navigation renders every module: each module belongs to a declared nav group", () => {
+  const shell = readFileSync("features/cms/CmsShell.tsx", "utf8");
+  const declared = [...shell.matchAll(/\["(start|content|events|people|system|[a-z-]+)", "[^"]+"\]/g)].map(m => m[1]);
+  assert.ok(declared.length >= 5, "NAV_GROUPS declared");
+  for (const item of CMS_MODULES) assert.ok(declared.includes(item.group), `${item.id} is in a rendered group (${item.group})`);
 });

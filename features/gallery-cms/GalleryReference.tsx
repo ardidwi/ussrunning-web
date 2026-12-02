@@ -18,8 +18,11 @@ const initialItems: GalleryItem[] = [
   { id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", caption: null, altTextOverride: "The crew at the finish", sortOrder: 1, media: unavailable },
 ];
 /** Development-only fictional Gallery; no trusted session, database mutation or persistent media. */
-export default function GalleryReference({ scenario = "draft", view = "edit" }: { scenario?: string; view?: string }) {
+export default function GalleryReference(props: { scenario?: string; view?: string }) {
   if (process.env.NODE_ENV !== "development") return null;
+  return <GalleryReferenceFixture {...props} />;
+}
+function GalleryReferenceFixture({ scenario = "draft", view = "edit" }: { scenario?: string; view?: string }) {
   const [gallery, setGallery] = useState<ManagedGallery>(() => ({ ...base, status: scenario === "published" ? "published" : scenario === "archived" ? "archived" : "draft", cover: scenario === "no-cover" ? null : scenario === "media-unavailable" ? unavailable : media, coverMediaId: scenario === "no-cover" ? null : scenario === "media-unavailable" ? unavailable.id : media.id, publishedAt: scenario === "published" ? now : null }));
   const [items, setItems] = useState<GalleryItem[]>(scenario === "empty" ? [] : initialItems);
   const itemsRef = useRef(items);

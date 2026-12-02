@@ -191,7 +191,7 @@ export function EventPassScreen({
           <>
             {registration.status === "waitlisted" && (
               <p role="status">
-                You're on the waitlist. An Event Pass is available only after
+                You&apos;re on the waitlist. An Event Pass is available only after
                 confirmation and the event eligibility check.
               </p>
             )}

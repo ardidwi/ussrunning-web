@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { openCamera } from "../camera";
 import { Button } from "@/components/ui/Button";
 import { cameraFailure } from "../model";
@@ -14,7 +14,9 @@ export default function CameraScanner({
 }) {
   const video = useRef<HTMLVideoElement>(null),
     callback = useRef(onDecode);
-  callback.current = onDecode;
+  useLayoutEffect(() => {
+    callback.current = onDecode;
+  });
   const [phase, setPhase] = useState<
     "idle" | "loading" | "active" | "denied" | "unavailable" | "paused"
   >("idle");
@@ -22,6 +24,7 @@ export default function CameraScanner({
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     if (!enabled || !requested) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- phase mirrors the camera lifecycle (external MediaStream/QrScanner) that this effect starts and stops.
       setPhase(requested ? "paused" : "idle");
       return;
     }

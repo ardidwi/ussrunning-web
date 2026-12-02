@@ -26,6 +26,7 @@ export function MediaAssetPicker({ open, onClose, onSelect, selectedId, loadMedi
   }
   function runSearch() { const q = search.trim(); setApplied(q); void load(undefined, q); }
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- opening the picker resets the search and starts a request; the reset must happen in the same effect that owns the request counter.
     if (open) { setSearch(""); setApplied(""); void load(undefined, ""); }
     return () => { request.current++; };
   }, [open, loadMedia]);
@@ -37,7 +38,7 @@ export function MediaAssetPicker({ open, onClose, onSelect, selectedId, loadMedi
       <a className="uss-media-picker-link" href="/admin?module=media" target="_blank" rel="noopener">Open media library ↗</a>
     </div>
     {state === "loading" && page.items.length === 0 && <p role="status">Loading media…</p>}
-    {state === "error" && <div role="alert" className="uss-story-notice"><p>We couldn't load the media library.</p><Button variant="secondary" onClick={() => void load()}>Retry</Button></div>}
+    {state === "error" && <div role="alert" className="uss-story-notice"><p>We couldn&apos;t load the media library.</p><Button variant="secondary" onClick={() => void load()}>Retry</Button></div>}
     {state !== "loading" && state !== "error" && page.items.length === 0 && <EmptyState title={applied ? "No media matches this search." : "No active media yet."} description={applied ? "Try another word, or clear the search." : "Upload images in the Media workspace, then choose them here."} />}
     <ul className="uss-media-list">
       {page.items.map((asset) => <li key={asset.id}>

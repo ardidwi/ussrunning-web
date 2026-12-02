@@ -24,7 +24,7 @@ export function RolesView({ superAdmins, admins }: { superAdmins: RoleList; admi
                 </li>
               ))}
             </ul>)}
-      {result.ok && result.data.nextCursor && <p className="uss-admin-muted">More accounts hold this role. Filter the member directory by role to see all.</p>}
+      {result.ok && result.data.nextCursor && <LinkButton href={membersHref({ role })} variant="secondary">View all {ROLE_LABELS[role].toLowerCase()} accounts ↗</LinkButton>}
     </section>
   );
   return (
@@ -32,8 +32,8 @@ export function RolesView({ superAdmins, admins }: { superAdmins: RoleList; admi
       <header className="uss-member-intro">
         <p className="uss-member-kicker">USS CMS / ROLES</p>
         <h1 id="roles-heading">ROLES.</h1>
-        <p>Grant or revoke Admin and Super admin from a member's page. Every change needs a reason and is recorded in the audit history.
-          You can't change your own roles, and the last active super admin can't be removed.</p>
+        <p>Grant or revoke Admin and Super admin from a member&apos;s page. Every change needs a reason and is recorded in the audit history.
+          You can&apos;t change your own roles, and the last active super admin can&apos;t be removed.</p>
       </header>
       <div className="uss-admin-grid-2">
         {list("super_admin", superAdmins)}

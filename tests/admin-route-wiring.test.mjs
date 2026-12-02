@@ -1,0 +1,112 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import vm from "node:vm";
+import ts from "typescript";
+
+// Exercise the actual route and registry modules with mocked services, not a
+// fixture page that bypasses /admin routing. No database or provider is contacted.
+function load(path, imports = {}) {
+  const code = ts.transpileModule(readFileSync(new URL("../" + path, import.meta.url), "utf8"), {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX, target: ts.ScriptTarget.ES2022 },
+    reportDiagnostics: true,
+  });
+  assert.equal(code.diagnostics.filter(d => d.category === ts.DiagnosticCategory.Error).length, 0, path);
+  const module = { exports: {} };
+  const jsx = (type, props) => ({ type, props });
+  const require = name => {
+    if (name === "react/jsx-runtime") return { jsx, jsxs: jsx };
+    if (Object.hasOwn(imports, name)) return imports[name];
+    throw new Error("Unmocked dependency: " + name);
+  };
+  vm.runInNewContext(code.outputText, { module, exports: module.exports, require, URLSearchParams });
+  return module.exports;
+}
+const workspaceImports = {
+  "@/features/media/MediaLibraryWorkspace": { MediaLibraryWorkspace: "media-workspace" },
+  "@/features/events-cms/ParticipantsWorkspace": { ParticipantsWorkspace: "participants-workspace" },
+  "@/features/notifications-cms/NotificationsWorkspace": { NotificationsWorkspace: "notifications-workspace" },
+  "@/features/data-rights-cms/DataRightsWorkspace": { DataRightsWorkspace: "data-rights-workspace" },
+};
+const slots = load("features/cms/admin-slots.tsx", workspaceImports);
+const navigation = load("features/cms/navigation.ts");
+const permissions = load("lib/authz/permissions.ts");
+const permissionModel = load("features/permissions/model.ts");
+const expected = { media: "media-workspace", participants: "participants-workspace", notifications: "notifications-workspace", "data-rights": "data-rights-workspace" };
+
+test("every mandatory admin slot is registered, not just imported", () => {
+  assert.equal(Object.keys(slots.ADMIN_SLOTS).length, 4);
+  for (const [id, component] of Object.entries(expected)) {
+    assert.equal(slots.isAdminSlot(id), true);
+    assert.equal(slots.ADMIN_SLOTS[id], component);
+  }
+});
+
+function route(context) {
+  const imports = {
+    "@/features/permissions/server": { loadCmsPermissions: async () => context },
+    "@/features/permissions/Permissions": { PermissionsProvider: "permissions-provider" },
+    "@/features/permissions/model": permissionModel,
+    "@/features/cms/CmsShell": { CmsShell: "cms-shell" },
+    "@/features/cms/CmsModuleBoundary": { CmsModuleBoundary: "placeholder" },
+    "@/features/cms/CmsStatusShell": { CmsStatusShell: "status-shell" },
+    "@/features/cms/navigation": navigation,
+    "@/features/cms/admin-slots": slots,
+    "@/features/shared/ServiceFeedback": { ServiceFeedback: "feedback" },
+    "@/features/history/query": { text: (query, key) => typeof query[key] === "string" ? query[key] : "" },
+  };
+  // Other workspace imports are deliberately inert. Only the four audited routes
+  // are exercised here; unexpected execution of another service will fail.
+  for (const path of [
+    "@/features/history/AuditHistory", "@/features/history/RevisionHistory", "@/lib/audit/audit-actions",
+    "@/features/stories-cms/StoriesWorkspace", "@/features/gallery-cms/GalleryWorkspace",
+    "@/features/events-cms/EventWorkspace", "@/features/site-content-cms/SiteContentWorkspace",
+    "@/features/partners-cms/PartnersWorkspace", "@/features/member-scanner/MemberScanner",
+    "@/features/members-cms/MembersWorkspace", "@/features/members-cms/RolesWorkspace",
+    "@/features/members-cms/ModerationWorkspace", "@/features/cms/AdminOverview",
+    "@/features/cms/CheckInWorkspace", "@/lib/revisions/revision-actions",
+  ]) imports[path] = {};
+  return load("app/admin/page.tsx", imports).default;
+}
+function find(node, type) {
+  if (!node || typeof node !== "object") return undefined;
+  if (Array.isArray(node)) return node.map(child => find(child, type)).find(Boolean);
+  if (node.type === type) return node;
+  return find(node.props?.children, type);
+}
+for (const role of ["admin", "super_admin", "member"]) {
+  for (const [id, component] of Object.entries(expected)) {
+    test("admin route " + id + " respects " + role + " permissions", async () => {
+      const context = role === "member" ? { ok: false, code: "INSUFFICIENT_PERMISSION" } :
+        { ok: true, data: { roles: [role], permissions: permissions.ROLE_PERMISSIONS[role], displayName: "Synthetic account" } };
+      const query = { module: id };
+      const view = await route(context)({ searchParams: Promise.resolve(query) });
+      const allowed = role === "super_admin" || (role === "admin" && id !== "data-rights");
+      assert.equal(Boolean(find(view, component)), allowed);
+      assert.equal(Boolean(find(view, "feedback")), !allowed);
+      assert.equal(Boolean(find(view, "placeholder")), false);
+      if (allowed) assert.equal(find(view, component).props.query, query);
+    });
+  }
+}
+test("unauthenticated /admin cannot resolve any protected slot", async () => {
+  const page = route({ ok: false, code: "UNAUTHENTICATED" });
+  for (const [id, component] of Object.entries(expected)) {
+    const view = await page({ searchParams: Promise.resolve({ module: id }) });
+    assert.equal(Boolean(find(view, component)), false);
+    assert.equal(find(view, "feedback").props.code, "UNAUTHENTICATED");
+  }
+});
+const model = load("features/members-cms/model.ts");
+test("member role filter validates, preserves pagination and rejects unknown roles", () => {
+  for (const role of ["member", "admin", "super_admin"]) {
+    const input = { role, status: "active", search: "Runner", cursor: "abc" };
+    const parsed = model.memberQuery(key => input[key] ?? "");
+    assert.equal(parsed.ok, true);
+    assert.equal(parsed.role, role);
+    const url = new URL(model.membersHref(parsed), "https://example.test");
+    for (const [key, value] of Object.entries(input)) assert.equal(url.searchParams.get(key), value);
+  }
+  assert.equal(model.memberQuery(key => key === "role" ? "owner" : "").ok, false);
+  assert.equal(model.memberQuery(() => "").ok, true);
+});
