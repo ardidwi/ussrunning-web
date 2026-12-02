@@ -9,7 +9,7 @@
       "result": "PASS"
     },
     {
-      "name": "Formed logo remains alive, and pointer disturbance stays readable",
+      "name": "Formed logo settles still and legible, and pointer disturbance stays readable",
       "result": "PASS"
     },
     {
@@ -45,16 +45,17 @@
       "result": "PASS"
     }
   ],
-  "assertions": 53,
+  "assertions": 61,
   "runtime": [],
   "hydration": [],
   "canvas": [],
   "silhouettes": {
     "logo": {
-      "initial": 0,
-      "formed": 0.9996125532739248
+      "initial": 0.002270663033605813,
+      "formed": 1
     },
-    "monas": 1
+    "logoStrict": 1,
+    "monas": 0.9991697799916978
   },
   "result": "PASS"
 }

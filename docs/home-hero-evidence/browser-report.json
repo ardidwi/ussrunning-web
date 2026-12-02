@@ -14,8 +14,26 @@
     },
     {
       "name": "responsive chapters/navigation",
+      "width": 430,
+      "height": 932,
+      "result": "PASS"
+    },
+    {
+      "name": "responsive chapters/navigation",
       "width": 768,
       "height": 1024,
+      "result": "PASS"
+    },
+    {
+      "name": "responsive chapters/navigation",
+      "width": 860,
+      "height": 900,
+      "result": "PASS"
+    },
+    {
+      "name": "responsive chapters/navigation",
+      "width": 861,
+      "height": 900,
       "result": "PASS"
     },
     {
@@ -63,7 +81,7 @@
       "result": "PASS"
     }
   ],
-  "assertions": 194,
+  "assertions": 267,
   "runtime": [],
   "hydration": [],
   "result": "PASS"
