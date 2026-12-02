@@ -8,7 +8,7 @@ import { readPublic, readAdmin, listEvents, writeEvent } from "./event-repositor
 import { resolveMediaAsset } from "@/lib/media/media-service";
 import type { EventDTO, PublicEventDTO, EventPage, EventContent } from "./event-types";
 async function publicDTO(dto: EventDTO): Promise<PublicEventDTO> {
-    const { visibility: _visibility, coverMediaId: _cover, ...content } = validateContent(contentFrom(dto));
+    const { visibility: _visibility, coverMediaId: _cover, checkinEnabled: _checkin, checkinOpensAt: _opens, checkinClosesAt: _closes, ...content } = validateContent(contentFrom(dto));
     let cover: PublicEventDTO["cover"] = null;
     // Defense in depth on top of the SQL filter: only public CMS media is ever serialized for public pages.
     if (dto.cover && dto.cover.purpose === 'cms' && dto.cover.visibility === 'public' && dto.cover.status === 'active') {

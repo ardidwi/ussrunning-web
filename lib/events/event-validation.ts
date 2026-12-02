@@ -43,7 +43,7 @@ function instant(value: unknown, optional = false): string | null {
         invalid();
     return new Date(value).toISOString();
 }
-export const CONTENT_KEYS = ["slug", "eventType", "title", "summary", "description", "startsAt", "endsAt", "timezone", "venueName", "locationText", "mapUrl", "registrationOpensAt", "registrationClosesAt", "capacity", "waitlistEnabled", "visibility", "coverMediaId"] as const;
+export const CONTENT_KEYS = ["slug", "eventType", "title", "summary", "description", "startsAt", "endsAt", "timezone", "venueName", "locationText", "mapUrl", "registrationOpensAt", "registrationClosesAt", "capacity", "waitlistEnabled", "checkinEnabled", "checkinOpensAt", "checkinClosesAt", "visibility", "coverMediaId"] as const;
 export function validateContent(value: unknown): EventContent {
     const v = object(value);
     if (Object.keys(v).some(k => !(CONTENT_KEYS as readonly string[]).includes(k)))
@@ -61,6 +61,11 @@ export function validateContent(value: unknown): EventContent {
     if (v.capacity !== null && v.capacity !== undefined && (!Number.isInteger(v.capacity) || Number(v.capacity) <= 0 || Number(v.capacity) > 2147483647))
         invalid();
     if (v.waitlistEnabled !== undefined && typeof v.waitlistEnabled !== "boolean")
+        invalid();
+    if (v.checkinEnabled !== undefined && typeof v.checkinEnabled !== "boolean")
+        invalid();
+    const checkinOpensAt = instant(v.checkinOpensAt, true), checkinClosesAt = instant(v.checkinClosesAt, true);
+    if (checkinOpensAt && checkinClosesAt && checkinClosesAt < checkinOpensAt)
         invalid();
     const visibility = v.visibility ?? "public";
     if (!["public", "members_only", "private"].includes(String(visibility)))
@@ -88,7 +93,7 @@ export function validateContent(value: unknown): EventContent {
         invalid();
     return { slug: slug(v.slug), eventType, title: text(v.title, 200)!, summary: text(v.summary, 1000, true), description, startsAt, endsAt, timezone,
         venueName: text(v.venueName, 200, true), locationText: text(v.locationText, 500, true), mapUrl, registrationOpensAt, registrationClosesAt,
-        capacity: v.capacity == null ? null : Number(v.capacity), waitlistEnabled: v.waitlistEnabled === true, visibility: visibility as EventContent["visibility"], coverMediaId: v.coverMediaId == null ? null : uuid(v.coverMediaId) };
+        capacity: v.capacity == null ? null : Number(v.capacity), waitlistEnabled: v.waitlistEnabled === true, checkinEnabled: v.checkinEnabled === true, checkinOpensAt, checkinClosesAt, visibility: visibility as EventContent["visibility"], coverMediaId: v.coverMediaId == null ? null : uuid(v.coverMediaId) };
 }
 export function version(value: unknown): string { if (typeof value !== "string" || !/^[0-9a-f]{64}$/.test(value))
     invalid(); return value; }

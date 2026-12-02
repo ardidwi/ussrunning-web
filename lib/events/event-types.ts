@@ -19,6 +19,10 @@ export interface EventContent {
     registrationClosesAt: string | null;
     capacity: number | null;
     waitlistEnabled: boolean;
+    /** AUDIT-03: staff check-in is opt-in per Event; a null window falls back to startsAt..endsAt. */
+    checkinEnabled: boolean;
+    checkinOpensAt: string | null;
+    checkinClosesAt: string | null;
     visibility: EventVisibility;
     coverMediaId: string | null;
 }
@@ -30,7 +34,7 @@ export interface EventDTO extends EventContent {
     cover?: MediaRecord | null;
 }
 /** Capacity is configuration, never a claim about remaining slots or registration eligibility. */
-export type PublicEventDTO = Omit<EventDTO, "version" | "visibility" | "coverMediaId" | "cover"> & {
+export type PublicEventDTO = Omit<EventDTO, "version" | "visibility" | "coverMediaId" | "cover" | "checkinEnabled" | "checkinOpensAt" | "checkinClosesAt"> & {
     /** Public CMS cover (purpose='cms', active, public) or null. Never a member avatar. */
     cover: Pick<MediaAsset, "url" | "altText" | "width" | "height"> | null;
 };

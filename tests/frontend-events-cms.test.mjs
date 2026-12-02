@@ -30,3 +30,15 @@ test("adapter delegates typed writes and leaves operational domains alone", asyn
   await action.updateEditorEvent({ id: "event", expectedVersion: "opaque-server-version", changes: { title: "new" } }); assert.equal(calls[1].expectedVersion, "opaque-server-version"); assert.equal(cache.length, 2);
 });
 test("Events uses the existing permission and never imports registration/pass/check-in mutations", () => { const code = readFileSync("features/events-cms/api/actions.ts", "utf8"); assert.doesNotMatch(code, /registerForEvent|scanEventPass|issueEventPass|localStorage/); assert.match(readFileSync("features/cms/navigation.ts", "utf8"), /id: "events".*events.manage/); });
+
+test("AUDIT-03: the editor exposes check-in enablement and validates the optional window", () => {
+  const draft = { ...valid(), checkinEnabled: true, checkinOpensAt: "2027-01-10T08:00:00+07:00", checkinClosesAt: "2027-01-10T07:00:00+07:00" };
+  assert.match(model.validateEvent(draft, true).checkinClosesAt, /Check-in close must be at or after check-in open/);
+  assert.match(model.validateEvent({ ...draft, checkinOpensAt: "tomorrow" }, true).checkinOpensAt, /full date and time/);
+  assert.equal(model.validateEvent({ ...draft, checkinClosesAt: null }, true).checkinClosesAt, undefined);
+  assert.equal(model.eventContent(draft).checkinEnabled, true);
+  assert.deepEqual(model.eventChanges(model.eventDraft(null), { ...model.eventDraft(null), checkinEnabled: true }), { checkinEnabled: true });
+  const editor = readFileSync("features/events-cms/EventEditor.tsx", "utf8");
+  assert.match(editor, /label="Enable check-in"/);
+  assert.match(editor, /"checkinOpensAt", "Check-in opens"/);
+});

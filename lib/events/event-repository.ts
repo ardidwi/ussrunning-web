@@ -10,7 +10,8 @@ const authority = `SELECT a.id FROM uss.accounts a WHERE a.id=$1 AND a.status='a
 const columns = [['slug', 'slug', 'text'], ['eventType', 'event_type', 'text'], ['title', 'title', 'text'], ['summary', 'summary', 'text'], ['description', 'description', 'jsonb'],
     ['startsAt', 'starts_at', 'timestamptz'], ['endsAt', 'ends_at', 'timestamptz'], ['timezone', 'timezone', 'text'], ['venueName', 'venue_name', 'text'], ['locationText', 'location_text', 'text'],
     ['mapUrl', 'map_url', 'text'], ['registrationOpensAt', 'registration_opens_at', 'timestamptz'], ['registrationClosesAt', 'registration_closes_at', 'timestamptz'], ['capacity', 'capacity', 'integer'],
-    ['waitlistEnabled', 'waitlist_enabled', 'boolean'], ['visibility', 'visibility', 'text'], ['coverMediaId', 'cover_media_id', 'uuid']] as const;
+    ['waitlistEnabled', 'waitlist_enabled', 'boolean'], ['checkinEnabled', 'checkin_enabled', 'boolean'], ['checkinOpensAt', 'checkin_opens_at', 'timestamptz'],
+    ['checkinClosesAt', 'checkin_closes_at', 'timestamptz'], ['visibility', 'visibility', 'text'], ['coverMediaId', 'cover_media_id', 'uuid']] as const;
 const hash = `encode(sha256(convert_to((to_jsonb(e)||jsonb_build_object('created_at',extract(epoch FROM e.created_at),'updated_at',extract(epoch FROM e.updated_at),'starts_at',extract(epoch FROM e.starts_at),'ends_at',extract(epoch FROM e.ends_at),'registration_opens_at',extract(epoch FROM e.registration_opens_at),'registration_closes_at',extract(epoch FROM e.registration_closes_at),'checkin_opens_at',extract(epoch FROM e.checkin_opens_at),'checkin_closes_at',extract(epoch FROM e.checkin_closes_at),'archived_at',extract(epoch FROM e.archived_at)))::text,'UTF8')),'hex')`;
 const projection = `jsonb_build_object(${columns.map(([key, col]) => `'${key}',e.${col}`).join(',')},'id',e.id,'status',e.status,'version',${hash}) AS data`;
 const utc = (c: string) => `to_char(${c} AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`;
