@@ -73,6 +73,7 @@ export default function ScannerReference({ scenario }: { scenario: string }) {
                   },
                   member: {
                     memberId: "USS-001234",
+                    photo: scenario === "photo" ? { id: "11111111-1111-4111-8111-111111111111", url: "/uss-logo.png", width: 64, height: 64, altText: "Preview member photo" } : null,
                     displayName:
                       scenario === "long"
                         ? "Fictional runner with an intentionally long display name for narrow screen verification"

@@ -36,7 +36,7 @@ export async function dispatchManagedNotification(input: unknown, adapter?: {
         }
         if (before.attempt_count > 0 && (delivery.provider.idempotencyRetentionSeconds ?? 0) < 72000)
             throw new NotificationError('NOTIFICATION_NOT_RETRYABLE');
-        const { to, content, hash } = selectEnvelope(before, delivery.from, delivery.baseUrl, await repo.hasActivePass(before.registration_id));
+        const { to, content, hash } = selectEnvelope(before, delivery.from, delivery.baseUrl, before.registration_id !== null && await repo.hasActivePass(before.registration_id));
         const claimed = await repo.claimNotification(account.id, ref.id, hash, delivery.provider.name, ref.expectedVersion);
         let result: ProviderResult;
         try {

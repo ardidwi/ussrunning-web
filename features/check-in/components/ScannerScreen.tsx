@@ -1,4 +1,5 @@
 "use client";
+import { MemberAvatar } from "@/features/member-card/components/MemberAvatar";
 import { useEffect, useRef, useState } from "react";
 import { Button, LinkButton } from "@/components/ui/Button";
 import { Field } from "@/components/ui/Field";
@@ -157,6 +158,9 @@ export default function ScannerScreen({
           {result.ok && (
             <>
               <h3>{result.data.member.displayName}</h3>
+              {result.data.member.photo ? (
+                <MemberAvatar avatar={result.data.member.photo} displayName={result.data.member.displayName} />
+              ) : <p role="note">Photo unavailable. Verify the runner another way.</p>}
               <p>Member ID: {result.data.member.memberId}</p>
               <p>{result.data.event.title} · Confirmed registration</p>
               <p>

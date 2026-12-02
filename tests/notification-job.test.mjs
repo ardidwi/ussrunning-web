@@ -113,4 +113,25 @@ test('SQL job claim rejects invalid parameters and is not executable by PUBLIC',
 
 test('vercel.json schedules the authenticated job every 5 minutes',()=>{const v=JSON.parse(readFileSync('vercel.json','utf8'));assert.deepEqual(v.crons,[{path:'/api/jobs/notifications',schedule:'*/5 * * * *'}]);});
 
-test('template pass link carries only trusted ids and stays HTML-escaped',async()=>{const f=await register('confirmed');const n=(await intents(f.r))[0];const v=templates.renderNotification(n.notification_type,n.payload,delivery.baseUrl,1,{eventId:f.e.id,passReady:true});assert.match(v.html,/Open Event Pass/);assert.throws(()=>templates.renderNotification(n.notification_type,n.payload,delivery.baseUrl,1,{eventId:'../../admin',passReady:true}));const w=templates.renderNotification('registration_waitlisted',{...n.payload,registrationStatus:'waitlisted'},delivery.baseUrl,1,{passReady:true});assert.doesNotMatch(w.text,/Event Pass/);await drain();});
+test('template pass link carries only trusted ids and stays HTML-escaped',async()=>{const f=await register('confirmed');const n=(await intents(f.r))[0];const v=templates.renderNotification(n.notification_type,n.payload,delivery.baseUrl,n.template_version,{eventId:f.e.id,passReady:true});assert.match(v.html,/Open Event Pass/);assert.throws(()=>templates.renderNotification(n.notification_type,n.payload,delivery.baseUrl,n.template_version,{eventId:'../../admin',passReady:true}));const w=templates.renderNotification('registration_waitlisted',{...n.payload,registrationStatus:'waitlisted'},delivery.baseUrl,n.template_version,{passReady:true});assert.doesNotMatch(w.text,/Event Pass/);await drain();});
+
+test('one verified activation queues and sends exactly one welcome message', async () => {
+ await drain();
+ const [member] = await query(
+  "INSERT INTO uss.accounts(auth_provider_user_id,email,display_name) VALUES($1,$2,'Fixture Runner') RETURNING *",
+  [randomUUID(), randomUUID()+'@example.test'],
+ );
+ const activate = () => query("UPDATE uss.accounts SET status='active',email_verified_at=now() WHERE id=$1", [member.id]);
+ await activate();
+ await activate();
+ const [intent] = await query("SELECT * FROM uss.notification_deliveries WHERE account_id=$1", [member.id]);
+ assert.equal(intent.notification_type, 'member_welcome');
+ assert.equal(intent.template_version, 2);
+ assert.equal(intent.registration_id, null);
+ assert.equal((await job.runNotificationJob(delivery)).sent, 1);
+ assert.equal((await job.runNotificationJob(delivery)).sent, 0);
+ assert.equal(calls.length, 1);
+ assert.equal(calls[0].idempotencyKey, intent.idempotency_key);
+ assert.match(calls[0].text, /Complete your USS ID: https:\/\/uss\.example\.test\/dashboard\/onboarding/);
+ assert.doesNotMatch(calls[0].text, /USS-EVENT:|USS-[0-9a-f-]{36}/);
+});

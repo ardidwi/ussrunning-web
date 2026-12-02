@@ -58,3 +58,7 @@ GRANT EXECUTE ON FUNCTION uss.data_rights_utc(timestamptz),uss.data_rights_has_r
 GRANT EXECUTE ON FUNCTION uss.request_account_deletion(uuid,text[],text,text),uss.cancel_account_deletion(uuid,text[],uuid,integer),uss.decide_account_deletion(uuid,text[],uuid,text,integer,text),uss.execute_account_deletion(uuid,uuid,integer),uss.record_erasure_followup(uuid,uuid,text,uuid,text,text) TO :"app_role";
 REVOKE UPDATE ON uss.data_erasure_objects FROM :"app_role";
 GRANT UPDATE (status,attempts,last_error_code,last_attempt_at,deleted_at) ON uss.data_erasure_objects TO :"app_role";
+
+-- D2.9 (028): runtime publishes versioned email copy only through the settings routine.
+REVOKE INSERT, UPDATE ON uss.notification_templates FROM :"app_role";
+GRANT EXECUTE ON FUNCTION uss.publish_email_copy(uuid,text,integer,jsonb) TO :"app_role";

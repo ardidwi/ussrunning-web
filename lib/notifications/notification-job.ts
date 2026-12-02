@@ -21,7 +21,7 @@ function empty(code: NotificationJobReport['code']): NotificationJobReport { ret
 
 async function ensurePass(r: NotificationRecord, report: NotificationJobReport) {
     // Issue only for an intent that has never been attempted: a retry must replay its first envelope unchanged.
-    if (r.notification_type !== 'registration_confirmed' || r.attempt_count > 0) return;
+    if (r.notification_type !== 'registration_confirmed' || r.attempt_count > 0 || !r.registration_id || !r.event_id) return;
     try {
         const result = await issuePassForConfirmedRegistration(r.event_id, r.registration_id);
         if (result.code === 'EVENT_PASS_ISSUED') report.passesIssued++;
@@ -35,7 +35,7 @@ async function ensurePass(r: NotificationRecord, report: NotificationJobReport) 
 
 async function deliver(r: NotificationRecord, d: JobDelivery, report: NotificationJobReport) {
     await ensurePass(r, report);
-    const passActive = r.notification_type === 'registration_confirmed' && await hasActivePass(r.registration_id);
+    const passActive = r.notification_type === 'registration_confirmed' && r.registration_id !== null && await hasActivePass(r.registration_id);
     let envelope;
     try { envelope = selectEnvelope(r, d.from, d.baseUrl, passActive); }
     catch { report.skipped++; return; }
@@ -50,7 +50,7 @@ async function deliver(r: NotificationRecord, d: JobDelivery, report: Notificati
     if (!outcome) { report.skipped++; return; }
     if (outcome.status === 'sent') {
         report.sent++;
-        if (envelope.passReady) await mergePassAnnouncement(r.registration_id);
+        if (envelope.passReady && r.registration_id) await mergePassAnnouncement(r.registration_id);
     } else if (outcome.retryable) report.retryScheduled++;
     else report.failed++;
 }

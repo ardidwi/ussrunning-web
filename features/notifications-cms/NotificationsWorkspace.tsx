@@ -47,7 +47,7 @@ export function NotificationsView({ result, status, type, cursor, module = NOTIF
               {n.status === "failed" && n.retryable && <div><dt>Next attempt</dt><dd>{queueTime(n.nextAttemptAt)}</dd></div>}
               {n.errorCode && <div><dt>Reason</dt><dd>{errorLabel(n.errorCode)}</dd></div>}
             </dl>
-            <p><LinkButton variant="text" href={`/admin?${new URLSearchParams({ module: "participants", eventId: n.eventId })}`}>Event participants ↗</LinkButton></p>
+            {n.eventId && <p><LinkButton variant="text" href={`/admin?${new URLSearchParams({ module: "participants", eventId: n.eventId })}`}>Event participants ↗</LinkButton></p>}
           </div>
           <NotificationControls id={n.id} version={n.version} resend={canResend(n)} cancel={canCancel(n)} label={TYPE_LABELS[n.type]} />
         </article></li>)}

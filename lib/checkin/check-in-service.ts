@@ -4,6 +4,7 @@ import {PassError} from '@/lib/passes/pass-errors';
 import {AccountError} from '@/lib/auth/errors';
 import {AuthorizationError} from '@/lib/authz/errors';
 import {CheckInConfigError} from './check-in-config';
+import {signedAvatar} from "@/lib/member/avatar-storage";
 import {attendanceEffect} from './check-in-repository';
 import type {CheckInCode,ScanResult} from './check-in-types';
 const passCodes:Record<string,CheckInCode>={
@@ -14,7 +15,11 @@ export async function checkInEventPass(value:unknown):Promise<ScanResult>{
   const r=await resolveManagedPassWithEffect(value,attendanceEffect),e=r.effect;
   if(e?.code==='CHECK_IN_RATE_LIMITED')return {ok:false,code:e.code,retryAfterSeconds:e.retryAfterSeconds};
   if(!e)return {ok:false,code:'SERVER_ERROR'};
-  if((e.code==='CHECK_IN_SUCCESS'||e.code==='ALREADY_CHECKED_IN')&&e.data)return {ok:true,code:e.code,data:e.data};
+  if ((e.code === 'CHECK_IN_SUCCESS' || e.code === 'ALREADY_CHECKED_IN') && e.data) {
+   const { avatar, ...data } = e.data;
+   const photo = await signedAvatar(avatar ?? null);
+   return { ok: true, code: e.code, data: { ...data, member: { ...data.member, photo } } };
+  }
   return {ok:false,code:e.code};
  }catch(e){
   if(e instanceof CheckInConfigError)return {ok:false,code:'CHECK_IN_NOT_CONFIGURED'};

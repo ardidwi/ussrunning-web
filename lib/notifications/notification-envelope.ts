@@ -6,7 +6,7 @@ import { recipient } from './notification-validation';
 import type { NotificationRecord } from './notification-types';
 export interface NotificationEnvelope { to: string; content: EmailContent; hash: string; passReady: boolean }
 function build(r: NotificationRecord, from: string, baseUrl: string, passReady: boolean): NotificationEnvelope {
-    const to = recipient(r.recipient), content = renderNotification(r.notification_type, r.payload, baseUrl, r.template_version, { eventId: r.event_id, passReady });
+    const to = recipient(r.recipient), content = renderNotification(r.notification_type, r.payload, baseUrl, r.template_version, { eventId: r.event_id ?? undefined, passReady });
     return { to, content, passReady, hash: createHash('sha256').update(JSON.stringify({ to, from, ...content })).digest('hex') };
 }
 /**

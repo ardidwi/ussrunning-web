@@ -1,5 +1,6 @@
-export const NOTIFICATION_TYPES = ['registration_confirmed', 'registration_waitlisted', 'registration_cancelled', 'event_pass_available'] as const;
+export const NOTIFICATION_TYPES = ['registration_confirmed', 'registration_waitlisted', 'registration_cancelled', 'event_pass_available', 'member_welcome'] as const;
 export type NotificationType = typeof NOTIFICATION_TYPES[number];
+export type EventNotificationType = Exclude<NotificationType, "member_welcome">;
 export type NotificationStatus = 'pending' | 'sending' | 'sent' | 'failed' | 'cancelled';
 export interface OperationalPayload {
     eventName: string;
@@ -17,12 +18,12 @@ export interface NotificationRecord {
     notification_type: NotificationType;
     recipient: string;
     account_id: string;
-    event_id: string;
-    registration_id: string;
+    event_id: string | null;
+    registration_id: string | null;
     pass_id: string | null;
     template_key: NotificationType;
     template_version: number;
-    payload: OperationalPayload;
+    payload: unknown;
     status: string;
     cancelled_at: string | null;
     idempotency_key: string;
@@ -46,8 +47,8 @@ export interface NotificationDto {
     type: NotificationType;
     channel: 'email';
     status: NotificationStatus;
-    eventId: string;
-    registrationId: string;
+    eventId: string | null;
+    registrationId: string | null;
     passId: string | null;
     attemptCount: number;
     retryable: boolean;

@@ -1,5 +1,6 @@
 import type { NotificationDto, NotificationStatus, NotificationType } from "@/lib/notifications/notification-types";
-export { NOTIFICATION_TYPES } from "@/lib/notifications/notification-types";
+import { NOTIFICATION_TYPES as ALL_NOTIFICATION_TYPES } from "@/lib/notifications/notification-types";
+export const NOTIFICATION_TYPES = ALL_NOTIFICATION_TYPES.filter(type => type !== "member_welcome");
 
 export const NOTIFICATIONS_MODULE = "notifications";
 export const NOTIFICATION_STATUSES: readonly NotificationStatus[] = ["pending", "sending", "sent", "failed", "cancelled"];
@@ -8,6 +9,7 @@ export const TYPE_LABELS: Record<NotificationType, string> = {
   registration_waitlisted: "Waitlisted",
   registration_cancelled: "Registration cancelled",
   event_pass_available: "Event pass available",
+  member_welcome: "Welcome to the crew",
 };
 
 export function notificationsHref(values: Record<string, string> = {}, module: string = NOTIFICATIONS_MODULE) {

@@ -99,6 +99,10 @@ export function DashboardOverview({
             </DashboardSection>
           </>
         )}
+        <DashboardSection title="Attendance">
+          <p>See the runs where crew checked you in and your current weekly streak.</p>
+          <LinkButton href="/dashboard/events#attendance" variant="text">View attendance history ↗</LinkButton>
+        </DashboardSection>
         <DashboardSection title="Event passes">
           <DashboardUnavailable
             title="Check your Event Pass."
