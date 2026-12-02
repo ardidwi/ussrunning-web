@@ -200,6 +200,8 @@ test("4: a provider-only account (the /api/auth bypass shape) is blocked as PROF
     await query("UPDATE uss.member_profiles SET avatar_status='approved',avatar_media_id=$2 WHERE account_id=$1", [a.id, id]);
   });
   assert.deepEqual((await account("bypass@example.test")).missing, ["privacyConsent"]);
+  // 030 routines are executable by the runtime role (the avatar decision calls member_privacy_acknowledged).
+  assert.deepEqual(await query("SELECT uss.member_privacy_acknowledged($1) ok, uss.member_profile_missing($1) missing", [a.id]), [{ ok: false, missing: ["privacyConsent"] }]);
   await assert.rejects(requireCompleteMember(), { code: "PROFILE_INCOMPLETE" });
   // And the browser route that made this possible no longer forwards provider sign-up (tests/auth-provider-proxy.test.mjs).
   const policy = load("lib/auth/provider-proxy-policy.ts");

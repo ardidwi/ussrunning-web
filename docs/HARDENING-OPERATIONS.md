@@ -49,7 +49,7 @@ changes nothing else.
 | `auth.forgot.account` | email digest | 3 / 1 h | — | closed |
 | `auth.reset.network` | client | 10 / 15 min | 200 | closed |
 | `auth.resend.network` | client | 10 / 1 h | 200 | closed |
-| `auth.provider.network` | client (every POST to `/api/auth/*`) | 60 / 10 min | 1000 | **open** |
+| `auth.provider.network` | client (every allowed POST to `/api/auth/*`; only `sign-out` since AUDIT-02) | 60 / 10 min | 1000 | **open** |
 | `newsletter.network` | client | 10 / 1 h | 300 | closed |
 | `newsletter.account` | email digest | 3 / 24 h | — | closed |
 | `media.finalize.account` | account | 60 / 10 min | — | closed |
@@ -253,7 +253,9 @@ System Health gains two read-only checks in the same registry:
 
 ### Listed, not changed (owner or other lanes)
 
-1. **`/api/auth/[...path]` proxies the whole Neon Auth API.** A direct POST to `sign-up/email` skips
+1. **Resolved by the system audit (AUDIT-02, docs/SYSTEM-AUDIT-2026-12.md):** browser POSTs are now denied
+   except `sign-out`, and migration 030 makes the privacy acknowledgment part of completion. Original note:
+   **`/api/auth/[...path]` proxies the whole Neon Auth API.** A direct POST to `sign-up/email` skips
    the app's consent recording and per-operation buckets (it is still subject to
    `auth.provider.network`). Recommendation: allow only the paths the provider flow needs, once those
    are confirmed with Neon Auth (auth owner).
