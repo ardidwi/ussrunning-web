@@ -9,6 +9,10 @@ export const PERSONAS = Object.freeze({
   unverified: { providerId: "e2e-provider-unverified", email: "unverified@e2e.example.test", name: "Uji Pending", status: "pending_verification", role: "member", complete: false },
   admin: { providerId: "e2e-provider-admin", email: "admin@e2e.example.test", name: "Adi Admin", status: "active", role: "admin", complete: true },
   super_admin: { providerId: "e2e-provider-super", email: "root@e2e.example.test", name: "Sasa Super", status: "active", role: "super_admin", complete: true },
+  // Lifecycle spec (AUDIT-01): every completion field except the privacy acknowledgment, i.e. an account that
+  // signed up outside /join. And a second complete runner who lands on the waitlist.
+  consent: { providerId: "e2e-provider-consent", email: "consent@e2e.example.test", name: "Citra Consent", status: "active", role: "member", complete: true, privacy: false },
+  waitlister: { providerId: "e2e-provider-waitlister", email: "waitlister@e2e.example.test", name: "Wawan Waitlist", status: "active", role: "member", complete: true },
 });
 
 async function complete(query, accountId, name) {
@@ -32,6 +36,7 @@ export async function seed(query) {
     await query("SELECT uss.ensure_member_role($1)", [row.id]).catch(() => null);
     if (p.role !== "member") await query("INSERT INTO uss.account_roles(account_id,role_id) SELECT $1,id FROM uss.roles WHERE code=$2 ON CONFLICT DO NOTHING", [row.id, p.role]);
     if (p.complete) await complete(query, row.id, p.name);
+    if (p.privacy === false) await query("UPDATE uss.member_profiles SET privacy_consent_at=NULL WHERE account_id=$1", [row.id]);
     else await query("INSERT INTO uss.member_profiles(account_id,full_name) VALUES($1,$2) ON CONFLICT DO NOTHING", [row.id, p.name]);
   }
   const event = async (title, startsIn, extra = {}) => (await query(

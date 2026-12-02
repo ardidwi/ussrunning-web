@@ -1,6 +1,7 @@
 import { defineConfig } from "@playwright/test";
 import { pathToFileURL } from "node:url";
 import { resolve } from "node:path";
+import { EVENT_PASS_TEST_KEY, EVENT_PASS_TEST_KEY_ID } from "./e2e/harness/pass-key.mjs";
 
 /**
  * Signed-in browser harness for real /dashboard and /admin routes (test-only).
@@ -56,6 +57,9 @@ export default defineConfig({
         NEON_AUTH_BASE_URL: harnessOrigin + "/auth",
         // Test-only literal; never a real secret.
         NEON_AUTH_COOKIE_SECRET: "e2e-harness-cookie-secret-not-real-0000000000",
+        // Test-only Event Pass keyring so the lifecycle spec can issue and scan a real pass (never a real key).
+        EVENT_PASS_TOKEN_KEYS: JSON.stringify({ [EVENT_PASS_TEST_KEY_ID]: EVENT_PASS_TEST_KEY }),
+        EVENT_PASS_TOKEN_KEY_ID: EVENT_PASS_TEST_KEY_ID,
         APP_BASE_URL: baseURL,
         RESEND_API_KEY: "",
         CRON_SECRET: "",

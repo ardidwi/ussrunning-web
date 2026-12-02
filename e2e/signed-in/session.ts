@@ -1,6 +1,6 @@
 import type { BrowserContext } from "@playwright/test";
 
-export type Persona = "member" | "incomplete" | "suspended" | "deactivated" | "unverified" | "admin" | "super_admin";
+export type Persona = "member" | "incomplete" | "suspended" | "deactivated" | "unverified" | "admin" | "super_admin" | "consent" | "waitlister";
 
 /** Signs the browser in as a synthetic harness persona (e2e/harness/seed.mjs). */
 export async function signIn(context: BrowserContext, persona: Persona) {
