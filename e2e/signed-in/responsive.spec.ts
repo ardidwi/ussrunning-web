@@ -14,9 +14,12 @@ const PAGES: [Persona, string, string][] = [
   ["super_admin", "/admin?module=settings", "super-admin-settings"],
   ["super_admin", "/admin?module=settings&view=health", "super-admin-system-health"],
   ["admin", "/admin?module=notifications&status=failed", "admin-failed-notifications"],
+  // System audit 2026-12: privacy acknowledgment step (030) and Event check-in configuration (AUDIT-03).
+  ["incomplete", "/dashboard/onboarding", "onboarding-privacy"],
+  ["admin", "/admin?module=events&view=create", "admin-event-editor-checkin"],
 ];
 // Containers introduced by this lane; contrast is asserted inside them.
-const OWN = ".uss-settings, .uss-admin-events, .uss-admin-shortcuts, .uss-admin-metric, .uss-dashboard-section, #attendance, .uss-health-list";
+const OWN = ".uss-settings, .uss-admin-events, .uss-admin-shortcuts, .uss-admin-metric, .uss-dashboard-section, #attendance, .uss-health-list, .uss-avatar-editor";
 const findings: Record<string, unknown>[] = [];
 
 async function audit(page: Page) {
