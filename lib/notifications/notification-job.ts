@@ -9,6 +9,7 @@ import { NOTIFICATION_JOB_POLICY } from './notification-job-policy';
 import { claimForJob, finishJobAttempt, listDueNotifications, mergePassAnnouncement } from './notification-job-repository';
 import { hasActivePass } from './notification-repository';
 import type { NotificationRecord } from './notification-types';
+import { logEvent } from '@/lib/observability/logger';
 
 export interface JobDelivery { provider: EmailProvider; from: string; baseUrl: string }
 /** Counts only: the job response and logs never carry recipients, content, tokens or provider payloads. */
@@ -78,7 +79,7 @@ export async function runNotificationJob(delivery?: JobDelivery, now: () => numb
         for (let next = queue.shift(); next; next = queue.shift()) {
             if (now() - started > policy.timeBudgetMs) { report.deferred++; continue; }
             try { await deliver(next, d!, report); }
-            catch { report.skipped++; console.error(JSON.stringify({ scope: "notification-job", code: "DELIVERY_STEP_FAILED", notificationId: next.id })); }
+            catch (error) { report.skipped++; logEvent('error', 'notification.delivery_step_failed', { notificationId: next.id, notificationType: next.notification_type, cause: error }); }
         }
     };
     await Promise.all(Array.from({ length: Math.min(policy.concurrency, queue.length) }, worker));

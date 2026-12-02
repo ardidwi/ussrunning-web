@@ -2,6 +2,7 @@ import "server-only";
 import { AccountError } from "@/lib/auth/errors";
 import { AuthorizationError } from "@/lib/authz/errors";
 import { DATA_RIGHTS_CODES, type DataRightsCode, type DataRightsErrorCode, type DataRightsResult } from "./data-rights-types";
+import { logEvent } from "@/lib/observability/logger";
 
 export class DataRightsError extends Error {
   constructor(public readonly code: DataRightsCode) { super(code); this.name = "DataRightsError"; }
@@ -25,7 +26,7 @@ export async function dataRightsOperation<T>(fn: () => Promise<T>): Promise<T> {
       throw new AccountError(error.code);
     }
     // Structured, PII-free signal only; never SQL text, parameters or provider messages.
-    console.error("Data rights operation failed");
+    logEvent("error", "data_rights.failure", { cause: error });
     throw new DataRightsError("DATA_RIGHTS_UNAVAILABLE");
   }
 }

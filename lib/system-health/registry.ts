@@ -1,5 +1,6 @@
 import { configurationCheck, databaseCheck, migrationLedgerCheck, migrationsCheck, runtimePrivilegesCheck } from "./checks/platform";
 import { authenticationCheck, emailAcceptanceCheck, emailConfigurationCheck, emailDeliveryCheck, operationalAcceptanceCheck, privateStorageCheck, publicStorageCheck, schedulerCheck } from "./checks/providers";
+import { abuseControlsCheck, roleAuthorityCheck } from "./checks/hardening";
 import type { HealthCheck, HealthCheckResult, HealthContext } from "./types";
 
 /**
@@ -12,6 +13,7 @@ export const HEALTH_CHECKS: readonly HealthCheck[] = [
   migrationsCheck,
   migrationLedgerCheck,
   runtimePrivilegesCheck,
+  roleAuthorityCheck,
   authenticationCheck,
   emailConfigurationCheck,
   emailAcceptanceCheck,
@@ -19,6 +21,7 @@ export const HEALTH_CHECKS: readonly HealthCheck[] = [
   publicStorageCheck,
   privateStorageCheck,
   schedulerCheck,
+  abuseControlsCheck,
   operationalAcceptanceCheck,
 ];
 

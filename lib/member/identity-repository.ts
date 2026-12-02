@@ -35,7 +35,8 @@ export function reserveAvatarUpload(actor: string, expectedVersion: string) {
     WITH authority AS (${authority}), decision AS MATERIALIZED (
       SELECT ${avatarDecision}
         WHEN (SELECT count(*) FROM uss.audit_logs WHERE actor_account_id=$1
-          AND action='member.avatar.requested' AND created_at>clock_timestamp()-interval '1 hour')>=6
+          AND action='member.avatar.requested' AND created_at>statement_timestamp()-interval '1 hour'
+          AND created_at>clock_timestamp()-interval '1 hour')>=6
           THEN 'IDENTITY_RATE_LIMITED'
         ELSE 'OK' END AS code
     ), audit AS (
@@ -120,8 +121,12 @@ export function reviewAvatar(actor: string, target: string, avatarId: string, st
 }
 
 // One 30/minute staff quota covers barcode scans and manual Member ID entry.
+// D5.5: the statement_timestamp() bound is implied by the clock_timestamp() one (statement start <= now),
+// so results are unchanged; it is stable, which lets audit_actor_time_idx range-scan one minute instead
+// of reading every audit row of the actor (clock_timestamp() is volatile and cannot drive an index).
 const lookupQuotaUsed = `(SELECT count(*) FROM uss.audit_logs WHERE actor_account_id=$1
           AND action IN ('member.barcode.looked_up','member.id.looked_up')
+          AND created_at>statement_timestamp()-interval '1 minute'
           AND created_at>clock_timestamp()-interval '1 minute')>=30`;
 type LookupRow = {code: string; data: {
     photo: PrivateAvatarRecord | null; name: string; memberId: string; status: AccountStatus;

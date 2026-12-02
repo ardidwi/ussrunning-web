@@ -3,6 +3,7 @@ import { createConfiguredStorage } from "@/lib/media/storage/neon-s3-provider";
 import { unconfiguredStorage, type StorageProvider } from "@/lib/media/storage/storage-provider";
 import type { AvatarDTO } from "./profile-types";
 import type { PrivateAvatarRecord } from "./identity-repository";
+import { logEvent } from "@/lib/observability/logger";
 
 export const avatarStorage = createConfiguredStorage() ?? unconfiguredStorage;
 
@@ -25,7 +26,9 @@ export async function signedAvatar(
     const expires = url.searchParams.get("X-Amz-Expires");
     if (expires !== null && !(/^\d+$/.test(expires) && Number(expires) <= AVATAR_URL_MAX_SECONDS)) return null;
     return { id: avatar.id, width: avatar.width, height: avatar.height, altText: null, url: url.href };
-  } catch {
+  } catch (error) {
+    // The signed URL itself is never logged; the redaction layer would strip it regardless.
+    logEvent("error", "storage.failure", { operation: "sign_member_avatar", provider: storage.id, cause: error });
     return null;
   }
 }

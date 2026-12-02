@@ -170,7 +170,7 @@ test("migration status uses schema markers; a missing migration is failing, neve
   try {
     const missing = byId(await service.readSystemHealth(ENV)).migrations;
     assert.equal(missing.state, "failing");
-    assert.match(missing.summary, /applied through 027; repository expects 028/);
+    assert.match(missing.summary, /applied through 027; repository expects 029/);
   } finally {
     await query("ALTER FUNCTION uss.publish_email_copy_hidden(uuid,text,integer,jsonb) RENAME TO publish_email_copy");
   }
@@ -179,7 +179,7 @@ test("migration status uses schema markers; a missing migration is failing, neve
 test("registry is the single pluggable source; failures and timeouts degrade to unknown", async () => {
   const ids = registry.HEALTH_CHECKS.map(check => check.id);
   assert.equal(new Set(ids).size, ids.length, "unique ids");
-  assert.deepEqual(ids, ["configuration", "database", "migrations", "migration-ledger", "runtime-privileges", "authentication", "resend-configuration", "email-provider", "email-delivery", "storage-public", "storage-private", "scheduler", "operational-acceptance"]);
+  assert.deepEqual(ids, ["configuration", "database", "migrations", "migration-ledger", "runtime-privileges", "role-authority", "authentication", "resend-configuration", "email-provider", "email-delivery", "storage-public", "storage-private", "scheduler", "abuse-controls", "operational-acceptance"]);
   const context = { env: ENV, read: async () => { throw new Error("PRIVATE DB DETAIL"); }, actor: { id: "x" }, now: new Date() };
   const slow = { id: "slow", label: "Slow", area: "security", run: () => new Promise(() => {}) };
   const results = await registry.runHealthChecks([...registry.HEALTH_CHECKS, slow], context, 50);

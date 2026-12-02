@@ -62,3 +62,8 @@ GRANT UPDATE (status,attempts,last_error_code,last_attempt_at,deleted_at) ON uss
 -- D2.9 (028): runtime publishes versioned email copy only through the settings routine.
 REVOKE INSERT, UPDATE ON uss.notification_templates FROM :"app_role";
 GRANT EXECUTE ON FUNCTION uss.publish_email_copy(uuid,text,integer,jsonb) TO :"app_role";
+
+-- D5.1 (029): durable rate limiting. The counter table is reachable only through the SECURITY DEFINER
+-- routine; the runtime role can neither read nor reset counters (the table-wide grant above is revoked).
+REVOKE ALL ON uss.rate_limit_counters FROM :"app_role";
+GRANT EXECUTE ON FUNCTION uss.consume_rate_limit(text,text,integer,integer) TO :"app_role";

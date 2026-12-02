@@ -4,6 +4,7 @@ import { getAuthorization } from '@/lib/authz/guards';
 import { hasPermission, rolesForPermission, type Permission, type SystemRole } from '@/lib/authz/permissions';
 import { pendingAvatarSql } from './avatar-queue-repository';
 import type { AccountStatus } from '@/lib/db/types';
+import { logEvent } from '@/lib/observability/logger';
 
 /** hidden: caller lacks the permission; unavailable: source missing (pending migration) or failing. */
 export type OverviewMetric<T> = { state: 'ok'; value: T } | { state: 'unavailable' } | { state: 'hidden' };
@@ -30,9 +31,9 @@ const authority = `SELECT a.id FROM uss.accounts a WHERE a.id=$1 AND a.status='a
 async function metric<T>(roles: readonly SystemRole[], permission: Permission, read: () => Promise<T>): Promise<OverviewMetric<T>> {
     if (!hasPermission(roles, permission)) return { state: 'hidden' };
     try { return { state: 'ok', value: await read() }; }
-    catch {
+    catch (error) {
         // Missing tables/columns (42P01/42703) after an unapplied migration degrade to the same safe state as an outage.
-        console.error('Admin overview metric unavailable');
+        logEvent('error', 'admin.metric_unavailable', { permission, cause: error });
         return { state: 'unavailable' };
     }
 }
