@@ -7,9 +7,9 @@ const require = createRequire(import.meta.url);
 const sharp = require("sharp");
 const load = loader();
 const {
-  sampleStratifiedMask, solidMask, insideDistance, logoMaskSize, logoErosion, LOGO_REGISTERED_MARK, LOGO_WORLD,
+  sampleStratifiedMask, sampleLogoParticles, solidMask, insideDistance, logoMaskSize, logoErosion, LOGO_REGISTERED_MARK, LOGO_WORLD,
 } = load("components/home/particle-targets.ts");
-const { logoHoldAmount, particlePose } = load("components/home/particle-motion.ts");
+const { isRedParticle, logoHoldAmount, particlePose, particleBudget, particleProjection } = load("components/home/particle-motion.ts");
 
 /**
  * Known negative space of /public/uss-logo.png (502×184 asset pixels): the U channel, the four S notches,
@@ -134,3 +134,57 @@ test("erosion is ~1.5 formed particle radii in screen space", () => {
   const maskPxPerScreenPx = width / (LOGO_WORLD.width * 108);
   assert.ok(Math.abs(logoErosion(width, 108) / maskPxPerScreenPx - 1.5) < 1e-9);
 });
+
+for (const [mobile, count, scale] of [[true, 1300, 34.4], [false, 3800, 108]]) {
+  test(`complete logo including ® is deterministic and inside its silhouette (${count})`, async () => {
+    const { data, width, height, ring, sourceToMask } = await rasterLogo(mobile);
+    const sampled = sampleLogoParticles(data, width, height, count, scale, ring);
+    assert.ok(sampled.logo && sampled.logo.length === count * 3);
+    assert.deepEqual(sampleLogoParticles(data, width, height, count, scale, ring), sampled);
+    assert.equal(sampled.registered.reduce((a,b) => a+b,0), Math.round(count * .12));
+    const mask = solidMask(data,width,height);
+    const distinct = new Set();
+    for (let i=0;i<count;i++) {
+      const [x,y] = toMask(sampled.logo,i,width,height);
+      assert.equal(mask[Math.floor(y)*width+Math.floor(x)],1);
+      distinct.add(Math.floor(y)*width+Math.floor(x));
+      assert.equal(sampled.logo[i*3+2],0);
+      assert.equal(Math.hypot(x-ring.x,y-ring.y)<=ring.r,Boolean(sampled.registered[i]));
+      for (const [name,[x0,y0,x1,y1]] of Object.entries(GAPS)) {
+        const [a,b]=sourceToMask(x0,y0), [c,d]=sourceToMask(x1+1,y1+1);
+        assert.ok(!(x>=a&&x<=c&&y>=b&&y<=d),name);
+      }
+    }
+    assert.equal(distinct.size,count,"No duplicated logo targets");
+  });
+}
+
+test("moving red accent density increases without adding particles", () => {
+  const count=3800;
+  const reds=Array.from({length:count},(_,i)=>isRedParticle(i,"stream",0,0)).filter(Boolean).length;
+  assert.ok(reds/count>.07 && reds/count<.09);
+  const wave=Array.from({length:count},(_,i)=>isRedParticle(i,"monas",.18,0)).filter(Boolean).length;
+  assert.ok(wave>reds*3,"Monas energy band is denser");
+  assert.equal(isRedParticle(3,"monas",.2,0),false);
+});
+
+// Every shipped viewport class: the sampler's shortfall fallback must never reuse a site (no stacked/duplicate targets).
+for (const [vw, vh] of [[320, 568], [375, 812], [768, 1024], [1024, 768], [1280, 800], [1440, 900], [1920, 1080], [2560, 1440]]) {
+  test(`logo targets are unique and gap-free at ${vw}x${vh}`, async () => {
+    const mobile = vw <= 860, count = particleBudget(vw), { scale } = particleProjection(vw, vh, mobile);
+    const { data, width, height, ring, sourceToMask } = await rasterLogo(mobile);
+    const sampled = sampleLogoParticles(data, width, height, count, scale, ring);
+    assert.ok(sampled.logo, "sampled");
+    const sites = new Set();
+    for (let i = 0; i < count; i++) {
+      const [x, y] = toMask(sampled.logo, i, width, height);
+      sites.add(Math.floor(y) * width + Math.floor(x));
+      for (const [name, [x0, y0, x1, y1]] of Object.entries(GAPS)) {
+        const [a, b] = sourceToMask(x0, y0), [c, d] = sourceToMask(x1 + 1, y1 + 1);
+        assert.ok(!(x >= a && x <= c && y >= b && y <= d), `${name} @${vw}`);
+      }
+    }
+    assert.equal(sites.size, count, `no duplicated targets at ${vw}px (count ${count}, scale ${scale.toFixed(1)})`);
+    assert.ok(sampled.registered.reduce((a, b) => a + b, 0) > 0, "® is real particles");
+  });
+}

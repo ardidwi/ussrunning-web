@@ -100,16 +100,36 @@ counters, edges blurred and the ® became a blob. Changes, all homepage-only:
   the rest sit on a jittered hex lattice kept clear of the contour points. Mask resolution is now
   1024×384 desktop / 512×192 mobile. Logo targets are flat (z = 0). Output order is a seeded shuffle,
   so transitions stay organic. Monas keeps the previous contour sampler unchanged.
-- The ® ring touches the final S, so it is cut out by a radius constant tied to `/public/uss-logo.png`
-  (`LOGO_REGISTERED_MARK`) and drawn crisp from the asset instead of as particles.
+- The ® ring touches the final S, so it is partitioned by a radius constant tied to `/public/uss-logo.png`
+  (`LOGO_REGISTERED_MARK`). Superseded by the particle-only pass below: the ® is now particles.
 - `particle-motion.ts` `logoHoldAmount()` ramps a "hold" in over the last 20% of assembly and out
   over the first 20% of dispersal. While held, `ParticleField` removes positional jitter and alpha
   twinkle, drops red accents, shrinks particles by 18%, flattens depth, and snaps each particle onto its
   target once within 0.002 units, so the hold is pixel-still. Pointer disturbance is unchanged.
-- Legibility fallback (applied): during the hold only, the real logo is drawn beneath the particles at
-  20% opacity, with the ® at 62%. Without it, desktop particle coverage (~8% of the letter area)
-  read as a faint grey logo. Reduced motion shows the static crisp logo (92%) instead.
-  `data-particle-art` reports `off | underlay | crisp`.
+- ~~Legibility fallback: real logo drawn at 20% under the particles, ® at 62%, crisp logo in reduced
+  motion.~~ **Removed** — the owner rejected the visible bitmap (see next section).
+
+## Particle-only logo and stronger red motion (owner hotfix, 2026-12-02)
+
+The owner rejected any visible bitmap. The source PNG/SVG are now used **only** for offscreen mask
+sampling; nothing is drawn from them on the visible canvas (`data-particle-art` is always `off`, and the
+browser QA counts `drawImage` calls on `.uss-motion-canvas` and requires zero, including reduced motion).
+
+- `sampleLogoParticles()` reserves ~12% of logo targets for the ® (sampled inside its ring with erosion
+  × `REGISTERED_RADIUS_RATIO` .72) and the rest for USS outside it; the two sets are merged with a seeded
+  shuffle and flagged in `registered`. The region partition never erodes a fictitious seam in the
+  letters. Formed radius scales with projection (`formedParticleRadius`, .85–1.6px); ® dots are 72% of that.
+- During the hold the logo stays white/silver: red accents are suppressed when `hold > .5`.
+- Red accents while moving: base ratio 1 in 13 (~7.7%, was 1 in 53); the Monas energy band widens from
+  .085 to .19 world units with every 3rd particle red inside it; red trails every 3rd particle at .38 alpha.
+  Population budgets are unchanged (1300 / 2800 / 3800).
+- Reduced motion is static and particle-only.
+
+Evidence: `tests/home-logo-particles.test.mjs` adds deterministic full-logo sampling (®-region
+membership, gap regions empty, z = 0, no duplicate sites) at the 1300/3800 configurations **and** at every
+shipped viewport class 320–2560px (budget and projection scale taken from `particleBudget` /
+`particleProjection`), so the sampler's shortfall fallback (which would reuse sites) is proven unused.
+Red density is asserted at 7–9% base with a denser Monas band.
 
 Evidence: `tests/home-logo-particles.test.mjs` (seeded: known gap regions in the real asset stay
 empty, every target is eroded, the ® is never particles, no clumps/holes) and

@@ -42,6 +42,11 @@ export function staggerBlend(blend: number, phase: number) {
   return smoothRange(phase * .16, .82 + phase * .16, blend);
 }
 
+/** Increase red accent density without adding particles or changing scroll timing. */
+export function isRedParticle(index: number, shape: ParticleShape, y: number, energy: number) {
+  return index % 13 === 0 || (shape === "monas" && Math.abs(y-energy) < .19 && index % 3 === 0);
+}
+
 export function particleBudget(width: number) {
   return width <= 860 ? 1300 : width < 1280 ? 2800 : 3800;
 }

@@ -51,6 +51,14 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || path.join(process.
     },{shape,reach});
   }
   try {
+    await page.addInitScript(() => {
+      window.__visibleParticleBitmapDraws=0;
+      const original=CanvasRenderingContext2D.prototype.drawImage;
+      CanvasRenderingContext2D.prototype.drawImage=function(...args) {
+        if (this.canvas.classList.contains("uss-motion-canvas")) window.__visibleParticleBitmapDraws++;
+        return original.apply(this,args);
+      };
+    });
     await page.goto(process.env.FE_BASE_URL||"http://localhost:3100",{waitUntil:"domcontentloaded"});
     await page.waitForFunction(()=>document.querySelector(".uss-motion-canvas")?.dataset.particleTargets==="ready");
     const generation=await field.getAttribute("data-particle-generation");
@@ -80,7 +88,8 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || path.join(process.
       const strict=await score(page,"logo",2);
       report.silhouettes.logoStrict=strict.ratio;
       ok(strict.ratio>.97,`Particles stay inside the logo, gaps/counters empty: ${strict.ratio}`);
-      ok(await field.getAttribute("data-particle-art")==="underlay","Faint real-logo underlay and crisp ® only during the hold");
+      ok(await field.getAttribute("data-particle-art")==="off","No bitmap underlay or pasted ® during the hold");
+      ok(await page.evaluate(()=>window.__visibleParticleBitmapDraws)===0,"Visible canvas never draws source bitmap");
       const text=await page.locator(".uss-motion-copy h1").boundingBox();
       await page.mouse.move(1040,450);await page.waitForTimeout(250);
       ok(await field.getAttribute("data-particle-pointer")==="on","Fine pointer enables restrained disturbance");
@@ -136,7 +145,8 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || path.join(process.
       await page.emulateMedia({reducedMotion:"reduce"});
       await travel(.27,400);
       ok((await score(page,"logo")).ratio>.75,"Reduced-motion logo reads");
-      ok(await field.getAttribute("data-particle-art")==="crisp","Reduced motion shows the static crisp logo");
+      ok(await field.getAttribute("data-particle-art")==="off","Reduced motion keeps the complete logo particle-only");
+      ok(await page.evaluate(()=>window.__visibleParticleBitmapDraws)===0,"No visible bitmap in reduced motion");
       const before=await pixels();await page.mouse.move(1100,450);await page.waitForTimeout(250);
       ok(before===await pixels(),"No continuous or pointer motion");
       ok(await field.getAttribute("data-particle-pointer")==="off","Pointer remains off");

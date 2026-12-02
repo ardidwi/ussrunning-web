@@ -1,10 +1,7 @@
-import { generateTargets, type LogoArt, type ParticleTargets } from "./particle-targets";
-import { logoHoldAmount, particleBudget, particlePose, particleProjection, seed, staggerBlend, type ParticleShape } from "./particle-motion";
+import { formedParticleRadius, generateTargets, REGISTERED_RADIUS_RATIO, type ParticleTargets } from "./particle-targets";
+import { isRedParticle, logoHoldAmount, particleBudget, particlePose, particleProjection, seed, staggerBlend, type ParticleShape } from "./particle-motion";
 
-/** Opacity of the real logo asset during the hold: faint underlay, crisp ®, reduced-motion static mark. */
-export const HOLD_ART = { underlay: .2, mark: .62, crisp: .92 } as const;
-
-/** One persistent particle population; masks supply destinations; the logo asset appears only during its hold. */
+/** One persistent particle population; source artwork is never drawn on the visible canvas. */
 export class ParticleField {
   private ctx: CanvasRenderingContext2D | null;
   private targets: ParticleTargets | null = null;
@@ -90,14 +87,6 @@ export class ParticleField {
     if (!this.frame && !this.disposed && this.visible && this.ctx) this.frame=requestAnimationFrame(this.draw);
   }
 
-  private drawLogoArt(art: LogoArt,cx: number,cy: number,scale: number,alpha: number) {
-    if (!this.ctx || alpha<=0) return;
-    this.ctx.save();
-    this.ctx.globalAlpha=alpha;
-    this.ctx.drawImage(art.image,cx+art.left*scale,cy-art.top*scale,art.width*scale,art.height*scale);
-    this.ctx.restore();
-  }
-
   private writeShape(shape: ParticleShape,index: number,out: Float32Array,offset: number) {
     const s = this.seeds[index], phase = index * 2.399963;
     if ((shape === "logo" || shape === "monas") && this.targets?.ready) {
@@ -166,25 +155,24 @@ export class ParticleField {
       }
       const depth=12/(12-this.positions[offset+2]);
       const x=cx+this.positions[offset]*scale*depth, y=cy-this.positions[offset+1]*scale*depth;
-      const red=i%53===0 || (pose.to==="monas" && Math.abs(this.positions[offset+1]-energy)<.085 && i%4===0);
+      const red=!this.reduced && hold<=.5 && isRedParticle(i,pose.to,this.positions[offset+1],energy);
       const alpha=i%19===0 ? .38 : .68+(this.reduced ? 0 : Math.sin(t*.0016+i)*.15*(1-hold));
       this.tails[i*2]=x; this.tails[i*2+1]=y;
-      if (!this.reduced && pose.phase!=="FORMED" && i%7===0 && Number.isFinite(this.previous[i*2])) {
+      if (!this.reduced && pose.phase!=="FORMED" && (red ? i%3===0 : i%7===0) && Number.isFinite(this.previous[i*2])) {
         const dx=x-this.previous[i*2],dy=y-this.previous[i*2+1],length=Math.hypot(dx,dy)||1;
         const tail=Math.min(this.mobile ? 5 : 12,length*2)/length;
         this.tails[i*2]=x-dx*tail; this.tails[i*2+1]=y-dy*tail;
       }
       this.rendered[i*4]=x; this.rendered[i*4+1]=y;
-      this.rendered[i*4+2]=((this.mobile ? .6 : .65)+s*.5)*(1-.18*hold);
+      const movingRadius=((this.mobile ? .6 : .65)+s*.5)*(red ? 1.1 : 1);
+      const formedRadius=formedParticleRadius(scale)*(.86+s*.14)*(this.targets?.registered[i] ? REGISTERED_RADIUS_RATIO : 1);
+      this.rendered[i*4+2]=movingRadius+(formedRadius-movingRadius)*hold;
       this.rendered[i*4+3]=hold>.5 ? 3 : red ? (alpha>.75 ? 5 : 4) : i%19===0 ? 0 : alpha<.62 ? 1 : alpha<.74 ? 2 : 3;
       this.previous[i*2]=x; this.previous[i*2+1]=y;
     }
-    // During the hold only, a faint real-logo underlay gives the dotted letters body at every width.
-    const art=unavailable ? null : this.targets?.art ?? null;
-    this.canvas.dataset.particleArt=!art || hold<=0 ? "off" : this.reduced ? "crisp" : "underlay";
-    if (art && hold>0 && !this.reduced) this.drawLogoArt(art,cx,cy,scale,HOLD_ART.underlay*hold);
+    this.canvas.dataset.particleArt="off";
     // Batch canvas submissions by a small shimmer palette instead of thousands of fills.
-    const palette=["rgba(248,247,242,.34)","rgba(248,247,242,.58)","rgba(248,247,242,.72)","rgba(248,247,242,.86)","rgba(255,59,33,.65)","rgba(255,59,33,.88)"];
+    const palette=["rgba(248,247,242,.34)","rgba(248,247,242,.58)","rgba(248,247,242,.72)","rgba(248,247,242,.86)","rgba(255,59,33,.82)","rgba(255,59,33,.98)"];
     for (let bin=0;bin<palette.length;bin++) {
       ctx.beginPath();
       for(let i=0;i<this.count;i++)if(this.rendered[i*4+3]===bin) {
@@ -193,26 +181,12 @@ export class ParticleField {
       }
       ctx.fillStyle=palette[bin]; ctx.fill();
     }
-    if (art && hold>0) {
-      if (this.reduced) {
-        // Reduced motion: the static, crisp mark itself.
-        this.drawLogoArt(art,cx,cy,scale,HOLD_ART.crisp*hold);
-      } else {
-        // The ® is too small to survive as particles; it is drawn crisp from the source asset.
-        const {mark}=art, size=mark.diameter*scale, x=cx+mark.x*scale, y=cy-mark.y*scale;
-        ctx.save();
-        ctx.globalAlpha=HOLD_ART.mark*hold;
-        ctx.beginPath(); ctx.arc(x,y,size/2,0,Math.PI*2); ctx.clip();
-        ctx.drawImage(art.image,mark.sx,mark.sy,mark.size,mark.size,x-size/2,y-size/2,size,size);
-        ctx.restore();
-      }
-    }
     if (!this.reduced && pose.phase!=="FORMED") for(let red=0;red<2;red++) {
       ctx.beginPath();
-      for(let i=0;i<this.count;i+=7)if(Number(this.rendered[i*4+3]>=4)===red) {
+      for(let i=0;i<this.count;i+=(red ? 3 : 7))if(Number(this.rendered[i*4+3]>=4)===red) {
         ctx.moveTo(this.tails[i*2],this.tails[i*2+1]);ctx.lineTo(this.rendered[i*4],this.rendered[i*4+1]);
       }
-      ctx.lineWidth=.6; ctx.strokeStyle=red ? "rgba(255,59,33,.25)" : "rgba(245,244,240,.12)";ctx.stroke();
+      ctx.lineWidth=.6; ctx.strokeStyle=red ? "rgba(255,59,33,.38)" : "rgba(245,244,240,.12)";ctx.stroke();
     }
     if (!this.reduced) this.request();
   };
