@@ -341,3 +341,61 @@ Passed: source contracts/CI review; GitHub current owner/admin/main/protection/r
 Blocked: target GitHub existence/name/create/transfer/App permissions and secret-name/hook inventory; target Vercel membership; Resend session/team/domain/key names; registrar authoritative zone; Neon managed-transfer eligibility/secure endpoint binding/Auth recovery; live adapters/roles. User supplied team/profile URLs, not credentials or transfer authorization. Connector errors: GitHub target 404/rulesets 403, Vercel details/env/domains 404/deployments 403/target 403; browser fallback resolved source Vercel only. DNS local name-not-exist and external resolver failures are inconclusive for global state.
 
 Known engineering limitations preserved: live provider auth not fully validated; frontend non-login/profile adapter cutovers; hydration root-cause audit; unsupported Next lint. Ownership audit resolves none of those product gaps.
+
+## 14. Dedicated USS Neon ownership — preflight 2026-12-02
+
+Owner goal: USS Running's database and auth live in a **dedicated USS Neon organization**, separate from personal and
+Elevation Junkies accounts. Nothing below has been executed; no transfer, disconnect, credential rotation, account
+creation, environment change or deletion is authorized by this document.
+
+### 14.1 Verified findings (read-only, Codex takeover 2026-12-01, carried forward)
+
+- Project `neon-aqua-battery` / ID `lingering-lab-29979216` remains in the Vercel-managed ElevationJunkies organization
+  (native Vercel integration, billed via Vercel).
+- On the documented default branch, the `uss_migrations` ledger ends at **009**; migration 027 objects
+  (`uss.ensure_member_role(uuid)` and its guard) are absent. Migrations 010–028 are on `main` but applied nowhere persistent.
+- Vercel-created preview branches exist alongside the default branch.
+- The USS Vercel scope denies reading private deployment/env metadata through the connector, so **which Neon branch/endpoint
+  Vercel Production's `DATABASE_URL` and `NEON_AUTH_BASE_URL` point to is unverified**. Do not assume the inspected
+  default branch is production.
+- Neon Auth (Better Auth, owned by Neon) is attached to this project; its users/sessions live in the `neon_auth` schema of
+  the same database.
+
+### 14.2 Option A — transfer the existing project (preferred if supported)
+
+Preconditions to confirm with Neon documentation/support **before** approval:
+1. Whether a project in a **Vercel-managed** organization can be transferred to a separate Neon-managed USS organization
+   (or first converted from the Vercel integration), and whether Neon Auth, branches, computes and history retention move with it.
+2. Whether the Vercel integration binding (`DATABASE_URL*`, `NEON_AUTH_*`, `NEON_PROJECT_ID`, preview branching) survives or must be
+   re-created, and the expected downtime.
+3. Whether a transfer is reversible. **Assume it is not** unless Neon confirms in writing.
+4. Billing: who pays during and after; plan limits (branches, computes, history retention) in the USS org.
+
+Steps (each approved separately): owner creates USS org + admins + MFA + billing → F1 backup branch → transfer →
+verify project ID, branches, endpoints and Neon Auth trusted origins unchanged → re-bind Vercel env (owner) →
+System Health + signed-out smoke + one approved sign-in → 7-day observation → only then remove old access.
+
+### 14.3 Option B — controlled migration to a new USS-owned project
+
+Use only if A is unsupported or unsafe.
+1. New project in the USS org (same region aws-us-east-1, PostgreSQL 17).
+2. Freeze writes briefly; `pg_dump` the production branch (schemas `uss`, `uss_migrations`, `public` legacy, and `neon_auth`)
+   and restore into the new project; verify row counts and checksums of the migration ledger.
+3. **Identity preservation risk:** Neon Auth is a managed service. Restoring `neon_auth` tables into a new project may not
+   carry over its signing keys/JWKS, OAuth client configuration or provider-side state. Confirm with Neon whether user
+   accounts/password hashes can be migrated; otherwise users must reset passwords and `uss.accounts.auth_provider_user_id`
+   mapping needs a planned re-link. Treat as an owner decision with member communication.
+4. Recreate Neon Auth configuration (trusted origins, email/OTP settings, OAuth) in the new project.
+5. Point a **preview** deployment at the new project, run the F1 rehearsal smoke, then switch Production env (owner).
+6. Keep the old project read-only for the rollback window; delete nothing without separate approval.
+
+### 14.4 Environment mapping and isolation (both options)
+
+| Variable | Production | Preview |
+| --- | --- | --- |
+| `DATABASE_URL`, `DATABASE_URL_UNPOOLED` | USS production branch, non-owner runtime role | separate preview branches only |
+| `NEON_AUTH_BASE_URL`, `NEON_AUTH_COOKIE_SECRET` | production auth | separate values; never shared |
+| `NEON_PROJECT_ID` | USS project | same project, preview branches |
+
+Recovery: F1 backup branch + documented restore rehearsal must exist before either option starts. Elevation Junkies
+and personal resources outside `lingering-lab-29979216` are out of scope and must not be modified.
