@@ -79,3 +79,10 @@ test("photo review notice reports the stored result, including no-op repeats and
   assert.match(model.reviewNotice("Ana", "rejected", { outcome: "reason_corrected", status: "rejected", reason: "Face hidden." }), /reason for Ana updated to: “Face hidden\.”/);
   assert.match(model.reviewNotice("Ana", "rejected", { outcome: "reviewed", status: "rejected", reason: "Face hidden." }), /rejected\. The member/);
 });
+
+test("grouped admin navigation renders every module: each module belongs to a declared nav group", () => {
+  const shell = readFileSync("features/cms/CmsShell.tsx", "utf8");
+  const declared = [...shell.matchAll(/\["(start|content|events|people|system|[a-z-]+)", "[^"]+"\]/g)].map(m => m[1]);
+  assert.ok(declared.length >= 5, "NAV_GROUPS declared");
+  for (const item of CMS_MODULES) assert.ok(declared.includes(item.group), `${item.id} is in a rendered group (${item.group})`);
+});
