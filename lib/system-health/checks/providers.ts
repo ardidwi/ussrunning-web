@@ -23,6 +23,17 @@ export const authenticationCheck: HealthCheck = {
   },
 };
 
+export const emailConfigurationCheck: HealthCheck = {
+  id: "resend-configuration",
+  label: "Resend configuration",
+  area: "email",
+  async run(context) {
+    return configGate("email", context, "Resend") ?? {
+      state: "ok", evidence: "configuration", summary: "The sender and application origin passed configuration validation.",
+    };
+  },
+};
+
 export const emailAcceptanceCheck: HealthCheck = {
   id: "email-provider",
   label: "Resend provider acceptance",
@@ -31,13 +42,13 @@ export const emailAcceptanceCheck: HealthCheck = {
     const gate = configGate("email", context, "Transactional email");
     if (gate) return gate;
     const [row] = await context.read<{ accepted: string | null; rejected: string | null; rejected_24h: number }>(
-      `SELECT max(sent_at) FILTER (WHERE status='sent' AND provider_message_id IS NOT NULL) AS accepted,
+      `SELECT max(sent_at) FILTER (WHERE status IN ('sent','delivered') AND provider_message_id IS NOT NULL) AS accepted,
          max(failed_at) FILTER (WHERE status IN ('failed','bounced')) AS rejected,
          count(*) FILTER (WHERE status IN ('failed','bounced') AND failed_at>now()-interval '24 hours')::int AS rejected_24h
        FROM uss.notification_deliveries WHERE provider='resend'`);
     const accepted = iso(row?.accepted), rejected = iso(row?.rejected);
     if (rejected && (!accepted || rejected > accepted)) {
-      return { state: "failing", evidence: "records", lastEvidenceAt: rejected, summary: `The most recent send attempt was not accepted (${row?.rejected_24h ?? 0} failure(s) in 24 hours).` };
+      return { state: "failing", evidence: "records", lastEvidenceAt: rejected, summary: `The latest attempt recorded a failure or an uncertain outcome (${row?.rejected_24h ?? 0} failure(s) in 24 hours).` };
     }
     if (accepted) return { state: "ok", evidence: "records", lastEvidenceAt: accepted, summary: "The provider accepted the most recent send." };
     return { state: "unknown", evidence: "none", summary: "Configured, but no send has been accepted yet (untested)." };
@@ -52,27 +63,48 @@ export const emailDeliveryCheck: HealthCheck = {
     const [row] = await context.read<{ delivered: string | null }>(
       "SELECT max(delivered_at) AS delivered FROM uss.notification_deliveries WHERE status='delivered' AND delivered_at IS NOT NULL");
     const delivered = iso(row?.delivered);
-    if (delivered) return { state: "ok", evidence: "records", lastEvidenceAt: delivered, summary: "Inbox delivery is confirmed by provider delivery records." };
-    // Provider acceptance is not delivery. Without delivery evidence this stays unverified.
-    return { state: "unknown", evidence: "none", summary: "Not verified. Inbox delivery needs an owner test inbox check (Phase F)." };
+    return {
+      state: "unknown", evidence: delivered ? "records" : "none", lastEvidenceAt: delivered,
+      summary: delivered
+        ? "The provider recorded delivery. Receipt in an owner-controlled inbox still awaits acceptance testing."
+        : "Delivery awaits an approved check in owner-controlled inboxes.",
+    };
   },
 };
 
-export const storageCheck: HealthCheck = {
-  id: "storage",
-  label: "Media storage",
-  area: "storage",
-  async run(context) {
-    const gate = configGate("storage", context, "Media storage");
-    if (gate) return gate;
-    const [row] = await context.read<{ last: string | null }>(
-      "SELECT max(created_at) AS last FROM uss.media_assets WHERE storage_provider='neon-s3' AND status='active'");
-    const last = iso(row?.last);
-    if (last) return { state: "ok", evidence: "records", lastEvidenceAt: last, summary: "A file was stored successfully (newest stored upload shown)." };
-    return { state: "unknown", evidence: "none", summary: "Configured, but no upload has been stored yet (untested). No test upload is made from this view." };
+function storageCheck(visibility: "public" | "private"): HealthCheck {
+  const label = visibility === "public" ? "Public object storage" : "Private object storage";
+  return {
+    id: "storage-" + visibility, label, area: "storage",
+    async run(context) {
+      const gate = configGate("storage", context, label);
+      if (gate) return gate;
+      const [row] = await context.read<{ last: string | null }>(
+        "SELECT created_at AS last FROM uss.media_assets WHERE storage_provider='neon-s3' AND status='active' AND visibility=$1 ORDER BY created_at DESC LIMIT 1",
+        [visibility],
+      );
+      const last = iso(row?.last);
+      return {
+        state: "unknown", evidence: last ? "records" : "none", lastEvidenceAt: last,
+        summary: last
+          ? "A previous upload is recorded. Connectivity and access policy still require verification."
+          : "No stored upload or connectivity evidence is available for this visibility.",
+      };
+    },
+  };
+}
+
+export const publicStorageCheck = storageCheck("public");
+export const privateStorageCheck = storageCheck("private");
+
+export const operationalAcceptanceCheck: HealthCheck = {
+  id: "operational-acceptance",
+  label: "Authenticated operational acceptance",
+  area: "security",
+  async run() {
+    return { state: "unknown", evidence: "none", summary: "Production member and staff journeys still await owner-approved acceptance." };
   },
 };
-
 export const schedulerCheck: HealthCheck = {
   id: "scheduler",
   label: "Notification scheduler",

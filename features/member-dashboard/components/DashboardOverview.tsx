@@ -82,6 +82,7 @@ export function DashboardOverview({
         </section>
       </div>
       <div className="uss-member-grid">
+        <MemberSummaryPanels summary={summary} />
         {registrations ? (
           <DashboardRegistrations initial={registrations} />
         ) : (
@@ -103,7 +104,6 @@ export function DashboardOverview({
             </DashboardSection>
           </>
         )}
-        <MemberSummaryPanels summary={summary} />
       </div>
       <section className="uss-member-quick">
         <h2>Make it yours.</h2>

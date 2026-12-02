@@ -5,6 +5,7 @@ export const PERSONAS = Object.freeze({
   member: { providerId: "e2e-provider-member", email: "member@e2e.example.test", name: "Rani Lari", status: "active", role: "member", complete: true },
   incomplete: { providerId: "e2e-provider-incomplete", email: "incomplete@e2e.example.test", name: "Budi Baru", status: "active", role: "member", complete: false },
   suspended: { providerId: "e2e-provider-suspended", email: "suspended@e2e.example.test", name: "Sari Suspended", status: "suspended", role: "member", complete: true },
+  deactivated: { providerId: "e2e-provider-deactivated", email: "deactivated@e2e.example.test", name: "Dewi Closed", status: "deactivated", role: "member", complete: false },
   unverified: { providerId: "e2e-provider-unverified", email: "unverified@e2e.example.test", name: "Uji Pending", status: "pending_verification", role: "member", complete: false },
   admin: { providerId: "e2e-provider-admin", email: "admin@e2e.example.test", name: "Adi Admin", status: "active", role: "admin", complete: true },
   super_admin: { providerId: "e2e-provider-super", email: "root@e2e.example.test", name: "Sasa Super", status: "active", role: "super_admin", complete: true },

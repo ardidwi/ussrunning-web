@@ -23,6 +23,7 @@ function load(path, imports = {}) {
   return module.exports;
 }
 const workspaceImports = {
+  "server-only": {},
   "@/features/media/MediaLibraryWorkspace": { MediaLibraryWorkspace: "media-workspace" },
   "@/features/events-cms/ParticipantsWorkspace": { ParticipantsWorkspace: "participants-workspace" },
   "@/features/notifications-cms/NotificationsWorkspace": { NotificationsWorkspace: "notifications-workspace" },
@@ -31,6 +32,7 @@ const workspaceImports = {
 };
 const slots = load("features/cms/admin-slots.tsx", workspaceImports);
 const navigation = load("features/cms/navigation.ts");
+const metadata = load("features/cms/admin-slot-metadata.ts");
 const permissions = load("lib/authz/permissions.ts");
 const permissionModel = load("features/permissions/model.ts");
 const expected = { media: "media-workspace", participants: "participants-workspace", notifications: "notifications-workspace", "data-rights": "data-rights-workspace", settings: "settings-workspace" };
@@ -40,7 +42,7 @@ const superAdminOnly = new Set(["data-rights", "settings"]);
 test("every mandatory admin slot is registered, not just imported", () => {
   assert.equal(Object.keys(slots.ADMIN_SLOTS).length, 5);
   for (const [id, component] of Object.entries(expected)) {
-    assert.equal(slots.isAdminSlot(id), true);
+    assert.equal(metadata.isAdminSlot(id), true);
     assert.equal(slots.ADMIN_SLOTS[id], component);
   }
 });
@@ -55,6 +57,7 @@ function route(context) {
     "@/features/cms/CmsStatusShell": { CmsStatusShell: "status-shell" },
     "@/features/cms/navigation": navigation,
     "@/features/cms/admin-slots": slots,
+    "@/features/cms/admin-slot-metadata": metadata,
     "@/features/shared/ServiceFeedback": { ServiceFeedback: "feedback" },
     "@/features/history/query": { text: (query, key) => typeof query[key] === "string" ? query[key] : "" },
   };

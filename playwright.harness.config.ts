@@ -4,7 +4,7 @@ import { resolve } from "node:path";
 
 /**
  * Signed-in browser harness for real /dashboard and /admin routes (test-only).
- * Run: npx playwright test -c playwright.harness.config.ts   (after `npm run test:e2e`; both use `next dev`).
+ * Run: npm run test:e2e:signed-in   (after `npm run test:e2e`; both use `next dev`).
  *
  * - e2e/harness/server.mjs: loopback PGlite with every migration + synthetic seed, exposed through the
  *   Neon SQL-over-HTTP protocol, and a fake Neon Auth /get-session for synthetic personas.
@@ -20,6 +20,7 @@ const harnessOrigin = "http://127.0.0.1:" + harnessPort;
 
 export default defineConfig({
   testDir: "./e2e/signed-in",
+  outputDir: "./test-results/signed-in",
   workers: 1,
   forbidOnly: Boolean(process.env.CI),
   timeout: 120_000,

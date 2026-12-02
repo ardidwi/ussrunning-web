@@ -10,6 +10,7 @@ import vm from "node:vm";
 import { PGlite } from "@electric-sql/pglite";
 import { citext } from "@electric-sql/pglite/contrib/citext";
 import { pgcrypto } from "@electric-sql/pglite/contrib/pgcrypto";
+import { readRuntimePrivileges } from "../lib/system-health/runtime-privileges.mjs";
 import { migrate, loadMigrations } from "../scripts/database/migrations.mjs";
 
 const require = createRequire(import.meta.url), ts = require("typescript"), pg = new PGlite({ extensions: { citext, pgcrypto } });
@@ -80,7 +81,7 @@ test("System Health is Super Admin only and read-only", async () => {
   await service.readSystemHealth(ENV);
   const checkSql = statements.filter(text => !/FROM uss\.accounts a LEFT JOIN uss\.account_roles/.test(text));
   assert.ok(checkSql.length > 0);
-  for (const text of checkSql) assert.doesNotMatch(text, /\b(INSERT|UPDATE|DELETE|TRUNCATE|ALTER|CREATE|DROP|GRANT)\b/i, text);
+  for (const text of checkSql) assert.doesNotMatch(text.replace(/'(?:''|[^'])*'/g, ""), /\b(INSERT|UPDATE|DELETE|TRUNCATE|ALTER|CREATE|DROP|GRANT)\b/i, text);
 });
 
 test("report never discloses configuration values, hostnames, buckets or keys", async () => {
@@ -99,7 +100,7 @@ test("missing configuration is not_configured and names variables only", async (
   const r = byId(await service.readSystemHealth({}));
   assert.equal(r.configuration.state, "not_configured");
   assert.ok(r.configuration.details.includes("CRON_SECRET"));
-  for (const id of ["database", "authentication", "email-provider", "storage", "scheduler"]) assert.equal(r[id].state, "not_configured", id);
+  for (const id of ["database", "migration-ledger", "runtime-privileges", "authentication", "resend-configuration", "email-provider", "storage-public", "storage-private", "scheduler"]) assert.equal(r[id].state, "not_configured", id);
   assert.equal(r["email-delivery"].state, "unknown");
   assert.equal(r.migrations.state, "ok");
 });
@@ -111,7 +112,7 @@ test("valid configuration alone never makes a runtime capability ok", async () =
   assert.equal(r.database.state, "ok");
   assert.equal(r.authentication.state, "ok", "proved by the signed-in session");
   assert.equal(r.authentication.evidence, "runtime");
-  for (const id of ["email-provider", "email-delivery", "storage", "scheduler"]) assert.equal(r[id].state, "unknown", id);
+  for (const id of ["email-provider", "email-delivery", "storage-public", "storage-private", "scheduler", "operational-acceptance"]) assert.equal(r[id].state, "unknown", id);
   const invalid = byId(await service.readSystemHealth({ ...ENV, CRON_SECRET: "short", NEON_AUTH_BASE_URL: "http://plain.example" }));
   assert.equal(invalid.configuration.state, "failing");
   assert.equal(invalid.scheduler.state, "failing");
@@ -129,14 +130,19 @@ test("provider acceptance, delivery, storage and scheduler states come from real
   r = byId(await service.readSystemHealth(ENV));
   assert.equal(r["email-provider"].state, "failing");
   await query("INSERT INTO uss.notification_deliveries(notification_type,account_id,recipient,idempotency_key,provider,status,delivered_at) VALUES('account.verify_email',$1,$2,$3,'resend','delivered',now())", [root.id, root.email, randomUUID()]);
-  assert.equal(byId(await service.readSystemHealth(ENV))["email-delivery"].state, "ok");
+  const receipt = byId(await service.readSystemHealth(ENV))["email-delivery"];
+  assert.equal(receipt.state, "unknown", "provider delivery does not prove owner inbox receipt");
+  assert.ok(receipt.lastEvidenceAt);
 
   const id = randomUUID();
   await query("INSERT INTO uss.media_assets(id,storage_provider,storage_key,mime_type,byte_size,width,height,uploaded_by,purpose) VALUES($1,'memory-test',$2,'image/webp',1,1,1,$3,'member_avatar')", [id, "member-avatars/" + id + ".webp", root.id]);
-  assert.equal(byId(await service.readSystemHealth(ENV)).storage.state, "unknown", "test storage provider is not evidence");
+  assert.equal(byId(await service.readSystemHealth(ENV))["storage-private"].lastEvidenceAt, null, "test storage provider is not evidence");
   const real = randomUUID();
   await query("INSERT INTO uss.media_assets(id,storage_provider,storage_key,mime_type,byte_size,width,height,uploaded_by,purpose) VALUES($1,'neon-s3',$2,'image/webp',1,1,1,$3,'member_avatar')", [real, "member-avatars/" + real + ".webp", root.id]);
-  assert.equal(byId(await service.readSystemHealth(ENV)).storage.state, "ok");
+  const storage = byId(await service.readSystemHealth(ENV));
+  assert.equal(storage["storage-private"].state, "unknown");
+  assert.ok(storage["storage-private"].lastEvidenceAt);
+  assert.equal(storage["storage-public"].lastEvidenceAt, null);
 
   await query("INSERT INTO uss.audit_logs(actor_account_id,action,entity_type,entity_id,change_summary) VALUES(NULL,'event_pass.issued','event_pass',$1,'{\"initiator\":\"system\"}')", [randomUUID()]);
   assert.equal(byId(await service.readSystemHealth(ENV)).scheduler.state, "ok");
@@ -159,6 +165,7 @@ test("migration status uses schema markers; a missing migration is failing, neve
   assert.equal(platform.MIGRATION_MARKERS.at(-1).version, platform.REPO_LATEST_MIGRATION);
   const ok = byId(await service.readSystemHealth(ENV)).migrations;
   assert.equal(ok.state, "ok", ok.summary);
+  assert.equal(byId(await service.readSystemHealth(ENV))["migration-ledger"].state, "ok");
   await query("ALTER FUNCTION uss.publish_email_copy(uuid,text,integer,jsonb) RENAME TO publish_email_copy_hidden");
   try {
     const missing = byId(await service.readSystemHealth(ENV)).migrations;
@@ -172,12 +179,12 @@ test("migration status uses schema markers; a missing migration is failing, neve
 test("registry is the single pluggable source; failures and timeouts degrade to unknown", async () => {
   const ids = registry.HEALTH_CHECKS.map(check => check.id);
   assert.equal(new Set(ids).size, ids.length, "unique ids");
-  assert.deepEqual(ids, ["configuration", "database", "migrations", "authentication", "email-provider", "email-delivery", "storage", "scheduler"]);
+  assert.deepEqual(ids, ["configuration", "database", "migrations", "migration-ledger", "runtime-privileges", "authentication", "resend-configuration", "email-provider", "email-delivery", "storage-public", "storage-private", "scheduler", "operational-acceptance"]);
   const context = { env: ENV, read: async () => { throw new Error("PRIVATE DB DETAIL"); }, actor: { id: "x" }, now: new Date() };
   const slow = { id: "slow", label: "Slow", area: "security", run: () => new Promise(() => {}) };
   const results = await registry.runHealthChecks([...registry.HEALTH_CHECKS, slow], context, 50);
   // With a failing database, only configuration-derived checks may still be ok.
-  for (const result of results) if (result.state === "ok") assert.ok(["configuration", "authentication"].includes(result.id), result.id);
+  for (const result of results) if (result.state === "ok") assert.ok(["configuration", "authentication", "resend-configuration"].includes(result.id), result.id);
   const map = Object.fromEntries(results.map(r => [r.id, r]));
   assert.equal(map.slow.state, "unknown");
   assert.match(map.slow.summary, /did not finish/);
@@ -190,6 +197,30 @@ test("readiness CLI and System Health share one validator module (no copies)", (
   const readiness = readFileSync("scripts/production/readiness.mjs", "utf8");
   assert.match(readiness, /from '\.\.\/\.\.\/lib\/system-health\/env-validators\.mjs'/);
   assert.doesNotMatch(readiness, /function validUrl|function validEmail|const REQUIRED/);
-  assert.match(readiness, /uss\.publish_email_copy\(uuid,text,integer,jsonb\)/, "028 routine is part of the readiness grant probe");
+  assert.match(readiness, /readRuntimePrivileges/);
+  const permissions = readFileSync("lib/system-health/runtime-privileges.mjs", "utf8");
+  assert.match(permissions, /uss\.publish_email_copy\(uuid,text,integer,jsonb\)/);
+  assert.match(permissions, /uss\.ensure_member_role\(uuid\)/);
   for (const file of readdirSync("lib/system-health/checks")) assert.doesNotMatch(readFileSync("lib/system-health/checks/" + file, "utf8"), /function validUrl|https:\/\/|fetch\(/, file);
+});
+
+test("shared runtime probe checks the real 027 and 028 grants on a non-owner role", async () => {
+  const owner = await readRuntimePrivileges(query);
+  assert.equal(owner.broadWrites, true);
+  await query("CREATE ROLE health_runtime");
+  const grants = readFileSync("database/runtime-grants.sql", "utf8").replaceAll(':"app_role"', '"health_runtime"');
+  await pg.exec(grants);
+  await query("SET ROLE health_runtime");
+  try {
+    assert.deepEqual(await readRuntimePrivileges(query), { missing: 0, denied: 0, broadWrites: false });
+  } finally {
+    await query("RESET ROLE");
+  }
+  await query("REVOKE EXECUTE ON FUNCTION uss.ensure_member_role(uuid) FROM health_runtime");
+  await query("SET ROLE health_runtime");
+  try {
+    assert.equal((await readRuntimePrivileges(query)).denied, 1);
+  } finally {
+    await query("RESET ROLE");
+  }
 });

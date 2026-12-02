@@ -17,4 +17,3 @@ export function validateEmailCopy(template: EditableEmailTemplate, value: unknow
   }
   return copy;
 }
-

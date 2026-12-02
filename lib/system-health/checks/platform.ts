@@ -1,4 +1,5 @@
 import { CONFIG_GROUPS, missingVariables, validateProductionEnv } from "../env-validators.mjs";
+import { readRuntimePrivileges } from "../runtime-privileges.mjs";
 import type { HealthCheck } from "../types";
 
 /** Highest migration file in database/migrations; a test keeps this in sync with the repository. */
@@ -87,27 +88,61 @@ export const migrationsCheck: HealthCheck = {
     } catch {
       return { state: "unknown", evidence: "none", summary: "Schema markers could not be read." };
     }
+    if (rows.length !== MIGRATION_MARKERS.length) {
+      return { state: "unknown", evidence: "none", summary: "The schema marker response was incomplete." };
+    }
     const missing = rows.filter(row => !row.present).map(row => row.version).sort();
     let prefix = "000";
     for (const marker of MIGRATION_MARKERS) {
       if (missing.includes(marker.version)) break;
       prefix = marker.version;
     }
-    let ledger: string | null = null;
-    try {
-      const [access] = await read<{ readable: boolean }>(
-        "SELECT to_regclass('uss_migrations.schema_migrations') IS NOT NULL AND has_table_privilege('uss_migrations.schema_migrations','SELECT') AS readable");
-      if (access?.readable) ledger = (await read<{ latest: string | null }>("SELECT max(version) AS latest FROM uss_migrations.schema_migrations"))[0]?.latest ?? null;
-    } catch {
-      ledger = null;
-    }
-    const ledgerNote = ledger ? `Ledger records ${ledger}.` : "Ledger not readable by the runtime role (by design); run npm run prod:ready for the authoritative ledger check.";
     if (missing.length) {
-      return { state: "failing", evidence: "runtime", summary: `Schema is applied through ${prefix}; repository expects ${REPO_LATEST_MIGRATION}. ${ledgerNote}`, details: missing.map(version => `Migration ${version} not detected`) };
+      return { state: "failing", evidence: "runtime", summary: "Schema is applied through " + prefix + "; repository expects " + REPO_LATEST_MIGRATION + ".", details: missing.map(version => "Migration " + version + " not detected") };
     }
-    if (ledger && ledger < REPO_LATEST_MIGRATION) {
-      return { state: "failing", evidence: "runtime", summary: `Ledger records ${ledger}; repository expects ${REPO_LATEST_MIGRATION}.` };
+    return { state: "ok", evidence: "runtime", summary: "Expected schema markers are present through " + REPO_LATEST_MIGRATION + "." };
+  },
+};
+
+export const migrationLedgerCheck: HealthCheck = {
+  id: "migration-ledger",
+  label: "Migration ledger",
+  area: "database",
+  async run({ env, read }) {
+    if (missingVariables(env, CONFIG_GROUPS.database).length) {
+      return { state: "not_configured", evidence: "configuration", summary: "DATABASE_URL is not set." };
     }
-    return { state: "ok", evidence: "runtime", summary: `Schema markers for every migration through ${REPO_LATEST_MIGRATION} are present. ${ledgerNote}` };
+    try {
+      const expected = Array.from({ length: Number(REPO_LATEST_MIGRATION) }, (_, i) => String(i + 1).padStart(3, "0"));
+      const rows = await read<{ version: string }>("SELECT version FROM uss_migrations.schema_migrations ORDER BY version LIMIT $1", [expected.length + 1]);
+      const valid = rows.every((row, i) => row.version === expected[i]);
+      if (!valid) return { state: "failing", evidence: "runtime", summary: "The ledger does not match the expected ordered version prefix." };
+      if (rows.length !== expected.length) {
+        return { state: "failing", evidence: "runtime", summary: (expected.length - rows.length) + " migration(s) are pending." };
+      }
+      return { state: "ok", evidence: "runtime", summary: "Applied versions match the repository. The release CLI also checks migration checksums." };
+    } catch {
+      return { state: "unknown", evidence: "none", summary: "The runtime role could not read the ledger. Use the read-only release CLI for the authoritative checksum check." };
+    }
+  },
+};
+
+export const runtimePrivilegesCheck: HealthCheck = {
+  id: "runtime-privileges",
+  label: "Runtime database privileges",
+  area: "database",
+  async run({ env, read }) {
+    if (missingVariables(env, CONFIG_GROUPS.database).length) {
+      return { state: "not_configured", evidence: "configuration", summary: "DATABASE_URL is not set." };
+    }
+    const result = await readRuntimePrivileges(read);
+    const details = [
+      ...(result.missing ? [result.missing + " required routine(s) are missing."] : []),
+      ...(result.denied ? [result.denied + " required routine(s) lack runtime EXECUTE."] : []),
+      ...(result.broadWrites ? ["The runtime role has table-wide write privileges on protected tables."] : []),
+    ];
+    return details.length
+      ? { state: "failing", evidence: "runtime", summary: "The runtime database grants need review.", details }
+      : { state: "ok", evidence: "runtime", summary: "Required routines are executable and protected tables lack table-wide runtime write grants." };
   },
 };

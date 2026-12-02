@@ -29,7 +29,7 @@ export function SystemHealthView({ report, code }: { report: SystemHealthReport 
       <h2 id="health-title">System Health</h2>
       <p className="uss-settings-meta">
         Read-only. Checked {when.format(new Date(report.checkedAt))} WIB. Nothing is sent, written or uploaded by these checks,
-        and configuration values are never shown. &ldquo;Unknown&rdquo; means configured but not yet proven by real activity.
+        and configuration values are never shown. &ldquo;Not yet tested&rdquo; means the available evidence cannot verify that check.
       </p>
       <p className="uss-health-summary" aria-label="Summary">
         {(Object.keys(counts) as HealthState[]).map(state => <Badge key={state} tone={TONE[state]}>{counts[state]} {HEALTH_STATE_LABELS[state]}</Badge>)}

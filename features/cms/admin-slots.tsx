@@ -1,6 +1,8 @@
+import "server-only";
+
 import type { ReactNode } from "react";
 import type { Query } from "@/features/history/query";
-import type { CmsModule } from "./navigation";
+import type { AdminSlotId } from "./admin-slot-metadata";
 import { MediaLibraryWorkspace } from "@/features/media/MediaLibraryWorkspace";
 import { ParticipantsWorkspace } from "@/features/events-cms/ParticipantsWorkspace";
 import { NotificationsWorkspace } from "@/features/notifications-cms/NotificationsWorkspace";
@@ -21,8 +23,6 @@ import { SettingsWorkspace } from "@/features/settings-cms/SettingsWorkspace";
  */
 export type AdminSlotProps = { query: Query };
 export type AdminSlotComponent = (props: AdminSlotProps) => ReactNode | Promise<ReactNode>;
-export const ADMIN_SLOT_IDS = ["media", "participants", "notifications", "data-rights", "settings"] as const satisfies readonly CmsModule[];
-export type AdminSlotId = (typeof ADMIN_SLOT_IDS)[number];
 export type AdminSlotRegistry = Record<AdminSlotId, AdminSlotComponent>;
 
 export const ADMIN_SLOTS: AdminSlotRegistry = {
@@ -31,31 +31,4 @@ export const ADMIN_SLOTS: AdminSlotRegistry = {
   notifications: NotificationsWorkspace,
   "data-rights": DataRightsWorkspace,
   settings: SettingsWorkspace,
-};
-
-export function isAdminSlot(module: CmsModule): module is AdminSlotId {
-  return (ADMIN_SLOT_IDS as readonly string[]).includes(module);
-}
-
-export const ADMIN_SLOT_COPY: Record<AdminSlotId, { title: string; description: string }> = {
-  media: {
-    title: "Media library",
-    description: "Uploads, alt text and usage for CMS images.",
-  },
-  participants: {
-    title: "Event participants",
-    description: "Registrations per event, status filters, cancellations and exports.",
-  },
-  notifications: {
-    title: "Notification queue",
-    description: "Queued, sent and failed member emails, with resend and cancel.",
-  },
-  "data-rights": {
-    title: "Data requests",
-    description: "Member data exports and account deletion requests.",
-  },
-  settings: {
-    title: "System settings",
-    description: "Email copy, contact and social links. Super Admin only.",
-  },
 };

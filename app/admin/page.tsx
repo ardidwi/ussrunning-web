@@ -26,7 +26,8 @@ import { RolesWorkspace } from "@/features/members-cms/RolesWorkspace";
 import { ModerationWorkspace } from "@/features/members-cms/ModerationWorkspace";
 import { AdminOverview } from "@/features/cms/AdminOverview";
 import { CheckInWorkspace } from "@/features/cms/CheckInWorkspace";
-import { ADMIN_SLOTS, isAdminSlot } from "@/features/cms/admin-slots";
+import { ADMIN_SLOTS } from "@/features/cms/admin-slots";
+import { isAdminSlot } from "@/features/cms/admin-slot-metadata";
 import {
   getRevisionHistory,
   getHistorySnapshot,

@@ -55,5 +55,5 @@ export const HEALTH_STATE_LABELS: Readonly<Record<HealthState, string>> = {
   ok: "OK",
   not_configured: "Not configured",
   failing: "Failing",
-  unknown: "Unknown / not tested",
+  unknown: "Not yet tested",
 };

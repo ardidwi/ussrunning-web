@@ -1,5 +1,5 @@
-import { configurationCheck, databaseCheck, migrationsCheck } from "./checks/platform";
-import { authenticationCheck, emailAcceptanceCheck, emailDeliveryCheck, schedulerCheck, storageCheck } from "./checks/providers";
+import { configurationCheck, databaseCheck, migrationLedgerCheck, migrationsCheck, runtimePrivilegesCheck } from "./checks/platform";
+import { authenticationCheck, emailAcceptanceCheck, emailConfigurationCheck, emailDeliveryCheck, operationalAcceptanceCheck, privateStorageCheck, publicStorageCheck, schedulerCheck } from "./checks/providers";
 import type { HealthCheck, HealthCheckResult, HealthContext } from "./types";
 
 /**
@@ -10,11 +10,16 @@ export const HEALTH_CHECKS: readonly HealthCheck[] = [
   configurationCheck,
   databaseCheck,
   migrationsCheck,
+  migrationLedgerCheck,
+  runtimePrivilegesCheck,
   authenticationCheck,
+  emailConfigurationCheck,
   emailAcceptanceCheck,
   emailDeliveryCheck,
-  storageCheck,
+  publicStorageCheck,
+  privateStorageCheck,
   schedulerCheck,
+  operationalAcceptanceCheck,
 ];
 
 export const HEALTH_CHECK_TIMEOUT_MS = 3000;

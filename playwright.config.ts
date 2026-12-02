@@ -5,7 +5,7 @@ const baseURL = "http://127.0.0.1:" + port;
 
 export default defineConfig({
   testDir: "./e2e",
-  // Signed-in specs need the hermetic backend; they run via playwright.harness.config.ts.
+  // Signed-in specs use a separate Playwright configuration.
   testIgnore: ["signed-in/**"],
   workers: 1,
   forbidOnly: Boolean(process.env.CI),

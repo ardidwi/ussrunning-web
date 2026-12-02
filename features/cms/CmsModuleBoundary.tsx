@@ -1,5 +1,5 @@
 import { EmptyState, LinkButton } from "@/components/ui";
-import { ADMIN_SLOT_COPY, isAdminSlot } from "./admin-slots";
+import { ADMIN_SLOT_COPY, isAdminSlot } from "./admin-slot-metadata";
 import { CMS_MODULES, type CmsModule } from "./navigation";
 
 /** Neutral state for a permitted module whose workspace has not been wired into /admin yet. */

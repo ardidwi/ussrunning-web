@@ -8,13 +8,14 @@ const SLOTS: Record<string, string> = {
   notifications: "NOTIFICATIONS.",
   "data-rights": "DELETION REQUESTS.",
   settings: "SYSTEM SETTINGS.",
+  roles: "ROLES.",
 };
 const restricted = (page: Page) => page.getByRole("heading", { name: "ACCESS RESTRICTED." });
 
 test.describe("admin slot access: admin vs super_admin", () => {
   for (const persona of ["admin", "super_admin"] as const) {
     for (const [module, heading] of Object.entries(SLOTS)) {
-      const allowed = persona === "super_admin" || !["data-rights", "settings"].includes(module);
+      const allowed = persona === "super_admin" || !["data-rights", "settings", "roles"].includes(module);
       test(`${persona} ${allowed ? "opens" : "is refused"} /admin?module=${module}`, async ({ context, page }) => {
         await signIn(context, persona);
         await page.goto("/admin?module=" + module);
@@ -42,6 +43,7 @@ test("anonymous visitors are sent to sign-in for member and admin routes", async
 for (const [persona, expectation] of [
   ["unverified", "VERIFY YOUR EMAIL."],
   ["suspended", null],
+  ["deactivated", null],
 ] as [Persona, string | null][]) {
   test(`${persona} account sees no private dashboard or admin data`, async ({ context, page }) => {
     await signIn(context, persona);
@@ -81,6 +83,14 @@ test("active member overview: Member Card, next run with pass, real attendance, 
   await page.goto("/dashboard/events#attendance");
   await expect(page.getByRole("heading", { name: "Attendance history" })).toBeVisible();
   await expect(page.locator("#attendance").getByText("Car Free Day 10K")).toBeVisible();
+  await page.goto("/dashboard/member-card");
+  await expect(page).toHaveURL(/\/dashboard\/member-card/);
+  await expect(page.getByText("Rani Lari", { exact: true }).first()).toBeVisible();
+  await expect(page.getByText("Budi Baru", { exact: true })).toHaveCount(0);
+  await page.goto("/dashboard/profile");
+  await expect(page.getByLabel("Full name")).toHaveValue("Rani Lari");
+  await page.goto("/dashboard/settings");
+  await expect(page.getByRole("heading", { name: "SETTINGS.", exact: true })).toBeVisible();
   // A member is never shown admin modules.
   await page.goto("/admin?module=overview");
   await expect(page.getByText("Event operations")).toHaveCount(0);
@@ -118,7 +128,13 @@ test("system health is read-only, honest and discloses no configuration values",
   await expect(item("Authentication provider")).toContainText("NEON_AUTH_BASE_URL must be an HTTPS URL");
   await expect(item("Database connectivity")).toContainText("OK");
   await expect(item("Migration status")).toContainText("OK");
-  await expect(item("Actual email delivery")).toContainText("Unknown / not tested");
+  await expect(item("Migration ledger")).toContainText("OK");
+  await expect(item("Runtime database privileges")).toContainText("Failing"); // Test harness uses an owner connection.
+  await expect(item("Resend configuration")).toContainText("Not configured");
+  await expect(item("Public object storage")).toContainText("Not configured");
+  await expect(item("Private object storage")).toContainText("Not configured");
+  await expect(item("Authenticated operational acceptance")).toContainText("Not yet tested");
+  await expect(item("Actual email delivery")).toContainText("Not yet tested");
   await expect(item("Resend provider acceptance")).toContainText("Not configured");
   await expect(item("Notification scheduler")).toContainText("Not configured");
   const html = await page.content();

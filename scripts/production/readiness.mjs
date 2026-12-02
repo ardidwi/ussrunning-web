@@ -1,6 +1,7 @@
 import { pathToFileURL } from 'node:url';
 import { neon } from '@neondatabase/serverless';
 import { loadMigrations, migrate } from '../database/migrations.mjs';
+import { readRuntimePrivileges } from '../../lib/system-health/runtime-privileges.mjs';
 import { validateProductionEnv } from '../../lib/system-health/env-validators.mjs';
 
 // Validators are shared with the read-only System Health view (lib/system-health) so both agree.
@@ -15,22 +16,9 @@ async function databaseReadiness(env) {
   if (status.pending.length) throw new Error(`Database has ${status.pending.length} pending migration(s): ${status.pending.map(m => m.filename).join(', ')}`);
 
   const runtime = neon(env.DATABASE_URL.trim());
-  const probes = [
-    'uss.issue_email_verification(uuid,text,integer,integer,integer,integer)',
-    'uss.consume_email_verification(text)',
-    'uss.mutate_gallery(uuid,uuid,text,integer,jsonb,text)',
-    'uss.mutate_partner(uuid,uuid,text,integer,jsonb,text)',
-    'uss.mutate_sponsorship(uuid,uuid,text,jsonb)',
-    'uss.mutate_site_content(uuid,text,text,integer,jsonb)',
-    'uss.claim_application_notification(uuid,uuid,text,text,integer)',
-    'uss.manage_account(uuid,uuid,text,integer,text)',
-    'uss.manage_role(uuid,uuid,text,text,integer,text)',
-    'uss.publish_email_copy(uuid,text,integer,jsonb)'
-  ];
-  for (const signature of probes) {
-    const rows = await runtime.query("SELECT to_regprocedure($1) IS NOT NULL AS exists, has_function_privilege(current_user,$1,'EXECUTE') AS executable", [signature]);
-    if (!rows[0]?.exists) throw new Error(`Required database function is missing: ${signature}`);
-    if (!rows[0]?.executable) throw new Error(`Runtime database role lacks EXECUTE: ${signature}`);
+  const privileges = await readRuntimePrivileges((text, params = []) => runtime.query(text, params));
+  if (privileges.missing || privileges.denied || privileges.broadWrites) {
+    throw new Error('Runtime database grants failed the required routine and least-privilege checks.');
   }
   await runtime.query('SELECT 1 FROM uss.accounts LIMIT 0');
 }

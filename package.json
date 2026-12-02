@@ -9,6 +9,7 @@
     "lint": "eslint .",
     "typecheck": "tsc --noEmit --pretty false",
     "test:e2e": "playwright test",
+    "test:e2e:signed-in": "playwright test -c playwright.harness.config.ts",
     "test:ci": "node --liftoff-only --wasm-num-compilation-tasks=1 --test tests/*.test.mjs",
     "admin:bootstrap": "node scripts/admin/bootstrap.mjs",
     "db:migrate": "node --env-file-if-exists=.env.local scripts/database/migrate.mjs",
