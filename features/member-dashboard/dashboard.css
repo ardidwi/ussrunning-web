@@ -155,3 +155,31 @@
   color: #ffd666;
   margin-bottom: 8px;
 }
+
+/* D2.9 System Settings (admin slot "settings"). */
+.uss-settings { display: grid; gap: var(--space-8); }
+.uss-settings-pending {
+  display: inline-block;
+  margin: var(--space-4) 0 0;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--uss-warning);
+  color: var(--uss-warning);
+  font-size: var(--uss-type-small);
+}
+.uss-settings-section { display: grid; gap: var(--space-4); min-width: 0; border-top: 1px solid var(--uss-border); padding-top: var(--space-6); }
+.uss-settings-section h2 { margin: 0; font-size: var(--uss-type-subheading); }
+.uss-settings-form, .uss-settings-fields { display: grid; gap: var(--space-4); min-width: 0; margin: 0; padding: 0; border: 0; }
+.uss-settings-meta { margin: 0; color: var(--uss-muted); font-size: var(--uss-type-small); }
+.uss-settings-meta code { margin-left: var(--space-1); font-family: ui-monospace, Menlo, Consolas, monospace; color: var(--uss-text); }
+.uss-settings-actions { display: flex; flex-wrap: wrap; gap: var(--space-3); }
+.uss-settings-actions .uss-button { min-height: 48px; }
+.uss-settings-notice { margin: 0; min-height: 1.25rem; font-size: var(--uss-type-small); }
+.uss-settings-success { color: var(--uss-success); }
+.uss-settings-error { color: var(--uss-danger); }
+.uss-settings-state { display: grid; gap: var(--space-3); justify-items: start; }
+.uss-settings-preview { display: grid; gap: var(--space-3); min-width: 0; }
+.uss-settings-preview-head { display: flex; flex-wrap: wrap; gap: var(--space-3); align-items: center; justify-content: space-between; }
+.uss-settings-preview-head p { margin: 0; overflow-wrap: anywhere; }
+.uss-settings-frame { max-width: 100%; overflow-x: auto; background: #efede6; border: 1px solid var(--uss-border); }
+.uss-settings-frame iframe { display: block; max-width: none; border: 0; background: #efede6; }
+.uss-settings-preview pre { white-space: pre-wrap; overflow-wrap: anywhere; font-size: var(--uss-type-small); }

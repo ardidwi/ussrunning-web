@@ -1,34 +1,49 @@
 import "server-only";
 import { brandedEmail, type EmailFooter } from "@/lib/email/branded-layout";
 import type { EmailContent } from "@/lib/email/types";
-import { validateEmailCopy, type EmailCopy } from "./email-copy";
+import { fillEmailCopy, validateEmailCopy, type EditableEmailTemplate, type EmailCopy } from "./email-copy";
+import { SITE_DEFAULTS } from "@/lib/site-content/site-defaults";
 import { NotificationError } from "./notification-errors";
-import type { NotificationType, OperationalPayload } from "./notification-types";
+import type { EventNotificationType, OperationalPayload } from "./notification-types";
 
-const eventCopy = {
+/**
+ * Code-owned default copy (pending owner approval, docs/EMAIL-DESIGN-BRIEF.md §5).
+ * CMS copy from uss.notification_templates.editable_copy overrides only these hero fields.
+ */
+export const DEFAULT_EMAIL_COPY = {
+  member_welcome: {
+    headline: "YOU’RE IN. LET’S MOVE.",
+    introduction: "USS Running started with 18 runners in Jakarta. Today you’re one of us.",
+    story: "We run, cheer, eat and create together. Pace matters sometimes. People matter every time.",
+    ctaLabel: "Complete your USS ID",
+  },
   registration_confirmed: {
     headline: "SEE YOU ON THE ROAD.",
-    introduction: "You’re on the list. Your registration is confirmed.",
+    introduction: "You’re on the list for {eventTitle}. Your registration is confirmed.",
+    story: "",
     ctaLabel: "View registration",
   },
   registration_waitlisted: {
     headline: "YOU’RE ON THE WAITLIST.",
-    introduction: "We’ll email you if a spot opens. Your place is still pending.",
+    introduction: "You’re on the waitlist for {eventTitle}. This is not a confirmed place or an event pass yet; we’ll email you if a spot opens.",
+    story: "",
     ctaLabel: "View registration",
   },
   registration_cancelled: {
     headline: "PLANS CHANGE.",
-    introduction: "Your registration has been cancelled. We hope to see you at another run.",
+    introduction: "Your registration for {eventTitle} has been cancelled. We hope to see you at another run.",
+    story: "",
     ctaLabel: "See the next run",
   },
-  event_pass_available: {
-    headline: "YOUR EVENT PASS IS READY.",
-    introduction: "Show your Event Pass at check-in. It is separate from your Member Card.",
-    ctaLabel: "Open Event Pass",
-  },
+} as const satisfies Record<EditableEmailTemplate, Required<EmailCopy>>;
+
+const PASS_COPY = {
+  headline: "YOUR EVENT PASS IS READY.",
+  introduction: "Your Event Pass for {eventTitle} is available in your dashboard.",
+  ctaLabel: "Open Event Pass",
 } as const;
 
-export function splitPresentation(value: unknown) {
+export function splitPresentation(template: EditableEmailTemplate | null, value: unknown) {
   if (!value || typeof value !== "object" || Array.isArray(value)) {
     throw new NotificationError("NOTIFICATION_INVALID_TEMPLATE");
   }
@@ -36,64 +51,96 @@ export function splitPresentation(value: unknown) {
   if (!presentation || typeof presentation !== "object" || Array.isArray(presentation)) {
     throw new NotificationError("NOTIFICATION_INVALID_TEMPLATE");
   }
-  const { copy, footer } = presentation as { copy: unknown; footer: EmailFooter };
-  return { payload, copy: validateEmailCopy(copy), footer };
+  const { copy, footer } = presentation as { copy?: unknown; footer?: unknown };
+  // Snapshotted copy is re-validated at render: a bad row falls back to code defaults, never to raw text.
+  let safeCopy: EmailCopy = {};
+  if (template) {
+    try { safeCopy = validateEmailCopy(template, copy ?? {}); } catch { safeCopy = {}; }
+  }
+  // No published footer at enqueue time: use the approved code-default links (also validated at render).
+  const snapshotFooter = footer && typeof footer === "object" && !Array.isArray(footer) ? footer as EmailFooter : {};
+  const fallback = SITE_DEFAULTS["footer.global"];
+  const safeFooter: EmailFooter = Object.keys(snapshotFooter).length ? snapshotFooter
+    : { instagram: fallback.instagram, strava: fallback.strava, contactEmail: fallback.contactEmail };
+  return { payload, copy: safeCopy, footer: safeFooter };
+}
+
+function pick(copy: EmailCopy, defaults: Required<EmailCopy>, field: keyof EmailCopy, values: Record<string, string>) {
+  const text = copy[field] ?? defaults[field];
+  return text ? fillEmailCopy(text, values) : undefined;
 }
 
 export function welcomeEmail(payload: Record<string, unknown>, origin: string, copy: EmailCopy, footer: EmailFooter): EmailContent {
   const { displayName, memberId } = payload;
   if (Object.keys(payload).some(key => key !== "displayName" && key !== "memberId") ||
     typeof memberId !== "string" || !/^USS-\d{6,19}$/.test(memberId) ||
-    (displayName !== null && (typeof displayName !== "string" || displayName.length > 160))) {
+    (displayName !== null && displayName !== undefined && (typeof displayName !== "string" || displayName.length > 160))) {
     throw new NotificationError("NOTIFICATION_INVALID_TEMPLATE");
   }
-  const name = typeof displayName === "string" ? displayName.trim().split(/\s+/)[0]?.slice(0, 60) : "";
+  const name = typeof displayName === "string" ? (displayName.trim().split(/\s+/)[0] ?? "").slice(0, 60) : "";
+  const values = { firstName: name || "runner" };
+  const defaults = DEFAULT_EMAIL_COPY.member_welcome;
   return brandedEmail({
+    origin,
     subject: "Welcome to the crew" + (name ? ", " + name : "") + ".",
-    preheader: "Add your photo and contact details to unlock your USS Member Card.",
+    preheader: "Your USS ID is ready. Add your photo to unlock your member card.",
     category: "MEMBERSHIP",
-    headline: copy.headline ?? "YOU’RE IN. LET’S MOVE.",
-    introduction: copy.introduction ?? "USS Running started with 18 runners in Jakarta. Today you’re one of us.",
-    story: copy.story ?? "We run, cheer, eat and create together. Pace matters sometimes. People matter every time.",
-    details: ["Member ID: " + memberId],
-    primary: { label: copy.ctaLabel ?? "Complete your USS ID", href: new URL("/dashboard/onboarding", origin).href },
+    label: "01 / WELCOME",
+    headline: pick(copy, defaults, "headline", values)!,
+    introduction: pick(copy, defaults, "introduction", values)!,
+    story: pick(copy, defaults, "story", values),
+    details: ["MEMBER ID — " + memberId],
+    primary: { label: pick(copy, defaults, "ctaLabel", values)!, href: new URL("/dashboard/onboarding", origin).href },
     secondary: { label: "See the next run", href: new URL("/runs", origin).href },
-    note: "Add a clear profile photo and your contact details to get your Member Card.",
+    note: "Add a clear profile photo and your contact details to get your member card.",
     footer,
   });
 }
 
 export function brandedEventEmail(
-  type: Exclude<NotificationType, "member_welcome">,
+  type: EventNotificationType,
   payload: OperationalPayload,
   registrationUrl: string,
   passReady: boolean,
   copy: EmailCopy,
   footer: EmailFooter,
 ): EmailContent {
-  const spec = eventCopy[type];
-  const runs = new URL("/runs", registrationUrl).href;
-  const eventUrl = payload.eventSlug ? new URL("/runs/" + encodeURIComponent(payload.eventSlug), runs).href : null;
+  const origin = new URL(registrationUrl).origin;
+  const runs = new URL("/runs", origin).href;
+  const eventUrl = payload.eventSlug ? new URL("/runs/" + encodeURIComponent(payload.eventSlug), origin).href : null;
   const date = new Intl.DateTimeFormat("en-GB", {
     dateStyle: "long", timeStyle: "short", timeZone: payload.timezone,
   }).format(new Date(payload.startsAt)) + " (" + payload.timezone + ")";
+  const values = { eventTitle: payload.eventName };
+  const defaults = type === "event_pass_available" ? { ...PASS_COPY, story: "" } : DEFAULT_EMAIL_COPY[type];
   const confirmed = type === "registration_confirmed";
+  const statusLabel = { confirmed: "Confirmed", waitlisted: "Waitlisted", cancelled: "Cancelled" }[payload.registrationStatus] ?? payload.registrationStatus;
   return brandedEmail({
+    origin,
     subject: confirmed ? "You’re on the list: " + payload.eventName
-      : type === "registration_waitlisted" ? "You’re on the USS Running waitlist"
-        : type === "registration_cancelled" ? "Your USS Running registration was cancelled" : "Your USS Running Event Pass is ready",
-    preheader: date,
+      : type === "registration_waitlisted" ? "You’re on the waitlist: " + payload.eventName
+        : type === "registration_cancelled" ? "Registration cancelled: " + payload.eventName
+          : "Your Event Pass is ready: " + payload.eventName,
+    preheader: date + (payload.venue ? " · " + payload.venue : "") + (passReady ? ". Your run pass is ready." : ""),
     category: passReady || type === "event_pass_available" ? "RUN PASS" : "RUN REGISTRATION",
-    headline: copy.headline ?? spec.headline,
-    introduction: copy.introduction ?? spec.introduction,
-    story: copy.story,
-    details: [payload.eventName, date, ...(payload.venue ? [payload.venue] : []), "Status: " + payload.registrationStatus],
+    label: confirmed ? "02 / CONFIRMED" : type === "registration_waitlisted" ? "02 / WAITLIST" : type === "registration_cancelled" ? "02 / CANCELLED" : "02 / RUN PASS",
+    headline: pick(copy, defaults, "headline", values)!,
+    introduction: pick(copy, defaults, "introduction", values)!,
+    story: pick(copy, defaults, "story", values),
+    details: [
+      payload.eventName,
+      date,
+      ...(payload.venue ? ["Meeting point: " + payload.venue] : []),
+      ...(payload.instructions ? [payload.instructions] : []),
+      "Status: " + statusLabel,
+    ],
     primary: {
-      label: copy.ctaLabel ?? (passReady ? "Open Event Pass" : spec.ctaLabel),
+      // A ready pass always gets its own code-owned call to action; CMS copy cannot relabel it.
+      label: passReady ? "Open Event Pass" : pick(copy, defaults, "ctaLabel", values)!,
       href: type === "registration_cancelled" ? runs : registrationUrl,
     },
-    secondary: eventUrl ? { label: confirmed ? "Share this run with a friend" : "Event details", href: eventUrl } : undefined,
-    note: passReady ? "Show it at check-in. It is separate from your Member Card." : undefined,
+    secondary: eventUrl ? { label: confirmed ? "Bring a friend: share this run" : "Event details", href: eventUrl } : undefined,
+    note: passReady ? "Show it at check-in. It is separate from your member card." : undefined,
     footer,
   });
 }

@@ -1,112 +1,211 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import { Button, Field, Input, Select, Textarea } from "@/components/ui";
 import type { EmailContent } from "@/lib/email/types";
-import { EMAIL_COPY_LIMITS, type EditableEmailTemplate, type EmailCopy } from "@/lib/notifications/email-copy";
-import { previewEmailSettings, publishEmailSettings } from "./email-settings-actions";
+import {
+  EMAIL_COPY_FIELDS, EMAIL_COPY_LIMITS, EMAIL_COPY_VARIABLES, emailCopyIssues,
+  type EditableEmailTemplate, type EmailCopy, type EmailCopyField,
+} from "@/lib/notifications/email-copy-rules";
+import { previewEmailSettings, publishEmailSettings } from "./settings-actions";
 
-type Template = { key: EditableEmailTemplate; version: number; copy: EmailCopy };
-const labels = {
-  verification: "Verify your email",
-  member_welcome: "Welcome to the crew",
-  registration_confirmed: "Registration confirmed",
-  registration_waitlisted: "Registration waitlisted",
-  registration_cancelled: "Registration cancelled",
+type Template = { key: EditableEmailTemplate; version: number; copy: EmailCopy; updatedAt: string | null };
+type Defaults = Record<EditableEmailTemplate, Required<EmailCopy>>;
+type Adapters = { preview: typeof previewEmailSettings; publish: typeof publishEmailSettings };
+type TemplateChoice = EditableEmailTemplate | "verification";
+
+export const TEMPLATE_LABELS: Record<TemplateChoice, string> = {
+  verification: "T1 · Verify your email (code-owned)",
+  member_welcome: "T2 · Welcome to the crew",
+  registration_confirmed: "T4 · Run confirmed",
+  registration_waitlisted: "T5 · Waitlist",
+  registration_cancelled: "T6 · Registration cancelled",
 };
-const fields = {
+const FIELD_LABELS: Record<EmailCopyField, string> = {
   headline: "Headline",
-  introduction: "Introduction",
+  introduction: "Opening sentence",
   story: "Crew story",
   ctaLabel: "Button label",
 };
+export const ISSUE_MESSAGES: Record<string, string> = {
+  UNKNOWN_FIELD: "This field is not editable.",
+  NOT_TEXT: "Enter plain text.",
+  TOO_LONG: "Too long. Shorten this text.",
+  MARKUP: "Remove < > and line breaks. Only plain text is allowed.",
+  LINK: "Links, web addresses and email addresses are not allowed. Links are managed in code.",
+  VARIABLE: "Unknown placeholder. Use only the placeholder listed for this template.",
+};
+const RESULT_MESSAGES: Record<string, string> = {
+  SETTINGS_FORBIDDEN: "You no longer have permission to change settings. Nothing was published.",
+  SETTINGS_INVALID: "Some fields need attention. Nothing was published.",
+  SETTINGS_CONFLICT: "Another editor published this template first. Reload the page, then make your change again.",
+  SETTINGS_UNAVAILABLE: "Settings are temporarily unavailable. Nothing was published. Try again.",
+};
 
-function TemplateEditor({ initial }: { initial: Template | null }) {
-  const [revision, setRevision] = useState(initial?.version ?? 0);
-  const [copy, setCopy] = useState<EmailCopy>(initial?.copy ?? {});
+function EmailPreview({ content, width, onWidth }: { content: EmailContent; width: 320 | 600; onWidth: (value: 320 | 600) => void }) {
+  return (
+    <section aria-label="Email preview" className="uss-settings-preview">
+      <div className="uss-settings-preview-head">
+        <p><strong>Subject:</strong> {content.subject}</p>
+        <div role="group" aria-label="Preview width" className="uss-settings-actions">
+          {([320, 600] as const).map(value => (
+            <Button key={value} variant={width === value ? "primary" : "secondary"} aria-pressed={width === value} onClick={() => onWidth(value)}>
+              {value}px
+            </Button>
+          ))}
+        </div>
+      </div>
+      <div className="uss-settings-frame">
+        {/* Sandboxed: the rendered email cannot run script or navigate the CMS. */}
+        <iframe title="Rendered email preview" sandbox="" srcDoc={content.html} style={{ width, height: 760 }} />
+      </div>
+      <details>
+        <summary>Plain-text version</summary>
+        <pre>{content.text}</pre>
+      </details>
+    </section>
+  );
+}
+
+function TemplateEditor({ initial, defaults, adapters }: { initial: Template; defaults: Required<EmailCopy>; adapters: Adapters }) {
+  const [version, setVersion] = useState(initial.version);
+  const [copy, setCopy] = useState<EmailCopy>(initial.copy);
   const [preview, setPreview] = useState<EmailContent | null>(null);
-  const [notice, setNotice] = useState("");
-  const [pending, startTransition] = useTransition();
-  const template = initial?.key ?? "verification";
+  const [width, setWidth] = useState<320 | 600>(600);
+  const [notice, setNotice] = useState<{ tone: "success" | "error"; text: string } | null>(null);
+  const [serverIssues, setServerIssues] = useState<Record<string, string>>({});
+  const [busy, setBusy] = useState<"preview" | "publish" | null>(null);
+  const [, startTransition] = useTransition();
+  const localIssues = emailCopyIssues(initial.key, copy) ?? {};
+  const issues: Record<string, string> = { ...serverIssues, ...localIssues };
+  const variables = EMAIL_COPY_VARIABLES[initial.key];
+  const blocked = busy !== null || Object.keys(localIssues).length > 0;
 
-  function showPreview() {
-    setNotice("");
+  function run(kind: "preview" | "publish") {
+    setNotice(null);
+    setBusy(kind);
     startTransition(async () => {
-      const result = await previewEmailSettings(template, copy);
-      setPreview(result.ok ? result.content : null);
-      if (!result.ok) setNotice("Preview is unavailable. Check the copy and try again.");
-    });
-  }
-
-  function publish() {
-    if (!initial) return;
-    setNotice("");
-    startTransition(async () => {
-      const result = await publishEmailSettings(initial.key, revision, copy);
-      if (result.ok) {
-        setRevision(result.version);
-        setCopy(result.copy);
-        setNotice("Copy published for newly queued messages.");
-      } else {
-        setNotice(result.code === "SETTINGS_CONFLICT"
-          ? "Another editor changed this template. Reload the page before publishing."
-          : "Copy could not be published. Review the fields and try again.");
+      try {
+        if (kind === "preview") {
+          const result = await adapters.preview(initial.key, copy);
+          if (result.ok) setPreview(result.content);
+          else {
+            setPreview(null);
+            setServerIssues(result.issues ?? {});
+            setNotice({ tone: "error", text: RESULT_MESSAGES[result.code] ?? RESULT_MESSAGES.SETTINGS_UNAVAILABLE });
+          }
+        } else {
+          const result = await adapters.publish(initial.key, version, copy);
+          if (result.ok) {
+            setVersion(result.version);
+            setCopy(result.copy);
+            setServerIssues({});
+            setNotice({ tone: "success", text: `Published version ${result.version}. New emails use this copy; emails already queued keep theirs.` });
+          } else {
+            setServerIssues(result.issues ?? {});
+            setNotice({ tone: "error", text: RESULT_MESSAGES[result.code] ?? RESULT_MESSAGES.SETTINGS_UNAVAILABLE });
+          }
+        }
+      } catch {
+        setNotice({ tone: "error", text: "The request did not complete. Nothing was published. Check your connection and try again." });
+      } finally {
+        setBusy(null);
       }
     });
   }
 
   return (
-    <>
-      {initial ? (
-        <form onSubmit={event => { event.preventDefault(); publish(); }}>
-          <p>{revision ? "Published version " + revision : "Using the default USS copy"}</p>
-          <p>Leave a field empty to use the default copy. Publishing changes future emails.</p>
-          <fieldset disabled={pending}>
-            {Object.entries(fields).map(([key, label]) => {
-              const field = key as keyof EmailCopy;
-              return (
-                <label key={field} className="uss-field">
-                  <span>{label}</span>
-                  <input value={copy[field] ?? ""} maxLength={EMAIL_COPY_LIMITS[field]} onChange={event => {
-                    const value = event.currentTarget.value;
-                    setCopy(current => ({ ...current, [field]: value }));
-                    setPreview(null);
-                  }} />
-                </label>
-              );
-            })}
-            <button type="submit" className="uss-button">Publish copy</button>
-          </fieldset>
-        </form>
-      ) : <p>Verification copy and links are managed in code.</p>}
-      <button type="button" className="uss-button" disabled={pending} onClick={showPreview}>Preview email</button>
-      <p role="status">{pending ? "Working…" : notice}</p>
-      {preview && (
-        <section aria-label="Email preview">
-          <h2>{preview.subject}</h2>
-          <iframe title="Email preview" sandbox="" srcDoc={preview.html}
-            style={{ width: "100%", maxWidth: 600, height: 540, border: 0 }} />
-          <details>
-            <summary>Plain-text preview</summary>
-            <pre style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{preview.text}</pre>
-          </details>
-        </section>
-      )}
-    </>
+    <form className="uss-settings-form" onSubmit={event => { event.preventDefault(); run("publish"); }} noValidate>
+      <p className="uss-settings-meta">
+        {version ? `Published version ${version}.` : "Using the default USS copy (nothing published yet)."}
+        {" "}Leave a field empty to use the default shown under it.
+        {variables.length ? <> Allowed placeholder: {variables.map(name => <code key={name}>{`{${name}}`}</code>)}.</> : null}
+      </p>
+      <fieldset disabled={busy !== null} className="uss-settings-fields">
+        <legend className="uss-sr-only">Editable copy</legend>
+        {EMAIL_COPY_FIELDS.map(field => {
+          const value = copy[field] ?? "";
+          const multiline = field === "introduction" || field === "story";
+          const change = (next: string) => {
+            setCopy(current => ({ ...current, [field]: next }));
+            setServerIssues(current => { const rest = { ...current }; delete rest[field]; return rest; });
+            setPreview(null);
+          };
+          return (
+            <Field
+              key={field}
+              label={FIELD_LABELS[field]}
+              hint={`${value.trim().length}/${EMAIL_COPY_LIMITS[field]} · Default: ${defaults[field] || "(none)"}`}
+              error={issues[field] ? ISSUE_MESSAGES[issues[field]] : undefined}
+            >
+              {multiline
+                ? <Textarea name={field} value={value} rows={3} maxLength={EMAIL_COPY_LIMITS[field]} onChange={event => change(event.currentTarget.value)} />
+                : <Input name={field} value={value} maxLength={EMAIL_COPY_LIMITS[field]} onChange={event => change(event.currentTarget.value)} />}
+            </Field>
+          );
+        })}
+      </fieldset>
+      <div className="uss-settings-actions">
+        <Button variant="secondary" loading={busy === "preview"} loadingLabel="Rendering…" disabled={blocked} onClick={() => run("preview")}>
+          Preview email
+        </Button>
+        <Button type="submit" loading={busy === "publish"} loadingLabel="Publishing…" disabled={blocked}>
+          Publish copy
+        </Button>
+      </div>
+      <p role="status" aria-live="polite" className={notice ? `uss-settings-notice uss-settings-${notice.tone}` : "uss-settings-notice"}>
+        {notice?.text}
+      </p>
+      {preview && <EmailPreview content={preview} width={width} onWidth={setWidth} />}
+    </form>
   );
 }
 
-export function EmailSettingsEditor({ templates }: { templates: Template[] }) {
-  const [key, setKey] = useState<keyof typeof labels>("verification");
-  const initial = templates.find(template => template.key === key) ?? null;
+function VerificationPreview({ adapters }: { adapters: Adapters }) {
+  const [preview, setPreview] = useState<EmailContent | null>(null);
+  const [width, setWidth] = useState<320 | 600>(600);
+  const [state, setState] = useState<"idle" | "loading" | "error">("idle");
+  async function load() {
+    setState("loading");
+    try {
+      const result = await adapters.preview("verification", {});
+      if (result.ok) { setPreview(result.content); setState("idle"); } else setState("error");
+    } catch {
+      setState("error");
+    }
+  }
   return (
-    <>
-      <label className="uss-field">
-        <span>Email template</span>
-        <select value={key} onChange={event => setKey(event.currentTarget.value as keyof typeof labels)}>
-          {Object.entries(labels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-        </select>
-      </label>
-      <TemplateEditor key={key} initial={initial} />
-    </>
+    <div className="uss-settings-form">
+      <p className="uss-settings-meta">
+        The verification email carries a one-time security link. Its copy and link are owned by code and cannot be edited here.
+      </p>
+      <div className="uss-settings-actions">
+        <Button variant="secondary" loading={state === "loading"} loadingLabel="Rendering…" onClick={() => void load()}>Preview email</Button>
+      </div>
+      <p role="status" aria-live="polite" className="uss-settings-notice">{state === "error" ? "Preview is unavailable. Try again." : ""}</p>
+      {preview && <EmailPreview content={preview} width={width} onWidth={setWidth} />}
+    </div>
+  );
+}
+
+export function EmailSettingsEditor({ templates, defaults, adapters = { preview: previewEmailSettings, publish: publishEmailSettings } }: {
+  templates: Template[];
+  defaults: Defaults;
+  adapters?: Adapters;
+}) {
+  const [key, setKey] = useState<TemplateChoice>("member_welcome");
+  const template = key === "verification" ? null : templates.find(item => item.key === key) ?? null;
+  return (
+    <section className="uss-settings-section" aria-labelledby="settings-email-title">
+      <h2 id="settings-email-title">Member email copy</h2>
+      <Field label="Email template" hint="Changes apply to emails queued after publishing.">
+        <Select value={key} onChange={event => setKey(event.currentTarget.value as TemplateChoice)}>
+          {(Object.keys(TEMPLATE_LABELS) as TemplateChoice[]).map(value => <option key={value} value={value}>{TEMPLATE_LABELS[value]}</option>)}
+        </Select>
+      </Field>
+      {key === "verification" ? <VerificationPreview adapters={adapters} />
+        : template ? <TemplateEditor key={key} initial={template} defaults={defaults[template.key]} adapters={adapters} />
+          : <p role="alert">This template is unavailable. Refresh the page.</p>}
+    </section>
   );
 }

@@ -1,0 +1,15 @@
+USS RUNNING · MEMBERSHIP
+
+00 / VERIFY
+
+VERIFY YOUR EMAIL.
+
+Activate your USS account and keep moving with the crew.
+
+This link expires in 30 minutes and can be used once.
+
+Verify email: https://uss.example.test/api/account/verify-email?token=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+
+If you did not request this account, ignore this email. Never share your verification link.
+
+You’re receiving this because you have a USS Running account.

@@ -1,5 +1,13 @@
--- Settings & ops: freeze branded mail presentation at enqueue time and capture
--- one welcome intent for the account's verified activation.
+-- 028 Settings & ops (D2.9 / 6.2). Additive; never run against a remote database from a lane.
+-- 1. notification_templates gains versioned, plain-text editable_copy (CMS hero copy only).
+-- 2. Every new v1-schema delivery snapshots the published copy and the public footer links
+--    into payload.presentation at enqueue time and is rendered with branded template_version 2,
+--    so a retry always replays the exact first envelope. Rows queued before 028 stay version 1.
+-- 3. T2 welcome: exactly one intent per account, captured in the same transaction as the
+--    authoritative pending_verification -> active transition (009 verify_email). Uniqueness is
+--    the existing UNIQUE idempotency_key 'app/member/<account id>/welcome'.
+-- 4. The protected job claim accepts welcome intents (no event eligibility); the staff
+--    resend/cancel claim stays limited to event intents.
 ALTER TABLE uss.notification_templates
   ADD COLUMN editable_copy jsonb NOT NULL DEFAULT '{}' CHECK (jsonb_typeof(editable_copy) = 'object'),
   ADD COLUMN version integer NOT NULL DEFAULT 1 CHECK (version > 0);
@@ -70,35 +78,42 @@ CREATE TRIGGER account_welcome_intent AFTER UPDATE OF status ON uss.accounts
   FOR EACH ROW WHEN (OLD.status = 'pending_verification' AND NEW.status = 'active' AND NEW.email_verified_at IS NOT NULL)
   EXECUTE FUNCTION uss.capture_member_welcome();
 
--- Only settings.manage (currently held by an active, verified super admin) can
--- publish plain-text copy. The version check protects concurrent editors.
+-- D2.9: only settings.manage (Super Admin: active, verified, super_admin role) publishes
+-- plain-text hero copy. T1 verification is not publishable. Every rule in
+-- lib/notifications/email-copy.ts is enforced again here so a direct call cannot bypass it:
+-- known fields only, length limits, no markup/control characters, nothing a mail client
+-- could turn into a link, and only the placeholders allowed for that template.
+-- The version check rejects stale editors; each publish is audited.
 CREATE FUNCTION uss.publish_email_copy(p_actor uuid, p_key text, p_version integer, p_copy jsonb)
 RETURNS text LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, uss AS $$
-DECLARE template_id uuid; next_version integer;
+DECLARE template_id uuid; next_version integer; allowed_variable text;
 BEGIN
   PERFORM id FROM uss.accounts WHERE id = p_actor FOR SHARE;
   PERFORM ar.account_id FROM uss.account_roles ar JOIN uss.roles r ON r.id = ar.role_id
     WHERE ar.account_id = p_actor FOR SHARE OF ar,r;
-  IF NOT EXISTS (
+  IF p_actor IS NULL OR NOT EXISTS (
     SELECT 1 FROM uss.accounts a
     JOIN uss.account_roles ar ON ar.account_id = a.id
     JOIN uss.roles r ON r.id = ar.role_id
     WHERE a.id = p_actor AND a.status = 'active' AND a.email_verified_at IS NOT NULL AND r.code = 'super_admin'
   ) THEN RETURN 'SETTINGS_FORBIDDEN'; END IF;
   IF p_key IS NULL OR p_key NOT IN ('member_welcome','registration_confirmed','registration_waitlisted','registration_cancelled')
-    OR p_version IS NULL OR p_version < 0 OR jsonb_typeof(p_copy) IS DISTINCT FROM 'object'
+    OR p_version IS NULL OR p_version < 0 OR p_copy IS NULL OR jsonb_typeof(p_copy) IS DISTINCT FROM 'object'
     THEN RETURN 'SETTINGS_INVALID'; END IF;
+  allowed_variable := CASE WHEN p_key = 'member_welcome' THEN '\{firstName\}' ELSE '\{eventTitle\}' END;
   IF EXISTS (
       SELECT 1 FROM jsonb_each(p_copy) AS field(key, value)
       WHERE field.key NOT IN ('headline','introduction','story','ctaLabel')
         OR jsonb_typeof(field.value) <> 'string'
-        OR length(field.value #>> '{}') > CASE field.key
+        OR length(btrim(field.value #>> '{}')) > CASE field.key
           WHEN 'headline' THEN 70 WHEN 'ctaLabel' THEN 45 ELSE 280 END
-        OR (field.value #>> '{}') ~ '[<>[:cntrl:]]'
+        OR (field.value #>> '{}') ~ '[<>@[:cntrl:]]'
+        OR (field.value #>> '{}') ~* '([a-z][a-z0-9+.-]*://|\m(javascript|data|vbscript|mailto|file|tel|sms):|www\.|\m[a-z0-9][a-z0-9-]+\.[a-z]{2,24}\M)'
+        OR regexp_replace(field.value #>> '{}', allowed_variable, '', 'g') ~ '[{}]'
     ) THEN RETURN 'SETTINGS_INVALID'; END IF;
   IF p_version = 0 THEN
     INSERT INTO uss.notification_templates (key,notification_type,subject_template,body_template,updated_by,editable_copy)
-      VALUES (p_key,p_key,'USS Running','',p_actor,p_copy)
+      VALUES (p_key,p_key,'code-owned','code-owned',p_actor,p_copy)
       ON CONFLICT (key) DO NOTHING RETURNING id,version INTO template_id,next_version;
   ELSE
     UPDATE uss.notification_templates SET editable_copy = p_copy, version = version + 1,
@@ -109,7 +124,8 @@ BEGIN
   IF template_id IS NULL THEN RETURN 'SETTINGS_CONFLICT'; END IF;
   INSERT INTO uss.audit_logs (actor_account_id,action,entity_type,entity_id,change_summary)
     VALUES (p_actor,'email_template.published','email_template',template_id,
-      jsonb_build_object('template',p_key,'version',next_version));
+      jsonb_build_object('template',p_key,'version',next_version,
+        'changedFields',COALESCE((SELECT jsonb_agg(k ORDER BY k) FROM jsonb_object_keys(p_copy) k),'[]'::jsonb)));
   RETURN 'SETTINGS_PUBLISHED';
 END;
 $$;

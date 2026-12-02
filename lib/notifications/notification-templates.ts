@@ -13,7 +13,7 @@ export interface RenderOptions {
     /** Confirmed email also links the automatically issued Event Pass (D4.1). Never contains the pass token. */
     passReady?: boolean;
 }
-function appOrigin(baseUrl: string) { let base: URL; try {
+export function appOrigin(baseUrl: string) { let base: URL; try {
     base = new URL(baseUrl);
 }
 catch {
@@ -24,7 +24,7 @@ export function dashboardLink(baseUrl: string, registrationId: string, eventId?:
     link.searchParams.set('eventId', uuid(eventId)); return link.href; }
 export function renderNotification(type: unknown, payload: unknown, baseUrl: string, version = 1, options: RenderOptions = {}): EmailContent { const key = validateType(type);
     if (version === 2) {
-        const snapshot = splitPresentation(payload);
+        const snapshot = splitPresentation(key === 'event_pass_available' ? null : key, payload);
         if (key === 'member_welcome') return welcomeEmail(snapshot.payload, appOrigin(baseUrl), snapshot.copy, snapshot.footer);
         const p = validatePayload(snapshot.payload);
         if (key === 'event_pass_available' ? p.registrationStatus !== 'confirmed' : key !== 'registration_' + p.registrationStatus)
