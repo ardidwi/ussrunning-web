@@ -12,7 +12,18 @@ export interface AdminOverview {
     upcomingEvents: OverviewMetric<number>;
     avatarQueue: OverviewMetric<number>;
     failedNotifications: OverviewMetric<number>;
+    /** Upcoming/ongoing live events with capacity, registration and attendance counts (bounded). */
+    eventOperations: OverviewMetric<EventOperation[]>;
+    /** Check-ins from uss.check_ins (attendance), never registrations. */
+    attendance: OverviewMetric<{ last7Days: number; last30Days: number }>;
+    /** Open data-rights deletion requests (pending + approved, not yet executed). */
+    openDataRequests: OverviewMetric<number>;
 }
+export interface EventOperation {
+    id: string; title: string; startsAt: string; timezone: string; status: string; capacity: number | null;
+    confirmed: number; waitlisted: number; pending: number; cancelled: number; checkedIn: number;
+}
+export const EVENT_OPERATIONS_LIMIT = 5;
 const STATUSES: readonly AccountStatus[] = ['pending_verification', 'active', 'suspended', 'deactivated'];
 const authority = `SELECT a.id FROM uss.accounts a WHERE a.id=$1 AND a.status='active' AND a.email_verified_at IS NOT NULL AND EXISTS(SELECT 1 FROM uss.account_roles ar JOIN uss.roles r ON r.id=ar.role_id WHERE ar.account_id=a.id AND r.code=ANY($2::text[]))`;
 
@@ -35,7 +46,7 @@ async function scalar(actor: string, permission: Permission, from: string): Prom
 /** Bounded aggregate reads only; no PII. Each metric fails independently. */
 export async function readAdminOverview(): Promise<AdminOverview> {
     const { account, roles } = await getAuthorization(), actor = account.id;
-    const [membersByStatus, upcomingEvents, avatarQueue, failedNotifications] = await Promise.all([
+    const [membersByStatus, upcomingEvents, avatarQueue, failedNotifications, eventOperations, attendance, openDataRequests] = await Promise.all([
         metric(roles, 'members.read', async () => {
             const rows = await query<{ authorized: boolean; status: AccountStatus | null; total: number }>(`WITH authority AS (${authority})
  SELECT EXISTS(SELECT 1 FROM authority) authorized, s.status, s.total FROM (SELECT 1) one
@@ -52,6 +63,35 @@ export async function readAdminOverview(): Promise<AdminOverview> {
  WHERE p.avatar_media_id IS NOT NULL AND p.avatar_reviewed_at IS NULL AND p.avatar_status IN ('approved','pending_review')`)),
         metric(roles, 'events.manage', () => scalar(actor, 'events.manage',
             `FROM uss.notification_deliveries WHERE status IN ('failed','bounced') AND cancelled_at IS NULL`)),
+        metric(roles, 'events.manage', async () => {
+            const rows = await query<{ authorized: boolean; items: EventOperation[] | null }>(`WITH authority AS (${authority}),
+ live AS (SELECT e.id,e.title,e.starts_at,e.timezone,e.status,e.capacity FROM uss.events e
+   WHERE EXISTS(SELECT 1 FROM authority) AND e.status IN ('published','registration_open','registration_closed')
+     AND COALESCE(e.ends_at, e.starts_at + interval '12 hours') >= now()
+   ORDER BY e.starts_at, e.id LIMIT $3)
+ SELECT EXISTS(SELECT 1 FROM authority) authorized, (SELECT jsonb_agg(jsonb_build_object(
+   'id',l.id,'title',l.title,'startsAt',to_char(l.starts_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS"Z"'),'timezone',l.timezone,
+   'status',l.status,'capacity',l.capacity,
+   'confirmed',(SELECT count(*) FROM uss.event_registrations r WHERE r.event_id=l.id AND r.status='confirmed'),
+   'waitlisted',(SELECT count(*) FROM uss.event_registrations r WHERE r.event_id=l.id AND r.status='waitlisted'),
+   'pending',(SELECT count(*) FROM uss.event_registrations r WHERE r.event_id=l.id AND r.status='pending'),
+   'cancelled',(SELECT count(*) FROM uss.event_registrations r WHERE r.event_id=l.id AND r.status='cancelled'),
+   'checkedIn',(SELECT count(*) FROM uss.check_ins c WHERE c.event_id=l.id)) ORDER BY l.starts_at, l.id) FROM live l) items`,
+                [actor, rolesForPermission('events.manage'), EVENT_OPERATIONS_LIMIT]);
+            if (!rows[0]?.authorized) throw new Error('unauthorized');
+            return rows[0].items ?? [];
+        }),
+        metric(roles, 'events.manage', async () => {
+            const row = (await query<{ authorized: boolean; d7: number; d30: number }>(`WITH authority AS (${authority})
+ SELECT EXISTS(SELECT 1 FROM authority) authorized,
+   (SELECT count(*)::int FROM uss.check_ins WHERE checked_in_at>=now()-interval '7 days' AND checked_in_at<=now() AND EXISTS(SELECT 1 FROM authority)) d7,
+   (SELECT count(*)::int FROM uss.check_ins WHERE checked_in_at>=now()-interval '30 days' AND checked_in_at<=now() AND EXISTS(SELECT 1 FROM authority)) d30`,
+                [actor, rolesForPermission('events.manage')]))[0];
+            if (!row?.authorized) throw new Error('unauthorized');
+            return { last7Days: row.d7, last30Days: row.d30 };
+        }),
+        metric(roles, 'users.manage', () => scalar(actor, 'users.manage',
+            `FROM uss.data_deletion_requests WHERE status IN ('pending','approved')`)),
     ]);
-    return { membersByStatus, upcomingEvents, avatarQueue, failedNotifications };
+    return { membersByStatus, upcomingEvents, avatarQueue, failedNotifications, eventOperations, attendance, openDataRequests };
 }

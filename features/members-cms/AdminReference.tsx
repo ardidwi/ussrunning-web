@@ -71,13 +71,19 @@ const SURFACES: Record<string, { module: CmsModule; role: SystemRole }> = {
   slot: { module: "participants", role: "admin" },
 };
 
+const FIXTURE_EVENTS = [
+  { id: "00000000-0000-4000-8000-000000000001", title: "Saturday Long Run: Senayan Loop", startsAt: "2026-12-05T22:30:00Z", timezone: "Asia/Jakarta", status: "registration_open", capacity: 120, confirmed: 96, waitlisted: 4, pending: 0, cancelled: 7, checkedIn: 0 },
+  { id: "00000000-0000-4000-8000-000000000002", title: "Midweek Tempo", startsAt: "2026-12-09T11:30:00Z", timezone: "Asia/Jakarta", status: "published", capacity: null, confirmed: 31, waitlisted: 0, pending: 2, cancelled: 1, checkedIn: 0 },
+];
+
 export function AdminReference({ surface = "overview" }: { surface?: string }) {
   const current = SURFACES[surface] ?? SURFACES.overview;
   const content = (() => {
     switch (surface) {
       case "overview-admin":
         return <OverviewView overview={{ membersByStatus: { state: "ok", value: { pending_verification: 4, active: 1287, suspended: 3, deactivated: 12 } },
-          upcomingEvents: { state: "ok", value: 2 }, avatarQueue: { state: "ok", value: 7 }, failedNotifications: { state: "unavailable" } }} />;
+          upcomingEvents: { state: "ok", value: 2 }, avatarQueue: { state: "ok", value: 7 }, failedNotifications: { state: "unavailable" },
+          eventOperations: { state: "ok", value: FIXTURE_EVENTS }, attendance: { state: "ok", value: { last7Days: 0, last30Days: 84 } }, openDataRequests: { state: "hidden" } }} />;
       case "members": return <MemberDirectoryView page={page("full")} status={null} search="" cursor="" />;
       case "members-restricted": return <MemberDirectoryView page={page("restricted")} status="active" search="Ayu" cursor="prev" />;
       case "members-empty": return <MemberDirectoryView page={{ view: "restricted", items: [], nextCursor: null }} status="suspended" search="" cursor="" />;
@@ -91,7 +97,8 @@ export function AdminReference({ surface = "overview" }: { surface?: string }) {
       case "slot": return <CmsModuleBoundary module="participants" />;
       default:
         return <OverviewView overview={{ membersByStatus: { state: "ok", value: { pending_verification: 4, active: 1287, suspended: 3, deactivated: 12 } },
-          upcomingEvents: { state: "ok", value: 2 }, avatarQueue: { state: "ok", value: 7 }, failedNotifications: { state: "ok", value: 1 } }} />;
+          upcomingEvents: { state: "ok", value: 2 }, avatarQueue: { state: "ok", value: 7 }, failedNotifications: { state: "ok", value: 1 },
+          eventOperations: { state: "ok", value: FIXTURE_EVENTS }, attendance: { state: "unavailable" }, openDataRequests: { state: "ok", value: 2 } }} />;
     }
   })();
   return (

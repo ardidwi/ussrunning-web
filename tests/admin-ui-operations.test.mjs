@@ -193,9 +193,35 @@ test("overview returns real counts for staff, hides metrics without permission",
   assert.equal(overview.avatarQueue.state, "ok");
   assert.deepEqual(overview.failedNotifications, { state: "ok", value: 0 });
   as(await account("member"));
-  assert.deepEqual(Object.values(await readAdminOverview()).map(m => m.state), ["hidden", "hidden", "hidden", "hidden"]);
+  const hidden = Object.values(await readAdminOverview()).map(m => m.state);
+  assert.equal(hidden.length, 7);
+  assert.ok(hidden.every(state => state === "hidden"));
   as(null);
   await assert.rejects(readAdminOverview(), code("UNAUTHENTICATED"));
+});
+
+test("operations overview: per-event capacity, attendance from check-ins, open data requests by permission", async () => {
+  const ev = (await query("INSERT INTO uss.events(slug,title,starts_at,status,capacity) VALUES($1,'Capacity Run',now()+interval '1 day','registration_open',10) RETURNING id", [randomUUID()]))[0];
+  const people = [];
+  for (const status of ["confirmed", "confirmed", "confirmed", "waitlisted", "pending", "cancelled"]) {
+    const a = await account("member");
+    const r = (await query("INSERT INTO uss.event_registrations(event_id,account_id,status,cancelled_at) VALUES($1,$2,$3,CASE WHEN $3='cancelled' THEN now() END) RETURNING id", [ev.id, a.id, status]))[0];
+    people.push({ a, r, status });
+  }
+  await query("INSERT INTO uss.check_ins(registration_id,event_id,checked_in_at) VALUES($1,$2,now()-interval '2 days'),($3,$2,now()-interval '20 days')", [people[0].r.id, ev.id, people[1].r.id]);
+  as(await account("admin"));
+  let overview = await readAdminOverview();
+  const op = overview.eventOperations.value.find(item => item.id === ev.id);
+  assert.deepEqual([op.capacity, op.confirmed, op.waitlisted, op.pending, op.cancelled, op.checkedIn], [10, 3, 1, 1, 1, 2]);
+  assert.ok(overview.eventOperations.value.length <= 5);
+  assert.ok(overview.attendance.value.last7Days >= 1);
+  assert.ok(overview.attendance.value.last30Days >= overview.attendance.value.last7Days + 1);
+  assert.equal(overview.openDataRequests.state, "hidden", "admin lacks users.manage");
+  assert.ok(!JSON.stringify(overview.eventOperations).includes(people[0].a.email), "aggregates only, no PII");
+  as(root);
+  overview = await readAdminOverview();
+  assert.equal(overview.openDataRequests.state, "ok");
+  assert.equal(typeof overview.openDataRequests.value, "number");
 });
 
 test("overview degrades a missing table to unavailable without failing other metrics", async () => {
