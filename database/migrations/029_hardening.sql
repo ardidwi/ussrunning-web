@@ -62,3 +62,12 @@ BEGIN
 END;
 $$;
 REVOKE ALL ON FUNCTION uss.consume_rate_limit(text,text,integer,integer) FROM PUBLIC;
+
+-- 2. Measured list-query indexes (D5.5). Evidence: scripts/performance/query-plans.mjs on a synthetic
+--    PGlite dataset (docs/PERFORMANCE-BUDGET.md). Both list pages had no index matching their keyset
+--    order, so every page read and sorted the whole table.
+-- Notification operations list: WHERE schema_version=1 ORDER BY queued_at DESC, id (keyset cursor).
+CREATE INDEX notification_v1_list_idx ON uss.notification_deliveries(queued_at DESC, id) WHERE schema_version = 1;
+-- Managed stories page without a status filter: ORDER BY created_at DESC, id DESC (keyset cursor).
+-- stories_managed_page_idx leads with status, so it only serves status-filtered pages.
+CREATE INDEX stories_managed_recent_idx ON uss.stories(created_at DESC, id DESC);

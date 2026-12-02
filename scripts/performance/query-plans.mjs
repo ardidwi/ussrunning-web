@@ -69,8 +69,11 @@ async function seed(pg) {
     FROM generate_series(1,$1) g JOIN LATERAL (SELECT id,email FROM uss.accounts OFFSET (g % 1000) LIMIT 1) a ON true`, [N.notifications]);
   await q(`INSERT INTO uss.media_assets(storage_provider,storage_key,mime_type,byte_size,width,height,uploaded_by,purpose,status,visibility,created_at)
     SELECT 'neon-s3','uss-media/perf-'||g||'.webp','image/webp',1000,10,10,$1,'cms','active','public',now()-make_interval(mins=>g) FROM generate_series(1,$2) g`, [staff, N.media]);
-  await q(`INSERT INTO uss.stories(slug,title,status,created_at,author_account_id)
-    SELECT 'perf-story-'||g,'Perf story '||g,CASE WHEN g%3=0 THEN 'published' ELSE 'draft' END,now()-make_interval(mins=>g),$1 FROM generate_series(1,$2) g`, [staff, N.stories]).catch(error => console.warn("stories seed skipped:", error.message));
+  await q("INSERT INTO uss.story_content_types(code,name) VALUES('story','Story') ON CONFLICT DO NOTHING");
+  await q(`INSERT INTO uss.stories(slug,content_type,title,body,status,published_at,created_at,author_account_id)
+    SELECT 'perf-story-'||g,'story','Perf story '||g,'[]'::jsonb,
+      CASE WHEN g%3=0 THEN 'published' ELSE 'draft' END,CASE WHEN g%3=0 THEN now()-make_interval(mins=>g) END,now()-make_interval(mins=>g),$1
+    FROM generate_series(1,$2) g`, [staff, N.stories]);
   await q(`INSERT INTO uss.audit_logs(actor_account_id,action,entity_type,entity_id,created_at)
     SELECT $1,CASE WHEN g%4=0 THEN 'member.barcode.looked_up' ELSE 'event.updated' END,'event',gen_random_uuid(),now()-make_interval(secs=>g) FROM generate_series(1,$2) g`, [staff, N.audit]);
   await q("SET session_replication_role = origin");
@@ -123,7 +126,8 @@ async function measure(label, upTo) {
     "stories: managed page": () => stories.listStories(storyValidation.filters({}, true), staff),
     "audit: last 30 days page": () => audit.readAudit(staff, true, auditValidation.validateAuditFilters({})),
     "attendance: own history page": () => attendance.readOwnAttendance(undefined),
-    "lookup quota: 30/minute count": () => query("SELECT count(*) FROM uss.audit_logs WHERE actor_account_id=$1 AND action IN ('member.barcode.looked_up','member.id.looked_up') AND created_at>clock_timestamp()-interval '1 minute'", [staff]),
+    "lookup quota: original volatile-only predicate": () => query("SELECT count(*) FROM uss.audit_logs WHERE actor_account_id=$1 AND action IN ('member.barcode.looked_up','member.id.looked_up') AND created_at>clock_timestamp()-interval '1 minute'", [staff]),
+    "lookup quota: D5.5 predicate (adds implied stable bound)": () => query("SELECT count(*) FROM uss.audit_logs WHERE actor_account_id=$1 AND action IN ('member.barcode.looked_up','member.id.looked_up') AND created_at>statement_timestamp()-interval '1 minute' AND created_at>clock_timestamp()-interval '1 minute'", [staff]),
   };
   const results = {};
   for (const [name, run] of Object.entries(cases)) {

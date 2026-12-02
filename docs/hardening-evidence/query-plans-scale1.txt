@@ -1,0 +1,48 @@
+
+## members: admin directory first page
+  [schema <= 028] {"ms":12.272,"seqScans":["Seq Scan(roles)","Seq Scan(roles)"],"sorts":1,"indexes":["Index Scan(accounts_pkey)","Bitmap Index Scan(account_roles_pkey)","Index Scan(accounts_created_page_idx)","Index Scan(member_profiles_pkey)","Index Only Scan(account_roles_pkey)"]}
+  [schema with 029] {"ms":5.049,"seqScans":["Seq Scan(roles)","Seq Scan(roles)"],"sorts":1,"indexes":["Index Scan(accounts_pkey)","Bitmap Index Scan(account_roles_pkey)","Index Scan(accounts_created_page_idx)","Index Scan(member_profiles_pkey)","Index Only Scan(account_roles_pkey)"]}
+
+## members: display-name prefix search
+  [schema <= 028] {"ms":67.124,"seqScans":["Seq Scan(roles)","Seq Scan(roles)"],"sorts":1,"indexes":["Index Scan(accounts_pkey)","Bitmap Index Scan(account_roles_pkey)","Index Scan(accounts_created_page_idx)","Index Scan(member_profiles_pkey)","Index Only Scan(account_roles_pkey)"]}
+  [schema with 029] {"ms":46.128,"seqScans":["Seq Scan(roles)","Seq Scan(roles)"],"sorts":1,"indexes":["Index Scan(accounts_pkey)","Bitmap Index Scan(account_roles_pkey)","Index Scan(accounts_created_page_idx)","Index Scan(member_profiles_pkey)","Index Only Scan(account_roles_pkey)"]}
+
+## participants: event roster page
+  [schema <= 028] {"ms":23.918,"seqScans":["Seq Scan(roles)","Seq Scan(events)"],"sorts":1,"indexes":["Index Scan(accounts_pkey)","Index Only Scan(account_roles_pkey)","Bitmap Index Scan(registrations_event_status_idx)"]}
+  [schema with 029] {"ms":4.359,"seqScans":["Seq Scan(roles)","Seq Scan(events)"],"sorts":1,"indexes":["Index Scan(accounts_pkey)","Index Only Scan(account_roles_pkey)","Bitmap Index Scan(registrations_event_status_idx)"]}
+
+## notifications: operations list page
+  [schema <= 028] {"ms":620.007,"seqScans":["Seq Scan(roles)","Seq Scan(notification_deliveries)"],"sorts":1,"indexes":["Index Scan(accounts_pkey)","Bitmap Index Scan(account_roles_pkey)"]}
+  [schema with 029] {"ms":3.034,"seqScans":["Seq Scan(roles)"],"sorts":0,"indexes":["Index Scan(accounts_pkey)","Bitmap Index Scan(account_roles_pkey)","Index Scan(notification_v1_list_idx)"]}
+
+## notifications: failed filter
+  [schema <= 028] {"ms":149.082,"seqScans":["Seq Scan(roles)","Seq Scan(notification_deliveries)"],"sorts":1,"indexes":["Index Scan(accounts_pkey)","Bitmap Index Scan(account_roles_pkey)"]}
+  [schema with 029] {"ms":4.017,"seqScans":["Seq Scan(roles)"],"sorts":0,"indexes":["Index Scan(accounts_pkey)","Bitmap Index Scan(account_roles_pkey)","Index Scan(notification_v1_list_idx)"]}
+
+## media: library page
+  [schema <= 028] {"ms":2.709,"seqScans":["Seq Scan(roles)"],"sorts":1,"indexes":["Index Scan(accounts_pkey)","Bitmap Index Scan(account_roles_pkey)","Index Scan(media_library_page_idx)"]}
+  [schema with 029] {"ms":3.718,"seqScans":["Seq Scan(roles)"],"sorts":1,"indexes":["Index Scan(accounts_pkey)","Bitmap Index Scan(account_roles_pkey)","Index Scan(media_library_page_idx)"]}
+
+## stories: managed page
+  [schema <= 028] {"ms":92.395,"seqScans":["Seq Scan(roles)","Seq Scan(stories)","Seq Scan(media_assets)","Seq Scan(story_bylines)","Seq Scan(categories)","Seq Scan(story_tags)","Seq Scan(story_tags)","Seq Scan(tags)"],"sorts":3,"indexes":["Index Scan(accounts_pkey)","Bitmap Index Scan(account_roles_pkey)"]}
+  [schema with 029] {"ms":2.43,"seqScans":["Seq Scan(roles)","Seq Scan(story_bylines)","Seq Scan(categories)","Seq Scan(story_tags)","Seq Scan(story_tags)","Seq Scan(tags)"],"sorts":2,"indexes":["Index Scan(accounts_pkey)","Bitmap Index Scan(account_roles_pkey)","Index Scan(stories_managed_recent_idx)","Index Scan(media_assets_pkey)"]}
+
+## audit: last 30 days page
+  [schema <= 028] {"ms":5.114,"seqScans":["Seq Scan(roles)"],"sorts":1,"indexes":["Bitmap Index Scan(account_roles_pkey)","Index Scan(accounts_pkey)","Index Scan(audit_created_idx)"]}
+  [schema with 029] {"ms":1.282,"seqScans":["Seq Scan(roles)"],"sorts":1,"indexes":["Bitmap Index Scan(account_roles_pkey)","Index Scan(accounts_pkey)","Index Scan(audit_created_idx)"]}
+
+## attendance: own history page
+  [schema <= 028] {"ms":0.533,"seqScans":[],"sorts":1,"indexes":["Index Scan(registrations_account_date_idx)","Index Scan(check_ins_registration_id_key)","Index Scan(events_pkey)"]}
+  [schema <= 028] {"ms":2.21,"seqScans":[],"sorts":1,"indexes":["Index Scan(registrations_account_date_idx)","Index Scan(check_ins_registration_id_key)"]}
+  [schema with 029] {"ms":0.2,"seqScans":[],"sorts":1,"indexes":["Index Scan(registrations_account_date_idx)","Index Scan(check_ins_registration_id_key)","Index Scan(events_pkey)"]}
+  [schema with 029] {"ms":0.751,"seqScans":[],"sorts":1,"indexes":["Index Scan(registrations_account_date_idx)","Index Scan(check_ins_registration_id_key)"]}
+
+## lookup quota: original volatile-only predicate
+  [schema <= 028] {"ms":230.076,"seqScans":["Seq Scan(audit_logs)"],"sorts":0,"indexes":[]}
+  [schema with 029] {"ms":127.552,"seqScans":["Seq Scan(audit_logs)"],"sorts":0,"indexes":[]}
+
+## lookup quota: D5.5 predicate (adds implied stable bound)
+  [schema <= 028] {"ms":0.138,"seqScans":[],"sorts":0,"indexes":["Index Scan(audit_actor_time_idx)"]}
+  [schema with 029] {"ms":0.265,"seqScans":[],"sorts":0,"indexes":["Index Scan(audit_actor_time_idx)"]}
+
+Synthetic volumes: {"accounts":20000,"events":200,"registrationsPerEvent":250,"checkInRatio":0.5,"notifications":60000,"media":6000,"stories":3000,"audit":150000}

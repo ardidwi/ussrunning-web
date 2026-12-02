@@ -237,7 +237,7 @@ test("auth flow: limits map to generic codes and never disclose account existenc
 test("the 009 verification quota and the 30/minute lookup quota are preserved, not re-implemented", () => {
   const limiter = readFileSync("lib/security/rate-limit.ts", "utf8").replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, "");
   assert.doesNotMatch(limiter, /members\.lookup|issue_email_verification|check_in_scan_limits/);
-  assert.match(readFileSync("lib/member/identity-repository.ts", "utf8"), /created_at>clock_timestamp\(\)-interval '1 minute'\)>=30/);
+  assert.match(readFileSync("lib/member/identity-repository.ts", "utf8"), /action IN \('member\.barcode\.looked_up','member\.id\.looked_up'\)\s+AND created_at>statement_timestamp\(\)-interval '1 minute'\s+AND created_at>clock_timestamp\(\)-interval '1 minute'\)>=30/);
   assert.match(readFileSync("lib/auth/email-verification.ts", "utf8"), /uss\.issue_email_verification\(\$1::uuid,\$2,\$3,\$4,\$5,\$6\)/);
   const sql = readFileSync("database/migrations/029_hardening.sql", "utf8");
   assert.doesNotMatch(sql, /email_verification_tokens|audit_logs|check_in_scan_limits/, "029 does not touch existing quota storage");
@@ -276,4 +276,18 @@ test("newsletter action: bots are dropped silently, per-email limit applies befo
   try { await assert.rejects(actions.subscribeNewsletter(form({ email: "new@example.test", consent: "on" })), /NEWSLETTER_UNAVAILABLE/); }
   finally { failDb = false; }
   assert.equal(await count("new@example.test"), 0, "fails closed");
+});
+
+test("D5.5: 029 list indexes exist and the lookup quota's added bound is index-eligible without changing results", async () => {
+  const names = (await query("SELECT indexname FROM pg_indexes WHERE schemaname='uss' AND indexname IN ('notification_v1_list_idx','stories_managed_recent_idx','rate_limit_counters_expiry_idx') ORDER BY 1")).map(r => r.indexname);
+  assert.deepEqual(names, ["notification_v1_list_idx", "rate_limit_counters_expiry_idx", "stories_managed_recent_idx"]);
+  const plan = async sql => { await query("SET enable_seqscan=off"); try { return JSON.stringify((await query("EXPLAIN (FORMAT JSON) " + sql, [hex("0").slice(0, 8) + "-0000-4000-8000-000000000000"]))[0]["QUERY PLAN"]); } finally { await query("RESET enable_seqscan"); } };
+  const base = "SELECT count(*) FROM uss.audit_logs WHERE actor_account_id=$1::uuid AND action IN ('member.barcode.looked_up','member.id.looked_up') AND created_at>clock_timestamp()-interval '1 minute'";
+  assert.doesNotMatch(await plan(base), /"Index Cond":"[^"]*created_at/, "a volatile bound cannot drive the index");
+  assert.match(await plan(base.replace("AND created_at>clock", "AND created_at>statement_timestamp()-interval '1 minute' AND created_at>clock")), /"Index Cond":"[^"]*created_at/);
+  // Same rows either way: statement_timestamp() <= clock_timestamp(), so the added bound is implied.
+  const actor = (await query("INSERT INTO uss.accounts(auth_provider_user_id,email) VALUES('q-1','q-1@example.test') RETURNING id"))[0].id;
+  for (const age of [5, 30, 59, 61, 120, 3600]) await query("INSERT INTO uss.audit_logs(actor_account_id,action,entity_type,created_at) VALUES($1,'member.id.looked_up','member_profile',clock_timestamp()-make_interval(secs=>$2))", [actor, age]);
+  const count = async sql => (await query(sql.replace("$1::uuid", "'" + actor + "'::uuid")))[0].count;
+  assert.equal(await count(base), await count(base.replace("AND created_at>clock", "AND created_at>statement_timestamp()-interval '1 minute' AND created_at>clock")));
 });
