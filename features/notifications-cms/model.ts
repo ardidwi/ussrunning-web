@@ -1,6 +1,5 @@
 import type { NotificationDto, NotificationStatus, NotificationType } from "@/lib/notifications/notification-types";
-import { NOTIFICATION_TYPES as ALL_NOTIFICATION_TYPES } from "@/lib/notifications/notification-types";
-export const NOTIFICATION_TYPES = ALL_NOTIFICATION_TYPES.filter(type => type !== "member_welcome");
+export { NOTIFICATION_TYPES } from "@/lib/notifications/notification-types";
 
 export const NOTIFICATIONS_MODULE = "notifications";
 export const NOTIFICATION_STATUSES: readonly NotificationStatus[] = ["pending", "sending", "sent", "failed", "cancelled"];
@@ -18,8 +17,9 @@ export function notificationsHref(values: Record<string, string> = {}, module: s
 
 /** A failure the scheduler will not retry (attempt cap, permanent rejection or changed envelope). */
 export function isFinalFailure(n: NotificationDto) { return n.status === "failed" && !n.retryable; }
-export function canResend(n: NotificationDto) { return n.status === "pending" || (n.status === "failed" && n.retryable); }
-export function canCancel(n: NotificationDto) { return n.status === "pending" || (n.status === "failed" && n.retryable); }
+// Welcome emails are visible for failure triage but only the protected job retries them (no event to re-check).
+export function canResend(n: NotificationDto) { return n.type !== "member_welcome" && (n.status === "pending" || (n.status === "failed" && n.retryable)); }
+export function canCancel(n: NotificationDto) { return n.type !== "member_welcome" && (n.status === "pending" || (n.status === "failed" && n.retryable)); }
 
 export function statusLabel(n: NotificationDto) {
   if (isFinalFailure(n)) return "failed — final";

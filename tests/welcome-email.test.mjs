@@ -273,3 +273,24 @@ test("staff resend/cancel cannot target welcome intents; one logical welcome per
   assert.deepEqual(duplicates, []);
   assert.match(readFileSync("database/migrations/028_email_settings_and_welcome.sql", "utf8"), /WHEN \(OLD\.status = 'pending_verification' AND NEW\.status = 'active'/);
 });
+
+test("welcome failures are visible in the staff queue but only the protected job may retry them", async () => {
+  await drain();
+  const account = await pending();
+  await consume(await issue(account));
+  mode = "invalid";
+  await job.runNotificationJob(delivery);
+  mode = "ok";
+  const [admin] = await query("INSERT INTO uss.accounts(auth_provider_user_id,email,status,email_verified_at) VALUES($1,$2,'active',now()) RETURNING id", [randomUUID(), randomUUID() + "@example.test"]);
+  await query("INSERT INTO uss.account_roles(account_id,role_id) SELECT $1,id FROM uss.roles WHERE code='admin'", [admin.id]);
+  const repo = load("lib/notifications/notification-repository.ts");
+  const items = await repo.listNotifications(admin.id, { type: "member_welcome", status: "failed", cursor: null, limit: 50 });
+  const row = items.find(item => item.account_id === account.id);
+  assert.ok(row, "failed welcome is listed for triage");
+  const { loader } = await import("./frontend-loader.mjs");
+  const model = loader()("features/notifications-cms/model.ts");
+  const dto = { type: "member_welcome", status: "failed", retryable: true };
+  assert.equal(model.canResend(dto), false);
+  assert.equal(model.canCancel(dto), false);
+  assert.ok(model.NOTIFICATION_TYPES.includes("member_welcome"));
+});
