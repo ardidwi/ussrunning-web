@@ -90,7 +90,7 @@ export function AvatarEditor({ photo, name, version: initialVersion, onSaved, up
           ? "Your profile changed in another tab or device. Your crop is kept: save it again over the latest profile, or choose a different photo."
           : result.code === "IDENTITY_RATE_LIMITED" ? "Too many photo uploads. Try again in an hour."
           : result.code === "AVATAR_INVALID" ? "Choose a clear photo at least 128 pixels wide and high."
-          : result.code === "PRIVACY_CONSENT_REQUIRED" ? "Acknowledge the Privacy Policy before adding a photo. Reload the page to continue."
+          : result.code === "PRIVACY_CONSENT_REQUIRED" ? "Acknowledge the Privacy Policy before adding a photo. Return to the first onboarding step to continue."
           : "Your photo could not be saved. Try again.");
         return;
       }
