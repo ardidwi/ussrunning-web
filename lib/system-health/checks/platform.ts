@@ -1,0 +1,113 @@
+import { CONFIG_GROUPS, missingVariables, validateProductionEnv } from "../env-validators.mjs";
+import type { HealthCheck } from "../types";
+
+/** Highest migration file in database/migrations; a test keeps this in sync with the repository. */
+export const REPO_LATEST_MIGRATION = "028";
+
+/**
+ * One read-only schema marker per migration (table/index, column or uss function). The runtime role
+ * cannot read the migration ledger by design (database/runtime-grants.sql), so markers are the
+ * runtime evidence; the ledger is consulted only when readable. 006 and 008 change constraints and
+ * triggers only and are covered by later markers.
+ */
+export const MIGRATION_MARKERS: readonly { version: string; kind: "rel" | "col" | "fn"; name: string }[] = [
+  { version: "001", kind: "fn", name: "touch_updated_at" },
+  { version: "002", kind: "rel", name: "uss.accounts" },
+  { version: "003", kind: "rel", name: "uss.member_profiles" },
+  { version: "004", kind: "rel", name: "uss.events" },
+  { version: "005", kind: "rel", name: "uss.notification_deliveries" },
+  { version: "007", kind: "fn", name: "guard_event_relation_identity" },
+  { version: "009", kind: "col", name: "uss.email_verification_tokens:email_hash" },
+  { version: "010", kind: "col", name: "uss.event_passes:token_key_id" },
+  { version: "011", kind: "col", name: "uss.check_ins:event_pass_id" },
+  { version: "012", kind: "col", name: "uss.media_assets:visibility" },
+  { version: "013", kind: "rel", name: "uss.stories_managed_page_idx" },
+  { version: "014", kind: "rel", name: "uss.galleries" },
+  { version: "015", kind: "col", name: "uss.partners:partner_type" },
+  { version: "016", kind: "col", name: "uss.site_content:schema_version" },
+  { version: "017", kind: "col", name: "uss.notification_deliveries:template_key" },
+  { version: "018", kind: "fn", name: "version_account" },
+  { version: "019", kind: "fn", name: "manage_role" },
+  { version: "020", kind: "col", name: "uss.accounts:member_number" },
+  { version: "021", kind: "fn", name: "claim_notification_for_job" },
+  { version: "022", kind: "rel", name: "uss.newsletter_subscriptions" },
+  { version: "023", kind: "fn", name: "guard_cms_media_reference" },
+  { version: "024", kind: "rel", name: "uss.media_upload_intents" },
+  { version: "025", kind: "rel", name: "uss.member_profiles_avatar_review_queue_idx" },
+  { version: "026", kind: "rel", name: "uss.data_deletion_requests" },
+  { version: "027", kind: "fn", name: "ensure_member_role" },
+  { version: "028", kind: "fn", name: "publish_email_copy" },
+];
+
+const MARKER_SQL = `SELECT m->>'version' AS version, CASE m->>'kind'
+    WHEN 'rel' THEN to_regclass(m->>'name') IS NOT NULL
+    WHEN 'fn' THEN EXISTS (SELECT 1 FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname='uss' AND p.proname=m->>'name')
+    ELSE EXISTS (SELECT 1 FROM pg_attribute a WHERE a.attrelid=to_regclass(split_part(m->>'name',':',1))
+      AND a.attname=split_part(m->>'name',':',2) AND a.attnum>0 AND NOT a.attisdropped)
+  END AS present FROM jsonb_array_elements($1::jsonb) m`;
+
+export const configurationCheck: HealthCheck = {
+  id: "configuration",
+  label: "Configuration readiness",
+  area: "configuration",
+  async run({ env }) {
+    const missing = missingVariables(env);
+    if (missing.length) {
+      return { state: "not_configured", evidence: "configuration", summary: `${missing.length} required variable(s) are not set.`, details: missing };
+    }
+    const errors = validateProductionEnv(env);
+    if (errors.length) return { state: "failing", evidence: "configuration", summary: "Some variables are set but invalid.", details: errors };
+    return { state: "ok", evidence: "configuration", summary: `All ${Object.values(CONFIG_GROUPS).flat().length} required variables are present and well-formed.` };
+  },
+};
+
+export const databaseCheck: HealthCheck = {
+  id: "database",
+  label: "Database connectivity",
+  area: "database",
+  async run({ env, read }) {
+    if (missingVariables(env, CONFIG_GROUPS.database).length) return { state: "not_configured", evidence: "configuration", summary: "DATABASE_URL is not set.", details: ["DATABASE_URL"] };
+    try {
+      await read("SELECT 1 FROM uss.accounts LIMIT 0");
+      return { state: "ok", evidence: "runtime", summary: "A read-only query succeeded with the runtime role." };
+    } catch {
+      return { state: "failing", evidence: "runtime", summary: "A read-only query failed." };
+    }
+  },
+};
+
+export const migrationsCheck: HealthCheck = {
+  id: "migrations",
+  label: "Migration status",
+  area: "database",
+  async run({ read }) {
+    let rows: { version: string; present: boolean }[];
+    try {
+      rows = await read(MARKER_SQL, [JSON.stringify(MIGRATION_MARKERS)]);
+    } catch {
+      return { state: "unknown", evidence: "none", summary: "Schema markers could not be read." };
+    }
+    const missing = rows.filter(row => !row.present).map(row => row.version).sort();
+    let prefix = "000";
+    for (const marker of MIGRATION_MARKERS) {
+      if (missing.includes(marker.version)) break;
+      prefix = marker.version;
+    }
+    let ledger: string | null = null;
+    try {
+      const [access] = await read<{ readable: boolean }>(
+        "SELECT to_regclass('uss_migrations.schema_migrations') IS NOT NULL AND has_table_privilege('uss_migrations.schema_migrations','SELECT') AS readable");
+      if (access?.readable) ledger = (await read<{ latest: string | null }>("SELECT max(version) AS latest FROM uss_migrations.schema_migrations"))[0]?.latest ?? null;
+    } catch {
+      ledger = null;
+    }
+    const ledgerNote = ledger ? `Ledger records ${ledger}.` : "Ledger not readable by the runtime role (by design); run npm run prod:ready for the authoritative ledger check.";
+    if (missing.length) {
+      return { state: "failing", evidence: "runtime", summary: `Schema is applied through ${prefix}; repository expects ${REPO_LATEST_MIGRATION}. ${ledgerNote}`, details: missing.map(version => `Migration ${version} not detected`) };
+    }
+    if (ledger && ledger < REPO_LATEST_MIGRATION) {
+      return { state: "failing", evidence: "runtime", summary: `Ledger records ${ledger}; repository expects ${REPO_LATEST_MIGRATION}.` };
+    }
+    return { state: "ok", evidence: "runtime", summary: `Schema markers for every migration through ${REPO_LATEST_MIGRATION} are present. ${ledgerNote}` };
+  },
+};
