@@ -60,11 +60,16 @@ test("no browser code uses the pass-through; every auth flow is a server-side SD
     const source = readFileSync(file, "utf8");
     if (file.replaceAll("\\", "/").startsWith("app/api/auth/")) continue;
     assert.ok(!/["'`]\/api\/auth\//.test(source), `${file} must not call /api/auth/* from the browser`);
-    assert.ok(!/@neondatabase\/auth\/(react|vanilla)|@neondatabase\/auth["']|createAuthClient/.test(source), `${file} must not ship a browser auth client`);
+    assert.ok(!/@neondatabase\/auth(-ui|\/react|\/vanilla|["'])|better-auth\/(client|react)|createAuthClient/.test(source), `${file} must not ship a browser auth client`);
   }
   const flow = readFileSync("lib/auth/flow-service.ts", "utf8");
   for (const call of ["getAuth().signIn.email", "getAuth().signUp.email", "getAuth().requestPasswordReset", "getAuth().resetPassword"]) assert.ok(flow.includes(call), call);
   assert.match(readFileSync("lib/auth/flow-actions.ts", "utf8"), /getAuth\(\)\.signOut\(\)/);
+  // Sign-out from the member shell is the server action, not a browser POST to /api/auth/sign-out.
+  assert.match(readFileSync("app/dashboard/layout.tsx", "utf8"), /import \{ signOut \} from "@\/lib\/auth\/flow-actions"/);
+  // Email links never point at the pass-through: verification is app-owned and reset returns to /login.
+  assert.match(readFileSync("lib/email/proof.ts", "utf8"), /new URL\("\/api\/account\/verify-email", baseUrl\)/);
+  assert.match(flow, /`\$\{url\.origin\}\/login\?flow=reset`/);
   assert.match(readFileSync("lib/auth/server.ts", "utf8"), /from "@neondatabase\/auth\/next\/server"/);
   // The installed SDK's server methods fetch NEON_AUTH_BASE_URL directly (not this route).
   const sdk = readFileSync("node_modules/@neondatabase/auth/dist/" + readdirSync("node_modules/@neondatabase/auth/dist").find(f => /^server-.*\.mjs$/.test(f)), "utf8");
