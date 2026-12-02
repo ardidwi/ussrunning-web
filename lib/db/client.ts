@@ -1,6 +1,7 @@
 import "server-only";
 import { neon } from "@neondatabase/serverless";
 import { DatabaseError, normalizeDatabaseError } from "./errors";
+import { logEvent } from "@/lib/observability/logger";
 
 let cached: ReturnType<typeof neon> | undefined;
 let cachedUrl: string | undefined;
@@ -26,10 +27,28 @@ export function getSql() {
   return cached;
 }
 
+/**
+ * D5.3: true for failures that mean "the database could not be reached or is refusing work" rather
+ * than an ordinary SQL outcome (constraint, permission, validation): no SQLSTATE at all (transport /
+ * fetch failure), class 08 connection exceptions, 57P0x shutdowns and 53300 connection exhaustion.
+ */
+export function isConnectivityFailure(error: unknown): boolean {
+  if (error instanceof DatabaseError) return false; // Already classified by application code.
+  const code = error && typeof error === "object" && "code" in error ? String((error as { code: unknown }).code) : "";
+  if (!/^[0-9A-Z]{5}$/.test(code)) return true;
+  return code.startsWith("08") || /^57P0[1-3]$/.test(code) || code === "53300";
+}
+
 /** SQL text must be developer-owned; all external values go in params. */
 export async function query<T = Record<string, unknown>>(text: string, params: unknown[] = []): Promise<T[]> {
   const sql = getSql();
-  return await sql.query(text, params) as T[];
+  try {
+    return await sql.query(text, params) as T[];
+  } catch (error) {
+    // Logged without SQL text, parameters, host or the driver message; the error is rethrown unchanged.
+    if (isConnectivityFailure(error)) logEvent("error", "db.connectivity_failure", { cause: error });
+    throw error;
+  }
 }
 
 /** Opt-in sanitized errors for new repositories. Legacy query preserves SQLSTATE/constraint handling. */

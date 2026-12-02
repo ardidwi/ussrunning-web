@@ -1,22 +1,42 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { NEON_AUTH_SESSION_COOKIE_NAME } from "@neondatabase/auth/server";
 
+/** Kept in sync with lib/observability/request-context.ts (the proxy stays dependency-light). */
+const REQUEST_ID_HEADER = "x-uss-request-id";
+const RESPONSE_REQUEST_ID_HEADER = "x-request-id";
+const PROTECTED = /^\/(?:dashboard|admin)(?:\/|$)/;
+
 /**
- * UX routing only — never authorization. Visitors with no auth session cookie
- * at all have not signed in, so they are sent to the sign-in page instead of a
- * member/admin shell that would tell them their "session expired" and offer
- * "Sign out". Requests that carry a cookie continue unchanged: the server-side
- * guards (requireAuthenticatedUser / requirePermission) remain the authority
- * and correctly report a genuinely expired session.
+ * 1. Request correlation (D5.3): every matched request gets a fresh server-generated id on the
+ *    request (REQUEST_ID_HEADER, overwriting any client value) and the response (x-request-id).
+ *    Public static pages are deliberately not matched so they stay CDN-cacheable without a proxy hop;
+ *    their server actions fall back to the platform request id (request-context.ts).
+ * 2. UX routing only — never authorization. Visitors with no auth session cookie at all have not
+ *    signed in, so they are sent to the sign-in page instead of a member/admin shell that would tell
+ *    them their "session expired" and offer "Sign out". Requests that carry a cookie continue
+ *    unchanged: the server-side guards (requireAuthenticatedUser / requirePermission) remain the
+ *    authority and correctly report a genuinely expired session.
  */
 export function proxy(request: NextRequest) {
-  if (request.cookies.has(NEON_AUTH_SESSION_COOKIE_NAME)) return NextResponse.next();
+  const requestId = crypto.randomUUID();
   const { pathname, search } = request.nextUrl;
-  const login = new URL("/login", request.url);
-  login.searchParams.set("returnTo", `${pathname}${search}`);
-  return NextResponse.redirect(login);
+  if (PROTECTED.test(pathname) && !request.cookies.has(NEON_AUTH_SESSION_COOKIE_NAME)) {
+    const login = new URL("/login", request.url);
+    login.searchParams.set("returnTo", `${pathname}${search}`);
+    const redirect = NextResponse.redirect(login);
+    redirect.headers.set(RESPONSE_REQUEST_ID_HEADER, requestId);
+    return redirect;
+  }
+  const headers = new Headers(request.headers);
+  headers.set(REQUEST_ID_HEADER, requestId);
+  const response = NextResponse.next({ request: { headers } });
+  response.headers.set(RESPONSE_REQUEST_ID_HEADER, requestId);
+  return response;
 }
 
 export const config = {
-  matcher: ["/dashboard", "/dashboard/:path*", "/admin", "/admin/:path*"],
+  matcher: [
+    "/dashboard", "/dashboard/:path*", "/admin", "/admin/:path*",
+    "/api/:path*", "/login", "/join",
+  ],
 };

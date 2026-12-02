@@ -158,7 +158,18 @@ test("proxy sends visitors without a session to sign in and leaves sessions to s
     new NextRequest("https://uss.example/admin", { headers: { cookie: `${NEON_AUTH_SESSION_COOKIE_NAME}=token` } }),
   );
   assert.equal(signedIn.headers.get("location"), null);
-  assert.deepEqual(config.matcher, ["/dashboard", "/dashboard/:path*", "/admin", "/admin/:path*"]);
+  // D5.3 correlation: matched requests carry a fresh server id; a client-sent id is overwritten.
+  const forged = proxy(new NextRequest("https://uss.example/api/jobs/notifications", { headers: { "x-uss-request-id": "forged" } }));
+  assert.equal(forged.headers.get("location"), null, "API routes are never redirected by the proxy");
+  assert.match(forged.headers.get("x-request-id"), /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+  assert.equal(forged.headers.get("x-middleware-request-x-uss-request-id"), forged.headers.get("x-request-id"));
+  assert.match(anonymous.headers.get("x-request-id"), /^[0-9a-f-]{36}$/);
+  const login = proxy(new NextRequest("https://uss.example/login"));
+  assert.equal(login.headers.get("location"), null, "/login is matched for correlation only");
+  assert.notEqual(login.headers.get("x-request-id"), forged.headers.get("x-request-id"));
+  assert.equal(proxy(new NextRequest("https://uss.example/administrator")).headers.get("location"), null, "prefix match is segment-exact");
+  assert.deepEqual(config.matcher, ["/dashboard", "/dashboard/:path*", "/admin", "/admin/:path*", "/api/:path*", "/login", "/join"]);
+  for (const path of config.matcher) assert.doesNotMatch(path, /^\/(?:$|stories|gallery|events)/, "public pages stay outside the proxy");
 });
 
 function sources(dir) {

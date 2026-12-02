@@ -4,8 +4,16 @@ import { redirect } from "next/navigation";
 import { executeAuthFlow } from "./flow-service";
 import { getAuth, isAuthConfigured } from "./server";
 import type { AuthOperation, AuthResult } from "./contract";
+import { logEvent } from "@/lib/observability/logger";
+import { currentRequestContext } from "@/lib/observability/request-context";
+/** Sanitized failure codes only: never the email, password, token or a provider message. */
+const quietFailures = new Set(["VALIDATION_ERROR"]);
 export async function runAuthOperation(operation: AuthOperation, input: FormData, returnTo?: string): Promise<AuthResult> {
   const result = await executeAuthFlow(operation, input, returnTo);
+  if (result.state === "error" && !quietFailures.has(result.code)) {
+    const { requestId } = await currentRequestContext();
+    logEvent(["AUTH_UNAVAILABLE", "UNKNOWN_ERROR"].includes(result.code) ? "error" : "warn", "auth.failure", { operation, code: result.code }, requestId);
+  }
   if (["signed_in","verified","already_verified","password_reset"].includes(result.state)) revalidatePath("/dashboard", "layout");
   return result;
 }

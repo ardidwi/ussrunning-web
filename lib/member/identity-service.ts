@@ -10,6 +10,7 @@ import { memberBarcode } from "./barcode-contract";
 import { parseMemberIdInput } from "./member-id-contract";
 import { attachAvatar, findMemberByBarcode, findMemberByNumber, reserveAvatarUpload, reviewAvatar as saveReview } from "./identity-repository";
 import { AVATAR_EDGE, AVATAR_MAX_BYTES, AVATAR_MIMES, type IdentityCode, type IdentityResult, type MembershipLookup } from "./identity-types";
+import { logEvent } from "@/lib/observability/logger";
 
 class IdentityError extends Error {
   constructor(readonly code: IdentityCode, readonly retryAfterSeconds?: number) { super(code); }
@@ -26,7 +27,7 @@ export async function identityResult<T>(execute: () => Promise<T>): Promise<Iden
       ...(error.code === "IDENTITY_RATE_LIMITED" ? { retryAfterSeconds: error.retryAfterSeconds } : {}),
     };
     if (error instanceof AccountError || error instanceof AuthorizationError) return { ok: false, code: error.code };
-    console.error("Member identity operation failed");
+    logEvent("error", "identity.failure", { cause: error });
     return { ok: false, code: "IDENTITY_UNAVAILABLE" };
   }
 }
@@ -61,7 +62,8 @@ export function createMemberIdentityService(storage: StorageProvider) {
       const id = randomUUID(), storageKey = `member-avatars/${id}.webp`;
       try {
         await storage.put(storageKey, bytes, "image/webp", "private");
-      } catch {
+      } catch (error) {
+        logEvent("error", "storage.failure", { operation: "put_member_avatar", provider: storage.id, cause: error });
         throw new IdentityError("AVATAR_UNAVAILABLE");
       }
       const asset = {

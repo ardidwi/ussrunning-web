@@ -170,7 +170,7 @@ test("migration status uses schema markers; a missing migration is failing, neve
   try {
     const missing = byId(await service.readSystemHealth(ENV)).migrations;
     assert.equal(missing.state, "failing");
-    assert.match(missing.summary, /applied through 027; repository expects 028/);
+    assert.match(missing.summary, /applied through 027; repository expects 029/);
   } finally {
     await query("ALTER FUNCTION uss.publish_email_copy_hidden(uuid,text,integer,jsonb) RENAME TO publish_email_copy");
   }
