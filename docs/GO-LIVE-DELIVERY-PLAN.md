@@ -260,7 +260,8 @@ Kirim langsung ke main setelah gerbang §2 lulus; jangan push branch.
 
 ## 10. Status deliverable
 
-Diperbarui 2026-12-01 oleh agent lead setelah remediasi audit P2 (Fase D) dan konfigurasi Resend oleh Owner (D0.1). "Kode di `main`" berarti lulus gerbang §2 secara lokal dan sudah ter-deploy; deliverable baru dianggap **selesai** bila kriteria selesai di §4 terpenuhi di lingkungan live. Bukti lengkap ada di [ENGINEERING-ROADMAP.md](ENGINEERING-ROADMAP.md#lead-integration-log--go-live-lanes).
+Diperbarui 2026-12-02 oleh agent lead (pemulihan master orchestrator, hotfix dashboard dan particle);
+sebelumnya 2026-12-01 oleh agent lead setelah remediasi audit P2 (Fase D) dan konfigurasi Resend oleh Owner (D0.1). "Kode di `main`" berarti lulus gerbang §2 secara lokal dan sudah ter-deploy; deliverable baru dianggap **selesai** bila kriteria selesai di §4 terpenuhi di lingkungan live. Bukti lengkap ada di [ENGINEERING-ROADMAP.md](ENGINEERING-ROADMAP.md#lead-integration-log--go-live-lanes).
 
 | ID | Status | Catatan |
 | --- | --- | --- |
@@ -269,7 +270,7 @@ Diperbarui 2026-12-01 oleh agent lead setelah remediasi audit P2 (Fase D) dan ko
 | D0.5 | Kode di `main` | `npm run admin:bootstrap`; test PGlite termasuk penolakan saat super_admin aktif sudah ada. Butuh migration 020 + operator untuk dijalankan. |
 | D0.6 | Kode di `main` | Kode lama dihapus termasuk `lib/session.ts` dan `app/dashboard/actions.ts`; `signOut` pindah ke `lib/auth/flow-actions.ts`. Sisa referensi `public.*` hanya guard baca di `lib/auth/legacy-cutover.ts`. Drop tabel `public.*` tetap migration terpisah dengan persetujuan. |
 | D0.7 | Kode di `main` | Redirect tanpa sesi via `proxy.ts`, shell `/admin` bermerek, format tahun. |
-| D0.8 | Berjalan | ESLint flat config dan perbaikan lint ada pada cabang lokal `local/tooling` (`5acec99`); lint CI dan Playwright menyusul setelah Brand Polish. |
+| D0.8 | Kode di `main` + CI terverifikasi | ESLint 9 flat config (`5acec99`), lint di CI (`53d6d23`). CI run 46611768188/46781826197: 0 error; warning 73 → 69 setelah hotfix dashboard (warning lama, belum ditutup). |
 | D0.9 | Kode di `main` | Kebijakan K-07 tercatat di AGENTS.md §26. |
 | D0.10 | Menunggu Owner | Uji E0–E2 membutuhkan persetujuan pengiriman dan inbox uji. |
 | D1.1–D1.5 | Kode di `main`, menunggu D0.2/D0.3 | Avatar private + URL bertanda tangan, K-01, K-02, guard `PROFILE_INCOMPLETE`, `members.lookup` admin/super admin. Fitur menampilkan state "unavailable" sampai migration 020 dan storage aktif. |
@@ -277,6 +278,7 @@ Diperbarui 2026-12-01 oleh agent lead setelah remediasi audit P2 (Fase D) dan ko
 | D1.7–D1.9, D1.11 | Kode di `main`, QA HP fisik tertunda | QA browser Chromium 320–1440px lulus; uji kamera/unduh di iOS Safari & Android Chrome masih gerbang launch. |
 | D1.10 | Menunggu persetujuan Owner | Copy Join, Membership, Privacy. AUDIT P2-6: Privacy kembali mencantumkan data profil opsional (kota, Instagram, tanggal lahir, gender, ukuran jersey) dan tujuan foto untuk verifikasi identitas oleh staf; perubahan copy ini juga perlu persetujuan Owner. |
 | D2.1–D2.5, D2.7, D2.8, D2.10 | Kode di `main` (wave 2, deploy `e388baa`), menunggu migration 020–026 | Members, Roles, `members.read` terbatas (email disamarkan untuk admin, juga di daftar/CSV peserta), antrian foto, overview, peserta + CSV, antrian notifikasi, scanner di `/admin` + lookup Member ID. QA browser dengan fixture; belum diuji dengan sesi nyata. |
+| Hotfix dashboard (2026-12-02) | Kode di `main` (`a4438c8`), CI + deploy terverifikasi | Registry slot admin ternyata kosong sejak `08eb5cc` (Media, Peserta, Notifikasi, Data requests tampil "not connected"). Kandidat ChatGPT `39d912a` dipulihkan (cherry-pick `d663688`) + test registry/grup navigasi. Test route `/admin` memakai modul halaman asli dengan service mock; **belum ada harness browser login nyata** (ditugaskan ke Settings & Ops). Modul tetap bergantung pada migration/storage/email. |
 | D2.6 | Kode di `main`, menunggu Owner | Job `/api/jobs/notifications` tiap 5 menit (Vercel Cron diterima saat deploy). Butuh `CRON_SECRET` (≥ 32 karakter) di Vercel, migration 021 dan D0.1 Resend. Saat ini route mengembalikan 503 (fail closed). |
 | D2.9 | Belum dimulai | Wave 3. Acuan desain email: [EMAIL-DESIGN-BRIEF.md](EMAIL-DESIGN-BRIEF.md) (2026-12-01). |
 | D3.1–D3.5, D3.8 | Kode di `main` (`6416748`), menunggu migration 023–024 + CORS bucket | Upload presigned + finalisasi server, media library, Story berbasis blok + editor, kategori/tag/byline, revalidasi tag, filter kategori `/stories`, guard DB 023 (referensi CMS tidak bisa ke avatar). Bucket butuh CORS PUT dari origin situs. |
@@ -284,4 +286,6 @@ Diperbarui 2026-12-01 oleh agent lead setelah remediasi audit P2 (Fase D) dan ko
 | D3.6 | Kode di `main`, menunggu D0.2 | Halaman publik dari CMS tanpa data dummy; konten nyata tampil setelah migration diterapkan. |
 | D3.7 | Kode di `main` | Metadata per halaman (termasuk `/join`, `/membership`, `/privacy`), OG image, sitemap, robots, ikon, 404, redirect `/events`. Uji preview share WhatsApp/IG tertunda. |
 | Audit P2-1..P2-8 | Kode di `main` (`92a8075`), menunggu migration 027 + staging | 027 tercatat di Git. Ledger Neon yang diperiksa berhenti di 009 dan belum memiliki `uss.ensure_member_role(uuid)`. Verifikasi hak EXECUTE dan pembatasan DML role runtime dilakukan setelah rehearsal dan penerapan grant. Copy Privacy menunggu persetujuan Owner. |
+| Hotfix hero particle-only (2026-12-02) | Kode di `main` (`0099fab`, `b36ff49`), CI + deploy terverifikasi | Logo USS + ® seluruhnya partikel (tanpa bitmap), aksen merah 1/13. Live: drawImage kanvas = 0 di 320–1920px, motion 61 asersi lulus. Uji perangkat fisik tetap gerbang launch. |
+| D5.4 | Sebagian: E2E di CI terverifikasi | Playwright 11 journey (fixture, tanpa login nyata) lulus di CI. Audit aksesibilitas, uji iOS/Android, uji scan QR luar ruangan, dan E2E login nyata belum. |
 | D4.2–D4.5, D5.x | Pekerjaan Wave 3 dan gerbang Owner masih terbuka | D4.2, D4.3, D5.1, D5.3, D5.4, D5.5 dijadwalkan di wave 3. D5.8: HTTPS/HSTS dan redirect terverifikasi, penyelarasan canonical dan bukti DMARC masih terbuka. |
