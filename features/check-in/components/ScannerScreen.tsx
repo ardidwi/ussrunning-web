@@ -1,6 +1,6 @@
 "use client";
-import { MemberAvatar } from "@/features/member-card/components/MemberAvatar";
 import { useEffect, useRef, useState } from "react";
+import type { AvatarDTO } from "@/lib/member/profile-types";
 import { Button, LinkButton } from "@/components/ui/Button";
 import { Field } from "@/components/ui/Field";
 import { Input } from "@/components/ui/Input";
@@ -28,6 +28,17 @@ const production: ScannerAdapter = {
   read: readScannerContext,
   scan: submitCheckIn,
 };
+/** Falls back to the explicit "no photo" mark when the signed URL is rejected or has expired. */
+function CheckInPhoto({ photo }: { photo: AvatarDTO | null }) {
+  const [failed, setFailed] = useState(false);
+  if (!photo || failed)
+    return <span className="uss-card-avatar uss-scanner-no-photo" role="img" aria-label="No photo available">?</span>;
+  return (
+    <img className="uss-card-avatar" src={photo.url} alt="Runner photo on file" width={84} height={84}
+      referrerPolicy="no-referrer" onError={() => setFailed(true)} />
+  );
+}
+
 export default function ScannerScreen({
   eventId,
   initial,
@@ -157,11 +168,22 @@ export default function ScannerScreen({
           </h2>
           {result.ok && (
             <>
-              <h3>{result.data.member.displayName}</h3>
-              {result.data.member.photo ? (
-                <MemberAvatar avatar={result.data.member.photo} displayName={result.data.member.displayName} />
-              ) : <p role="note">Photo unavailable. Verify the runner another way.</p>}
-              <p>Member ID: {result.data.member.memberId}</p>
+              {/* D4.2: identity photo is a short-lived (<=300s) signed private URL issued only for an
+                  authorized scan; it leaves the DOM on "Scan next". This is the Event Pass check-in,
+                  not the Member Card identity scanner. */}
+              <div className="uss-card-identity">
+                <CheckInPhoto key={result.data.checkIn.id} photo={result.data.member.photo ?? null} />
+                <div>
+                  <h3>{result.data.member.displayName}</h3>
+                  <p>Member ID: {result.data.member.memberId}</p>
+                </div>
+              </div>
+              {!result.data.member.photo && (
+                <p className="uss-scanner-photo-note" role="note">
+                  <strong>Photo unavailable — verify the runner another way.</strong> Ask for a photo ID or
+                  confirm details only the runner would know.
+                </p>
+              )}
               <p>{result.data.event.title} · Confirmed registration</p>
               <p>
                 {eventDate(
