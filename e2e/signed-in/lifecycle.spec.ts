@@ -47,13 +47,15 @@ test("community run: create, onboard, RSVP + waitlist, pass, check-in, duplicate
   await admin.getByLabel("Event title").fill(title);
   await admin.getByLabel("Public URL slug").fill(slug);
   await admin.getByLabel("Visibility").selectOption("public");
-  await admin.getByLabel("Start date and time").fill(iso(120));
-  await admin.getByLabel("End date and time").fill(iso(300));
+  // Start after the seeded "Saturday Long Run" (3 days out) so this Event never becomes the shared member persona's
+  // "next run" if the spec stops early; check-in uses only the explicit window below.
+  await admin.getByLabel("Start date and time").fill(iso(4 * 24 * 60));
+  await admin.getByLabel("End date and time").fill(iso(4 * 24 * 60 + 180));
   await admin.getByLabel("Capacity").fill("2");
   await admin.getByLabel("Enable waitlist").check();
   await admin.getByLabel("Enable check-in").check();
   await admin.getByLabel("Check-in opens").fill(iso(-60));
-  await admin.getByLabel("Check-in closes").fill(iso(24 * 60));
+  await admin.getByLabel("Check-in closes").fill(iso(5 * 24 * 60));
   await admin.getByRole("button", { name: "Create draft" }).click();
   await expect(admin.getByRole("heading", { name: "MANAGE EVENT." })).toBeVisible();
   // Each transition re-mounts the editor with the new version (which also closes any open dialog), so reload to a
@@ -100,8 +102,11 @@ test("community run: create, onboard, RSVP + waitlist, pass, check-in, duplicate
   const [registration] = await sql(request, "SELECT r.id FROM uss.event_registrations r JOIN uss.accounts a ON a.id=r.account_id WHERE r.event_id=$1 AND a.email='consent@e2e.example.test'", [event.id]);
   await runner.goto(`/dashboard/registrations/${registration.id}?eventId=${event.id}`);
   const requestPass = runner.getByRole("button", { name: "Request Event Pass" });
-  if (await requestPass.isVisible().catch(() => false)) await requestPass.click();
-  await expect(runner.getByRole("heading", { name: "Present this at check-in." })).toBeVisible();
+  const passHeading = runner.getByRole("heading", { name: "Present this at check-in." });
+  // Wait for the page to settle on either state (a slow cold server rendered neither yet in CI run 46872935870).
+  await expect(requestPass.or(passHeading)).toBeVisible();
+  if (await requestPass.isVisible()) await requestPass.click();
+  await expect(passHeading).toBeVisible();
   const [pass] = await sql(request, "SELECT id FROM uss.event_passes WHERE registration_id=$1 AND revoked_at IS NULL", [registration.id]);
   const passValue = "USS-EVENT:1:" + createHmac("sha256", Buffer.from(EVENT_PASS_TEST_KEY, "hex"))
     .update(`uss:event-pass:v1|${pass.id}|${event.id}|${registration.id}`).digest("base64url");
