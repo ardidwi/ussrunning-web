@@ -17,7 +17,7 @@ GRANT EXECUTE ON FUNCTION uss.ensure_member_role(uuid) TO :"app_role";
 REVOKE INSERT, UPDATE ON uss.accounts FROM :"app_role";
 GRANT INSERT (auth_provider_user_id, email, display_name) ON uss.accounts TO :"app_role";
 GRANT UPDATE (status, email_verified_at) ON uss.accounts TO :"app_role";
--- No DELETE/TRUNCATE, schema CREATE, migration-ledger access or credential grants.
+-- No DELETE/TRUNCATE, schema CREATE, migration-ledger writes or credential grants.
 -- New migrations must deliberately grant needed privileges on their new tables.
 
 -- BE-03 operations are invoker functions, requiring the table privileges above.
@@ -67,3 +67,16 @@ GRANT EXECUTE ON FUNCTION uss.publish_email_copy(uuid,text,integer,jsonb) TO :"a
 -- routine; the runtime role can neither read nor reset counters (the table-wide grant above is revoked).
 REVOKE ALL ON uss.rate_limit_counters FROM :"app_role";
 GRANT EXECUTE ON FUNCTION uss.consume_rate_limit(text,text,integer,integer) TO :"app_role";
+
+-- F1-02: System Health and the release CLI read the migration ledger (lib/system-health/checks/platform.ts).
+-- Read-only: the runtime role can never insert, update or delete ledger rows.
+GRANT USAGE ON SCHEMA uss_migrations TO :"app_role";
+GRANT SELECT ON uss_migrations.schema_migrations TO :"app_role";
+
+-- F1-01: lib/auth/legacy-cutover.ts reads public.user_profiles(auth_user_id) before provisioning a new account, when that
+-- legacy table exists (it does in the original production database). Grant only that one column, and only if the table
+-- exists, so fresh databases are unaffected. The role name reaches the DO block through a session setting because psql
+-- does not substitute variables inside dollar-quoted bodies. Keep each statement on one line.
+SET uss.runtime_grants_role TO :"app_role";
+DO $$ BEGIN IF to_regclass('public.user_profiles') IS NOT NULL THEN EXECUTE format('GRANT USAGE ON SCHEMA public TO %I', current_setting('uss.runtime_grants_role')); EXECUTE format('GRANT SELECT (auth_user_id) ON public.user_profiles TO %I', current_setting('uss.runtime_grants_role')); END IF; END $$;
+RESET uss.runtime_grants_role;

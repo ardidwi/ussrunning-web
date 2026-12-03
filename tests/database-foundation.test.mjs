@@ -182,7 +182,10 @@ test('least-privilege runtime role can use foundation but cannot mutate history 
     await query("INSERT INTO uss.audit_logs(action,entity_type) VALUES('test.runtime','test')");
     await rejected("UPDATE uss.audit_logs SET action='tampered'",[],'42501');
     await rejected('TRUNCATE uss.audit_logs',[],'42501');
-    await rejected('SELECT * FROM uss_migrations.schema_migrations',[],'42501');
+    // F1-02: the ledger is readable for System Health but never writable by the runtime role.
+    assert.ok((await query('SELECT count(*)::int AS n FROM uss_migrations.schema_migrations'))[0].n >= 1);
+    await rejected("INSERT INTO uss_migrations.schema_migrations(version,filename,checksum) VALUES('999','999_x.sql',repeat('a',64))",[],'42501');
+    await rejected('DELETE FROM uss_migrations.schema_migrations',[],'42501');
     await rejected('DELETE FROM uss.accounts',[],'42501');
   } finally { await pg.exec('RESET ROLE'); }
 });
