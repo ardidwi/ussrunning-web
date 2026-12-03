@@ -2,7 +2,8 @@
 // (as the original production database does). Proves, under a NON-OWNER role holding exactly the committed template,
 // that sign-in for a not-yet-provisioned account provisions it, that the legacy cutover guard still blocks a legacy
 // identity, that only the one legacy column is readable, and that the migration ledger is read-only. A negative
-// control applies the template without the F1-01 lines and shows first sign-in would fail with 42501.
+// control applies the template without the F1-01 lines and shows first sign-in would fail with 42501. The database has
+// default USAGE on schema public revoked from PUBLIC, so the runtime role's access must come from the template itself.
 import test, { before, after } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -45,6 +46,9 @@ before(async () => {
   // Legacy shape (only the columns the guard and this test need), with one pre-cutover identity.
   await pg.exec("CREATE TABLE public.user_profiles (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), auth_user_id uuid NOT NULL, email text, full_name text)");
   await query("INSERT INTO public.user_profiles(auth_user_id,email,full_name) VALUES($1,'legacy@example.test','Legacy Runner')", [LEGACY_PROVIDER_ID]);
+  // Strictest case: no default USAGE on schema public for every role (Neon or a hardened database may not grant it).
+  // The runtime role must then get public USAGE only from the template's explicit F1-01 grant.
+  await pg.exec("REVOKE USAGE ON SCHEMA public FROM PUBLIC");
   await pg.exec(`CREATE ROLE ${RUNTIME} NOLOGIN; CREATE ROLE ${BARE} NOLOGIN`);
   await pg.exec(grantsFor(RUNTIME));
   // Negative control: the same template without the F1-01 block (everything after its marker comment).
@@ -57,6 +61,14 @@ test("template keeps one statement per line and only the :\"app_role\" variable 
   for (const line of lines) assert.ok(line.trim().endsWith(";"), line);
   assert.equal(/:'app_role'|:app_role\b/.test(template), false);
   assert.ok(template.includes("RESET uss.runtime_grants_role;"));
+});
+
+test("F1-01: with default public USAGE revoked, the runtime role's USAGE comes only from the explicit template grant", async () => {
+  const [acl] = await query("SELECT nspacl::text AS acl FROM pg_namespace WHERE nspname='public'");
+  assert.equal(/(^|[{,])=U/.test(acl.acl), false, "PUBLIC holds no USAGE on schema public: " + acl.acl);
+  const [p] = await query(`SELECT has_schema_privilege('${RUNTIME}','public','USAGE') AS runtime, has_schema_privilege('${BARE}','public','USAGE') AS bare`);
+  assert.equal(p.runtime, true);
+  assert.equal(p.bare, false);
 });
 
 test("F1-01: sign-in for a not-yet-provisioned account provisions it under the runtime role", async () => {
