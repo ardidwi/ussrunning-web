@@ -32,12 +32,12 @@ export const CMS_MODULES = [
   { id: "events", label: "Events", permissions: ["events.manage"], group: "events" },
   { id: "participants", label: "Participants", permissions: ["events.manage"], group: "events" },
   { id: "check-in", label: "Event check-in", permissions: ["events.manage"], group: "events" },
-  { id: "notifications", label: "Notifications", permissions: ["events.manage"], group: "events" },
+  { id: "notifications", label: "Notifications", permissions: ["events.manage"], group: "system" },
   { id: "members", label: "Members", permissions: ["members.read", "users.manage"], group: "people" },
   { id: "moderation", label: "Photo review", permissions: ["members.photo.review"], group: "people" },
   { id: "member-scanner", label: "Scan member", permissions: ["members.lookup"], group: "people" },
-  { id: "roles", label: "Roles", permissions: ["roles.manage"], group: "people" },
-  { id: "data-rights", label: "Data requests", permissions: ["users.manage"], group: "people" },
+  { id: "roles", label: "Roles & access", permissions: ["roles.manage"], group: "system" },
+  { id: "data-rights", label: "Data requests", permissions: ["users.manage"], group: "system" },
   { id: "activity", label: "Audit history", permissions: ["audit.read"], group: "system" },
   {
     id: "revisions",
@@ -50,7 +50,7 @@ export const CMS_MODULES = [
       "events.manage",
     ],
   },
-  { id: "settings", label: "Settings", permissions: ["settings.manage"], group: "system" },
+  { id: "settings", label: "Settings & health", permissions: ["settings.manage"], group: "system" },
 ] as const satisfies readonly {
   id: string;
   label: string;

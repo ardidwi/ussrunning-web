@@ -61,7 +61,11 @@ export default async function AdminPage({
       <ServiceFeedback code="INSUFFICIENT_PERMISSION" returnTo="/admin" />
     );
   else if (module === "overview") {
-    content = <AdminOverview />;
+    return (
+      <PermissionsProvider snapshot={context.data}>
+        <AdminOverview snapshot={context.data} />
+      </PermissionsProvider>
+    );
   } else if (isAdminSlot(module)) {
     const Slot = ADMIN_SLOTS[module];
     content = Slot ? <Slot query={query} /> : <CmsModuleBoundary module={module} />;
