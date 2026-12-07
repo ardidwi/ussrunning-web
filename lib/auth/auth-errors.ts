@@ -3,7 +3,7 @@ export const authMessages = {
   INVALID_CREDENTIALS:
     "We couldn't sign you in. Check your email and password and try again.",
   ACCOUNT_NOT_PROVISIONED:
-    "Your USS account is still being prepared. Please contact support before trying again.",
+    "This email is linked to an earlier USS account that hasn't been moved yet. Contact USS to restore it.",
   EMAIL_NOT_VERIFIED: "Verify your email before signing in to USS Running.",
   VERIFICATION_EXPIRED:
     "This verification link or code has expired. Request a new email to continue.",
