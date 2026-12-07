@@ -9,8 +9,6 @@ import { AccountError } from "./errors";
  * Remove each entry in the same change that records the completed maintenance.
  */
 export const RESERVED_PROVIDER_IDENTITY_HASHES: ReadonlySet<string> = new Set<string>([
-  // Issue #35 target account (founding member number). Provider identity created 2026-12-07T11:10Z.
-  "6b3c6a5cf7e354627b77ac14b471fa8e77eef9d49b10a384494528a575c3d45f",
 ]);
 export function isReservedProviderIdentity(providerUserId: string, reserved: ReadonlySet<string> = RESERVED_PROVIDER_IDENTITY_HASHES) {
   return reserved.size > 0 && reserved.has(createHash("sha256").update(providerUserId).digest("hex"));
