@@ -1,99 +1,138 @@
 "use client";
-import { Fragment, useState, type ReactNode } from "react";
+
+import { useId, useSyncExternalStore, type ReactNode } from "react";
 import Link from "next/link";
-import { Button, Modal } from "@/components/ui";
-import { CMS_MODULES, type CmsModule } from "./navigation";
+import { CMS_MODULES, cmsModuleHref, type CmsModule } from "./navigation";
+import type { AttentionBadges, AttentionModule } from "./overview-model";
 import { usePermissions } from "@/features/permissions/Permissions";
 import MemberNavigationGuard from "@/components/dashboard/MemberNavigationGuard";
+
 const NAV_GROUPS = [
   ["start", "Overview"],
   ["content", "Content"],
-  ["events", "Event operations"],
-  ["people", "Members & access"],
+  ["events", "Events"],
+  ["people", "Members"],
   ["system", "System"],
 ] as const;
+type NavGroup = (typeof NAV_GROUPS)[number][0];
+type OpenGroups = Partial<Record<NavGroup, boolean>>;
+const NAV_STORAGE_KEY = "uss-control-room-nav";
+const NAV_CHANGE = "uss-control-room-nav-change";
+const DESKTOP_QUERY = "(min-width: 768px)";
+
+function subscribeDesktop(callback: () => void) {
+  const media = window.matchMedia(DESKTOP_QUERY);
+  media.addEventListener("change", callback);
+  return () => media.removeEventListener("change", callback);
+}
+
+const readDesktop = () => window.matchMedia(DESKTOP_QUERY).matches;
+let sessionGroups = "";
+
+function subscribe(callback: () => void) {
+  window.addEventListener("storage", callback);
+  window.addEventListener(NAV_CHANGE, callback);
+  return () => {
+    window.removeEventListener("storage", callback);
+    window.removeEventListener(NAV_CHANGE, callback);
+  };
+}
+
+function readGroups() {
+  try { return window.localStorage.getItem(NAV_STORAGE_KEY) ?? sessionGroups; }
+  catch { return sessionGroups; }
+}
+
+function parseGroups(value: string): OpenGroups {
+  if (!value) return {};
+  try {
+    const stored = JSON.parse(value);
+    if (!stored || typeof stored !== "object") return {};
+    return Object.fromEntries(NAV_GROUPS.filter(([group]) => typeof stored[group] === "boolean")
+      .map(([group]) => [group, stored[group]]));
+  } catch { return {}; }
+}
+
+function saveGroups(groups: OpenGroups) {
+  sessionGroups = JSON.stringify(groups);
+  try { window.localStorage.setItem(NAV_STORAGE_KEY, sessionGroups); } catch { /* Retain preferences during this visit. */ }
+  window.dispatchEvent(new Event(NAV_CHANGE));
+}
+
+function Badge({ count }: { count: number }) {
+  if (count <= 0) return null;
+  return (
+    <span className="uss-control-room-badge">
+      <span aria-hidden="true">{count > 99 ? "99+" : count}</span>
+      <span className="uss-sr-only">{count} need attention</span>
+    </span>
+  );
+}
 
 export function CmsShell({
-  module,
-  children,
-  displayName,
+  module, children, displayName, attentionBadges = {},
 }: {
   module: CmsModule;
   children: ReactNode;
   displayName: string;
+  attentionBadges?: AttentionBadges;
 }) {
-  const access = usePermissions(),
-    [open, setOpen] = useState(false);
-  const navigation = (mobile = false) => (
-    <nav
-      aria-label={mobile ? "Mobile CMS navigation" : "CMS navigation"}
-      className="uss-member-nav"
-    >
-      {NAV_GROUPS.map(([group, label]) => {
-        const items = CMS_MODULES.filter(item => item.group === group && access.canAny(item.permissions));
-        if (!items.length) return null;
-        return (
-          <Fragment key={group}>
-            {group !== "start" && <p className="uss-member-kicker">{label}</p>}
-            {items.map(item => (
-              <Link
-                key={item.id}
-                href={`/admin?module=${item.id}`}
-                aria-current={module === item.id ? "page" : undefined}
-                onClick={() => setOpen(false)}
-              >
-                {item.label}
-                <span aria-hidden="true">↗</span>
+  const access = usePermissions();
+  const groups = parseGroups(useSyncExternalStore(subscribe, readGroups, () => ""));
+  const desktop = useSyncExternalStore(subscribeDesktop, readDesktop, () => false);
+  const navId = useId();
+  const subject = module === "partners" ? "partner" : module === "events" ? "Event" : module === "gallery" ? "Gallery" : module === "stories" ? "Story" : "workspace";
+  return (
+    <MemberNavigationGuard subject={subject}>
+      <div className="uss-member-shell uss-control-room uss-cms-foundation">
+        <a className="uss-member-skip" href="#cms-content">Skip to content</a>
+        <div className="uss-control-room-layout">
+          <aside className="uss-control-room-sidebar">
+            <header className="uss-control-room-masthead">
+              <Link href="/" aria-label="USS Running home">
+                <img src="/uss-logo.png" alt="USS Running" width="54" height="24" />
               </Link>
-            ))}
-          </Fragment>
-        );
-      })}
-    </nav>
-  );
-  return <MemberNavigationGuard subject={module === "partners" ? "partner" : module === "events" ? "Event" : module === "gallery" ? "Gallery" : module === "stories" ? "Story" : "workspace"}>
-    <div className="uss-member-shell uss-cms-foundation">
-      <a className="uss-member-skip" href="#cms-content">
-        Skip to content
-      </a>
-      <header className="uss-member-header">
-        <Link href="/" aria-label="USS Running home">
-          <img src="/uss-logo.png" alt="USS Running" width="120" height="42" />
-        </Link>
-        <span className="uss-member-kicker">CONTROL ROOM / USS RUNNING</span>
-        <Button
-          className="uss-member-menu"
-          variant="secondary"
-          aria-haspopup="dialog"
-          aria-expanded={open}
-          onClick={() => setOpen(true)}
-        >
-          Menu
-        </Button>
-      </header>
-      <div className="uss-member-layout">
-        <aside className="uss-member-sidebar">
-          <p className="uss-member-kicker">USS CMS</p>
-          {navigation()}
-          <Link href="/dashboard" className="uss-member-back">
-            Back to MY USS ↗
-          </Link>
-        </aside>
-        <main id="cms-content" className="uss-member-content" tabIndex={-1}>
-          <p className="uss-member-kicker">{displayName}</p>
-          {children}
-        </main>
+              <span className="uss-control-room-overline">Control Room</span>
+            </header>
+            <nav aria-label="CMS navigation" className="uss-control-room-nav">
+              {NAV_GROUPS.map(([group, label]) => {
+                // Revisions keep their own protected route and are reached from their source workspace.
+                const items = CMS_MODULES.filter(item => item.group === group && item.id !== "revisions" && access.canAny(item.permissions));
+                if (!items.length) return null;
+                const active = items.some(item => item.id === module);
+                const links = items.map(item => (
+                  <li key={item.id}>
+                    <Link href={cmsModuleHref(item.id)} aria-current={module === item.id ? "page" : undefined}>
+                      <span>{item.label}</span>
+                      <Badge count={attentionBadges[item.id as AttentionModule] ?? 0} />
+                    </Link>
+                  </li>
+                ));
+                if (group === "start") return <ul key={group} className="uss-control-room-nav-list">{links}</ul>;
+                const expanded = groups[group] ?? (active || desktop);
+                const panelId = `${navId}-${group}`;
+                const total = items.reduce((sum, item) => sum + (attentionBadges[item.id as AttentionModule] ?? 0), 0);
+                return (
+                  <div className="uss-control-room-nav-group" key={group}>
+                    <button type="button" aria-expanded={expanded} aria-controls={panelId}
+                      onClick={() => saveGroups({ ...groups, [group]: !expanded })}>
+                      <span>{label}</span>
+                      {!expanded && <Badge count={total} />}
+                      <span className="uss-control-room-disclosure" aria-hidden="true">{expanded ? "−" : "+"}</span>
+                    </button>
+                    <ul className="uss-control-room-nav-list" hidden={!expanded} id={panelId}>{links}</ul>
+                  </div>
+                );
+              })}
+            </nav>
+            <Link className="uss-control-room-back" href="/dashboard">Back to MY USS →</Link>
+          </aside>
+          <main id="cms-content" className="uss-control-room-content" tabIndex={-1}>
+            {module !== "overview" && <p className="uss-control-room-overline">{displayName}</p>}
+            {children}
+          </main>
+        </div>
       </div>
-      <Modal open={open} onClose={() => setOpen(false)} title="USS CMS">
-        {navigation(true)}
-        <Link
-          href="/dashboard"
-          className="uss-member-back"
-          onClick={() => setOpen(false)}
-        >
-          Back to MY USS ↗
-        </Link>
-      </Modal>
-    </div>
-  </MemberNavigationGuard>;
+    </MemberNavigationGuard>
+  );
 }
