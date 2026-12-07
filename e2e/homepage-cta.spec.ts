@@ -28,7 +28,7 @@ test.describe("immediate homepage event discovery", () => {
       await cta.click({ trial: true });
       expect(await page.evaluate(() => window.scrollY)).toBe(0);
       await cta.click();
-      await expect(page).toHaveURL(/\\/runs$/);
+      await expect(page).toHaveURL(/\/runs$/);
     });
   }
 });
@@ -43,7 +43,7 @@ test.describe("homepage without animation scripts", () => {
     await cta.focus();
     await expect(cta).toBeFocused();
     await cta.press("Enter");
-    await expect(page).toHaveURL(/\\/runs$/);
+    await expect(page).toHaveURL(/\/runs$/);
   });
 });
 
@@ -55,6 +55,6 @@ test.describe("homepage reduced motion", () => {
     const cta = page.locator(".uss-home-quick-actions").getByRole("link", { name: "Explore runs", exact: true });
     await expect(cta).toBeInViewport({ ratio: 1 });
     await cta.click();
-    await expect(page).toHaveURL(/\\/runs$/);
+    await expect(page).toHaveURL(/\/runs$/);
   });
 });
