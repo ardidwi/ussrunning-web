@@ -8,6 +8,7 @@ import { PGlite } from '@electric-sql/pglite';
 import { citext } from '@electric-sql/pglite/contrib/citext';
 import { pgcrypto } from '@electric-sql/pglite/contrib/pgcrypto';
 import { loadMigrations, migrate } from '../scripts/database/migrations.mjs';
+import * as authServerSdk from '@neondatabase/auth/server';
 const require = createRequire(import.meta.url);
 const ts = require('typescript');
 const pg = new PGlite({extensions:{citext,pgcrypto}});
@@ -38,7 +39,9 @@ function load(file) {
   const code=ts.transpileModule(readFileSync(file,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
   const localRequire=specifier=> {
     if(specifier==='server-only') return {};
-    if(specifier==='@neondatabase/auth/next/server') return {createNeonAuth:config=>({config})};
+    if(specifier==='@neondatabase/auth/next/server') return {createNeonAuth:config=>({config,handler:()=>'sdk-handler'})};
+    if(specifier==='@neondatabase/auth/server') return {...authServerSdk,createAuthServer:options=>({serverOptions:options})};
+    if(specifier==='next/headers') return {cookies:async()=>({getAll:()=>[],set:()=>{}}),headers:async()=>new Headers()};
     if(specifier==='react') return {cache:fn=>fn};
     if(specifier==='./server') return {isAuthConfigured:()=>configured,getAuth:()=>({getSession:async()=>provider})};
     if(specifier==='@/lib/db') return {getSql:()=>{if(failDb) throw new Error('postgres://secret');return sql;}, query:async(...args)=>{if(failQuery)throw new Error("secret DB failure");return query(...args);}, isDatabaseConfigured:()=>!failDb};
@@ -211,7 +214,12 @@ test('actual auth config accessor rejects missing configuration and requests sil
     delete process.env.NEON_AUTH_BASE_URL;delete process.env.NEON_AUTH_COOKIE_SECRET;
     assert.equal(server.isAuthConfigured(),false);assert.throws(()=>server.getAuth(),/required/);
     process.env.NEON_AUTH_BASE_URL='https://test.invalid/auth';process.env.NEON_AUTH_COOKIE_SECRET='s'.repeat(32);
-    assert.equal(server.isAuthConfigured(),true);assert.equal(server.getAuth().config.logLevel,'silent');
+    assert.equal(server.isAuthConfigured(),true);
+    const auth=server.getAuth();
+    // P0a: server methods use createAuthServer with the request-current cookie store; provider logging stays silent.
+    assert.equal(auth.serverOptions.log,authServerSdk.resolveNeonAuthLogging({logLevel:'silent'}));
+    assert.notEqual(auth.serverOptions.log,authServerSdk.resolveNeonAuthLogging({}));
+    assert.equal(auth.handler(),'sdk-handler');
   }finally{
     if(originalUrl===undefined)delete process.env.NEON_AUTH_BASE_URL;else process.env.NEON_AUTH_BASE_URL=originalUrl;
     if(originalSecret===undefined)delete process.env.NEON_AUTH_COOKIE_SECRET;else process.env.NEON_AUTH_COOKIE_SECRET=originalSecret;
