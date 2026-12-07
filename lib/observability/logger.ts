@@ -13,6 +13,7 @@ import { redactLogValue } from "./redact";
 export type LogLevel = "info" | "warn" | "error";
 export type LogEvent =
   | "auth.failure"
+  | "auth.unmapped_code"
   | "security.rate_limited"
   | "security.rate_limit_unavailable"
   | "security.bot_rejected"

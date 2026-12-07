@@ -9,6 +9,7 @@ import {
 } from "react";
 import { useRouter } from "next/navigation";
 import {
+  LinkButton,
   Button,
   Checkbox,
   Field,
@@ -46,6 +47,8 @@ export type AuthFlowProps = {
   adapter?: AuthAdapter;
   initialEmail?: string;
   onSignedIn?: (path: string) => void;
+  /** Verify page only: whether a session exists, so Resend is offered only when it can work. */
+  signedIn?: boolean;
 };
 export default function AuthFlow(props: AuthFlowProps) {
   return (
@@ -64,6 +67,7 @@ function FlowContent({
   adapter = authAdapter,
   initialEmail,
   onSignedIn,
+  signedIn = false,
 }: AuthFlowProps) {
   const router = useRouter();
   const loginHref = returnTo
@@ -201,46 +205,58 @@ function FlowContent({
         initialEmail={result.email ?? values.email}
       />
     );
-  if (verificationRequired)
+  if (verificationRequired) {
+    const pendingEmail =
+      result?.state === "verification_required"
+        ? (result.email ?? values.email)
+        : values.email;
+    const needsSignIn =
+      result?.state === "verification_required" && result.requiresSignIn;
+    const deliveryError =
+      result?.state === "verification_required"
+        ? result.verificationError
+        : undefined;
     return (
       <div className="uss-auth-flow">
         <div className="uss-auth-status">
           <h3 ref={heading} tabIndex={-1}>
             VERIFY YOUR EMAIL.
           </h3>
-          {result?.state === "verification_required" && result.verificationError && <p role="alert">{authMessages[result.verificationError]}</p>}
-          <p>
-            Your email needs to be verified before your USS account becomes
-            active.
-          </p>
-          <p>
-            {result?.state === "verification_required" && result.requiresSignIn ? "Sign in to request USS verification for " : "Verification is required for "}
-            {maskEmail(
-              result?.state === "verification_required"
-                ? (result.email ?? values.email)
-                : values.email,
-            )}
-            .
-          </p>
-          <Link href="/login?flow=verify">Open email verification ↗</Link>
+          {deliveryError && <p role="alert">{authMessages[deliveryError]}</p>}
+          {needsSignIn ? (
+            <p>
+              Sign in to send the verification link to{" "}
+              {maskEmail(pendingEmail)}.
+            </p>
+          ) : deliveryError ? (
+            <p>Your account stays pending until {maskEmail(pendingEmail)} is verified.</p>
+          ) : (
+            <p>
+              We sent a link to {maskEmail(pendingEmail)}. Open it to activate
+              your USS account.
+            </p>
+          )}
         </div>
-        <ResendVerification
-          email={
-            result?.state === "verification_required"
-              ? (result.email ?? values.email)
-              : values.email
-          }
-          adapter={adapter}
-          policy={policy}
-          initialRetryAfterSeconds={
-            result && "retryAfterSeconds" in result
-              ? result.retryAfterSeconds
-              : undefined
-          }
-        />
-        <Link href={loginHref}>Back to sign in ↗</Link>
+        {needsSignIn ? (
+          <LinkButton href={loginHref}>Sign in to send the link</LinkButton>
+        ) : (
+          <>
+            <ResendVerification
+              email={pendingEmail}
+              adapter={adapter}
+              policy={policy}
+              initialRetryAfterSeconds={
+                result && "retryAfterSeconds" in result
+                  ? result.retryAfterSeconds
+                  : undefined
+              }
+            />
+            <Link href={loginHref}>Back to sign in</Link>
+          </>
+        )}
       </div>
     );
+  }
   if (
     result &&
     [
@@ -511,13 +527,19 @@ function FlowContent({
           {labels[flow][0]}
         </Button>
       </form>
-      {flow === "verify" && (
-        <ResendVerification
-          email={initialEmail}
-          adapter={adapter}
-          policy={policy}
-        />
-      )}
+      {flow === "verify" &&
+        (signedIn ? (
+          <ResendVerification
+            email={initialEmail}
+            adapter={adapter}
+            policy={policy}
+          />
+        ) : (
+          // Resend only works for the signed-in account, so a signed-out visitor gets one action instead.
+          <LinkButton href="/login" variant="secondary">
+            Sign in to send the link
+          </LinkButton>
+        ))}
       {flow !== "login" && <Link href={loginHref}>Back to sign in ↗</Link>}
       {flow === "login" && (
         <Link href="/join">New to USS? Create an account ↗</Link>

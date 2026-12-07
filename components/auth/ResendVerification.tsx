@@ -34,8 +34,8 @@ export default function ResendVerification({
   const pending = request.state.phase === "submitting";
   return (
     <div className="uss-auth-resend">
-      <h3>Didn&apos;t receive the email?</h3>
-      <p>Requests go only to your signed-in account email. Sign in again if your session has expired.</p>
+      <h3>Didn&apos;t get it?</h3>
+      <p>Check your spam folder, or send a fresh link.</p>
       <form
         method="post"
         noValidate
@@ -53,7 +53,7 @@ export default function ResendVerification({
           }
           if (response?.state === "resend_sent")
             notify(
-              "Verification email requested. Check your inbox.",
+              "New link sent. Check your inbox.",
               "success",
             );
         }}
@@ -65,7 +65,7 @@ export default function ResendVerification({
           loadingLabel="Sending verification email…"
           disabled={remaining > 0}
         >
-          Resend verification
+          {remaining > 0 ? `Resend in ${remaining}s` : "Resend link"}
         </Button>
         <div
           className="uss-auth-feedback"
@@ -75,10 +75,7 @@ export default function ResendVerification({
           {result?.state === "error" && <p>{authMessages[result.code]}</p>}
           {result?.state === "already_verified" && <p>Your signed-in account email is already verified. Refresh your account to continue.</p>}
           {result?.state === "resend_sent" && (
-            <p>Verification email requested. Check your inbox.</p>
-          )}
-          {remaining > 0 && (
-            <p>You can request another email in {remaining} seconds.</p>
+            <p>New link sent. Check your inbox.</p>
           )}
         </div>
       </form>

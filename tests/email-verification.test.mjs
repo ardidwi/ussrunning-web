@@ -48,8 +48,17 @@ before(async()=>{
  await migrate({query,transaction:statements=>pg.transaction(async tx=>{for(const s of statements)await tx.query(s.text,s.params);})},await loadMigrations(new URL('../database/migrations/',import.meta.url)));
 });
 after(async()=>{await pg.close();});
+test('P0: automatic issuance on sign-in keeps a live link (cooldown = link lifetime) and replaces an expired one',async()=>{
+ const a=await account();assert.equal((await issue(a)).code,'VERIFICATION_ISSUED');
+ await new Promise(r=>setTimeout(r,1100)); // past the normal 1s resend cooldown
+ const auto=await service.issueEmailVerification(a.id,{onlyWithoutLiveLink:true});
+ assert.equal(auto.code,'VERIFICATION_RESEND_COOLDOWN');assert.ok(auto.retryAfterSeconds>1700,'remaining lifetime of the live link');
+ assert.equal((await issue(a)).code,'VERIFICATION_ISSUED','manual Resend still uses the normal cooldown');
+ const b=await account();await fixture(b,{expired:true});
+ assert.equal((await service.issueEmailVerification(b.id,{onlyWithoutLiveLink:true})).code,'VERIFICATION_ISSUED','only an expired link exists');
+});
 test('pending issuance stores only SHA256, bound email, configured expiry and code-owned delivery',async()=>{
- const a=await account();assert.deepEqual(await issue(a),{ok:true,code:'VERIFICATION_ISSUED'});
+ const a=await account();assert.deepEqual(await issue(a),{ok:true,code:'VERIFICATION_ISSUED',retryAfterSeconds:1});
  const token=tokenFromLast();assert.match(token,/^[A-Za-z0-9_-]{43}$/);
  const proof=await row('email_verification_tokens',a.id), delivery=await row('notification_deliveries',a.id);
  assert.equal(proof.token_hash,proofs.hashVerificationProof(token));assert.equal(new Date(proof.expires_at)-new Date(proof.created_at),1800000);

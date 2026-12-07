@@ -16,8 +16,10 @@ export default async function OnboardingPage() {
   // AUDIT-01 (030): the privacy acknowledgment comes first because photo processing requires it.
   const needsPrivacy = completion.missingFields.includes("privacyConsent");
   const needsPhoto = completion.missingFields.includes("avatar");
+  // Fixed numbering (P0): 1 Privacy, 2 Photo, 3 Contact. A step already done (e.g. privacy accepted at signup) is
+  // skipped, but the remaining steps keep their numbers so the counter never jumps backwards.
   const heading = needsPrivacy ? `1 of 3 · ${profileIssueLabels.privacyConsent}`
-    : needsPhoto ? "1 of 2 · Add a profile photo" : "2 of 2 · Add your contact details";
+    : needsPhoto ? "2 of 3 · Add a profile photo" : "3 of 3 · Add your contact details";
   return (
     <>
       <header className="uss-member-intro">

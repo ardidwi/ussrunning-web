@@ -62,12 +62,11 @@ const load = loader({
 const flow = load("lib/auth/flow-service.ts");
 const { getCutoverAccount, recordSignupPrivacy } = load("lib/auth/cutover-account.ts");
 const { requestOwnEmailVerification } = load("lib/auth/verification-actions.ts");
-const { verifyEmailProof } = load("lib/auth/email-verification.ts");
+const { verifyEmailProof, issueEmailVerification } = load("lib/auth/email-verification.ts");
 const { enforceRateLimits } = load("lib/security/rate-limit.ts");
 const { resolveClientKey } = load("lib/security/client-key.ts");
 const { requireCompleteMember } = load("lib/member/complete-member.ts");
 const { runNotificationJob } = load("lib/notifications/notification-job.ts");
-const { updateOwnMemberProfile, getOwnMemberProfile } = load("lib/member/profile-actions.ts");
 
 /** Exactly the production dependency set of flow-service.ts, with the provider calls going to the fake. */
 const deps = {
@@ -75,6 +74,7 @@ const deps = {
   login: (email, password) => fakeAuth.signIn.email({ email, password }),
   signup: (email, password, name) => fakeAuth.signUp.email({ email, password, name }),
   account: getCutoverAccount, consent: recordSignupPrivacy, resend: requestOwnEmailVerification, verify: verifyEmailProof,
+  autoVerify: account => issueEmailVerification(account.id, { onlyWithoutLiveLink: true }),
   forgot: async () => ({ data: { status: true } }), reset: async () => ({ data: { status: true } }),
   rateLimit: (operation, email) => enforceRateLimits(flow.authRateLimitChecks(operation, resolveClientKey(null), email)),
 };
@@ -152,34 +152,45 @@ test("1, 4, 5, 6, 7, 8, 9, 11: signup with an immediate provider session through
   evidence.immediate = { email, accountId: a.id };
 });
 
-test("2, 3: signup without an immediate session and duplicate signup look identical; nothing is disclosed or written", async () => {
+test("2, 3 (P0): signup without an immediate session provisions, records consent and sends the link in one request; a duplicate discloses nothing", async () => {
   immediateSession = false; session = null; sent.length = 0;
   const fresh = await register("later@example.test");
-  assert.deepEqual(fresh, { state: "verification_required", email: "later@example.test", requiresSignIn: true });
-  assert.equal(await account("later@example.test"), undefined, "no account until a provider session exists");
-  const duplicate = await register(evidence.immediate.email);
-  assert.deepEqual(duplicate, { state: "verification_required", email: evidence.immediate.email, requiresSignIn: true });
-  assert.deepEqual(Object.keys(duplicate).sort(), Object.keys(fresh).sort(), "same shape for new and existing emails");
-  assert.equal(sent.length, 0, "a duplicate signup sends no email");
-  // 2 continued: the first login provisions the pending account; the member requests the link themselves.
-  const first = await login("later@example.test");
-  assert.equal(first.state, "verification_required");
+  assert.equal(fresh.state, "verification_required"); assert.equal(fresh.verificationMode, "link");
+  assert.equal(fresh.verificationError, undefined); assert.equal(fresh.requiresSignIn, undefined);
   let a = await account("later@example.test");
   assert.equal(a.status, "pending_verification"); assert.deepEqual(a.roles, ["member"]);
-  // The /join acknowledgment could not be bound to an account without a session, so it is NOT assumed:
-  // privacy stays missing and onboarding asks for it after activation (030).
-  assert.equal(a.privacy_consent_at, null);
-  assert.equal((await resend()).state, "resend_sent");
-  assert.equal((await verify(tokenFrom(sent.at(-1)))).state, "verified");
+  assert.notEqual(a.privacy_consent_at, null, "the /join acknowledgment is recorded in the same request");
+  assert.equal(await audits(a.id, "member.privacy_consent.accepted"), 1);
+  const mine = () => sent.filter(m => m.to === "later@example.test");
+  assert.equal(mine().length, 1, "the link is sent without pressing Resend");
+  // 3: an existing email keeps today's anti-enumeration result: no sign-in attempt, no write, no email.
+  session = null; const before = sent.length;
+  const duplicate = await register(evidence.immediate.email);
+  assert.deepEqual(duplicate, { state: "verification_required", email: evidence.immediate.email, requiresSignIn: true });
+  assert.equal(sent.length, before, "a duplicate signup sends no email");
+  // Signing in while the signup link is still live sends nothing new, so the emailed link keeps working.
+  session = null; const live = await login("later@example.test");
+  assert.equal(live.state, "verification_required"); assert.equal(live.verificationError, undefined);
+  assert.equal(mine().length, 1, "no second link while the first is unexpired");
+  assert.equal((await verify(tokenFrom(mine().at(-1)))).state, "verified");
   session = null; assert.equal((await login("later@example.test")).state, "signed_in");
   a = await account("later@example.test");
-  assert.equal(a.status, "active"); assert.ok(a.missing.includes("privacyConsent"));
-  await assert.rejects(requireCompleteMember(), { code: "PROFILE_INCOMPLETE" });
-  const profile = await getOwnMemberProfile();
-  const saved = await updateOwnMemberProfile({ expectedVersion: profile.data.profile.version, changes: { privacyConsent: true } });
-  assert.equal(saved.ok, true);
-  assert.ok(!(await account("later@example.test")).missing.includes("privacyConsent"));
-  assert.equal(await audits(a.id, "member.privacy_consent.accepted"), 1);
+  assert.equal(a.status, "active");
+  assert.ok(!a.missing.includes("privacyConsent"), "onboarding skips the privacy step for a fresh signup");
+});
+
+test("P0: sign-in of a pending account sends a link automatically and keeps a live one", async () => {
+  immediateSession = false; session = null; sent.length = 0;
+  // Provider-only identity (e.g. created before P0): the first sign-in provisions it as pending.
+  await fakeAuth.signUp.email({ email: "autolink@example.test", password: PASSWORD, name: "Auto Runner" });
+  const mine = () => sent.filter(m => m.to === "autolink@example.test");
+  const first = await login("autolink@example.test");
+  assert.equal(first.state, "verification_required"); assert.equal(first.verificationError, undefined);
+  assert.equal(mine().length, 1, "first sign-in sends the link");
+  session = null; await login("autolink@example.test");
+  assert.equal(mine().length, 1, "a live link is not replaced");
+  // Replacing an expired link (cooldown = link lifetime) is covered in tests/email-verification.test.mjs.
+  assert.equal((await verify(tokenFrom(mine().at(-1)))).state, "verified");
 });
 
 test("4: a provider-only account (the /api/auth bypass shape) is blocked as PROFILE_INCOMPLETE until it acknowledges", async () => {
@@ -187,7 +198,9 @@ test("4: a provider-only account (the /api/auth bypass shape) is blocked as PROF
   immediateSession = true; sent.length = 0;
   await fakeAuth.signUp.email({ email: "bypass@example.test", password: PASSWORD, name: "Bypass Runner" });
   session = null; await login("bypass@example.test");
-  assert.equal((await resend()).state, "resend_sent");
+  // P0: the first sign-in of a pending account sends the link itself; Resend is now inside the cooldown.
+  assert.equal(sent.filter(m => m.to === "bypass@example.test").length, 1);
+  assert.equal((await resend()).code, "VERIFICATION_RESEND_COOLDOWN");
   await verify(tokenFrom(sent.at(-1)));
   const a = await account("bypass@example.test");
   assert.equal(a.status, "active"); assert.equal(a.privacy_consent_at, null);

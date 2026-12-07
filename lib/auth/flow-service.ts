@@ -2,7 +2,8 @@ import "server-only";
 import { getAuth, isAuthConfigured } from "./server";
 import { getCutoverAccount, recordSignupPrivacy } from "./cutover-account";
 import { requestOwnEmailVerification } from "./verification-actions";
-import { verifyEmailProof } from "./email-verification";
+import { issueEmailVerification, verifyEmailProof } from "./email-verification";
+import { logEvent } from "@/lib/observability/logger";
 import { normalizeAuthCode } from "./auth-errors";
 import { getClientAuthPolicy } from "./policy";
 import { validateAuth } from "./validation";
@@ -21,6 +22,8 @@ export type AuthFlowDependencies = {
   account(): Promise<CurrentAccount | null>;
   consent(account: CurrentAccount): Promise<void>;
   resend(): Promise<VerificationResult>;
+  /** Automatic send on sign-in of a pending account: only when no unexpired link exists. Optional for older test doubles. */
+  autoVerify?(account: CurrentAccount): Promise<VerificationResult>;
   verify(token: string): Promise<VerificationResult>;
   forgot(email: string, redirectTo: string): Promise<Reply>;
   reset(password: string, token: string): Promise<Reply>;
@@ -44,6 +47,7 @@ const production: AuthFlowDependencies = {
   signup: (email, password, name) => getAuth().signUp.email({ email, password, name }),
   account: getCutoverAccount, consent: recordSignupPrivacy,
   resend: requestOwnEmailVerification, verify: verifyEmailProof,
+  autoVerify: account => issueEmailVerification(account.id, { onlyWithoutLiveLink: true }),
   forgot: (email, redirectTo) => getAuth().requestPasswordReset({ email, redirectTo }),
   reset: (newPassword, token) => getAuth().resetPassword({ newPassword, token }),
   async rateLimit(operation, email) {
@@ -52,7 +56,17 @@ const production: AuthFlowDependencies = {
   },
 };
 const keys: Record<AuthOperation, readonly string[]> = { login: ["email","password"], register: ["email","password","confirmPassword","fullName","consent"], verify: ["token"], resend: [], forgot: ["email"], reset: ["password","confirmPassword","token"] };
-function fail(code: unknown, reset = false): AuthResult { return { state: "error", code: normalizeAuthCode(code, reset) }; }
+function fail(code: unknown, reset = false): AuthResult {
+  const normalized = normalizeAuthCode(code, reset);
+  // An unmapped provider code would otherwise surface only as UNKNOWN_ERROR. Log the code name itself (never a
+  // message, email or token) when it is a plain constant, so the mapping can be fixed from production logs.
+  if (normalized === "UNKNOWN_ERROR" && typeof code === "string" && /^[A-Z][A-Z0-9_]{1,63}$/.test(code)) logEvent("warn", "auth.unmapped_code", { providerCode: code });
+  return { state: "error", code: normalized };
+}
+/** Signup returned a session token (provider auto sign-in). Without one, the new identity has no session yet. */
+function hasSessionToken(data: unknown): boolean {
+  return Boolean(data && typeof data === "object" && "token" in data && typeof data.token === "string" && data.token.length > 0);
+}
 function verification(result: VerificationResult, resend: boolean): AuthResult {
   if (result.code === "ACCOUNT_ALREADY_ACTIVE") return { state: "already_verified" };
   if (result.ok && result.code === (resend ? "VERIFICATION_ISSUED" : "VERIFICATION_SUCCESS")) return { state: resend ? "resend_sent" : "verified", retryAfterSeconds: result.retryAfterSeconds };
@@ -107,6 +121,14 @@ export async function executeAuthFlow(operation: AuthOperation, form: FormData, 
       return { state: "verification_required", email: input.email, requiresSignIn: true };
     if (response.error) return fail(response.error.status === 429 ? "RATE_LIMITED" : response.error.code || "AUTH_UNAVAILABLE");
     if (!response.data || typeof response.data !== "object" || !("user" in response.data) || !response.data.user) return fail("AUTH_UNAVAILABLE");
+    // P0: when the provider does not sign the new identity in, sign in with the credentials just created so the
+    // same request can provision, record consent and send the link. The signup response itself is never trusted as
+    // an identity. A failed sign-in keeps the existing-email-indistinguishable "sign in to continue" result.
+    if (operation === "register" && !hasSessionToken(response.data)) {
+      const signedIn = await deps.login(input.email!, input.password!);
+      if (signedIn.error || !signedIn.data || typeof signedIn.data !== "object" || !("user" in signedIn.data) || !signedIn.data.user)
+        return { state: "verification_required", email: input.email, requiresSignIn: true };
+    }
     const account = await deps.account();
     if (!account) return operation === "register" ? { state: "verification_required", email: input.email, requiresSignIn: true } : fail("UNAUTHENTICATED");
     if (account.email.toLowerCase() !== input.email) return fail("ACCOUNT_CONFLICT");
@@ -115,9 +137,16 @@ export async function executeAuthFlow(operation: AuthOperation, form: FormData, 
     if (operation === "register" && account.status !== "pending_verification") return fail("ACCOUNT_CONFLICT");
     if (operation === "register") await deps.consent(account);
     if (operation === "register" || account.status === "pending_verification" || !account.emailVerifiedAt) {
-      const delivery = operation === "register" ? await deps.resend() : undefined;
+      // Register sends now (normal resend cooldown). Sign-in of a pending account sends automatically only when no
+      // unexpired link exists; "a live link already exists" is not an error for the member.
+      const delivery = operation === "register" ? await deps.resend() : deps.autoVerify ? await deps.autoVerify(account) : undefined;
       if (delivery?.code === "ACCOUNT_ALREADY_ACTIVE") { const latest = await deps.account(); return { state: "already_verified", accountStatus: latest?.status ?? "unknown" }; }
-      return { state: "verification_required", email: account.email, verificationMode: "link", retryAfterSeconds: delivery?.retryAfterSeconds, verificationError: delivery && !delivery.ok ? normalizeAuthCode(delivery.code) : undefined };
+      const liveLinkExists = operation === "login" && delivery?.code === "VERIFICATION_RESEND_COOLDOWN";
+      return {
+        state: "verification_required", email: account.email, verificationMode: "link",
+        retryAfterSeconds: liveLinkExists ? undefined : delivery?.retryAfterSeconds,
+        verificationError: delivery && !delivery.ok && !liveLinkExists ? normalizeAuthCode(delivery.code) : undefined,
+      };
     }
     return { state: "signed_in", returnTo: safeReturnPath(returnTo) };
   } catch (error) { return fail(error && typeof error === "object" && "code" in error ? error.code : "AUTH_UNAVAILABLE"); }

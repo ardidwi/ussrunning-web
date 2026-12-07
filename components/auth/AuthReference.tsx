@@ -45,6 +45,7 @@ export default function AuthReference({
         scenario !== "rate" &&
         scenario !== "code" &&
         scenario !== "already" &&
+        scenario !== "signin" &&
         scenario !== "session"
       )
         return {
@@ -53,11 +54,16 @@ export default function AuthReference({
         };
       const results: Record<AuthOperation, AuthResult> = {
         login: { state: "signed_in", returnTo: "/dashboard" },
-        register: {
-          state: "verification_required",
-          email: input.email,
-          verificationMode: scenario === "code" ? "code" : "link",
-        },
+        // P0 mirrors production: a fresh signup has sent the link and starts the normal resend cooldown;
+        // "signin" is the neutral result an existing email (or a failed follow-up sign-in) gets.
+        register: scenario === "signin"
+          ? { state: "verification_required", email: input.email, requiresSignIn: true }
+          : {
+              state: "verification_required",
+              email: input.email,
+              verificationMode: scenario === "code" ? "code" : "link",
+              retryAfterSeconds: scenario === "code" ? undefined : 60,
+            },
         forgot: { state: "recovery_sent" },
         reset: { state: "password_reset" },
         verify: {

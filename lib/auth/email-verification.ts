@@ -13,20 +13,28 @@ function outcome(result: VerificationResult, deliveryId?: string | null): Verifi
   logEvent(level, "email.verification", { code: result.code, ...(deliveryId ? { deliveryId } : {}) });
   return result;
 }
-/** Internal only: caller must supply account resolved from the trusted provider session. */
-export async function issueEmailVerification(accountId: string): Promise<VerificationResult> {
+/**
+ * Internal only: caller must supply account resolved from the trusted provider session.
+ * `onlyWithoutLiveLink` (automatic sends on sign-in): use the link lifetime as the cooldown, so a new link is issued
+ * only when no link from the last TTL exists. Issuing invalidates older links, so this keeps a link the member already
+ * received working. The SQL function returns VERIFICATION_RESEND_COOLDOWN in that case.
+ */
+export async function issueEmailVerification(accountId: string, { onlyWithoutLiveLink = false } = {}): Promise<VerificationResult> {
   try {
     const config = getEmailConfig();
     const token = createVerificationProof();
+    const cooldown = onlyWithoutLiveLink ? Math.max(config.cooldownSeconds, config.ttlSeconds) : config.cooldownSeconds;
+    const windowSeconds = Math.max(config.windowSeconds, cooldown);
     const rows = await query<{ code: VerificationCode; retry_after_seconds: number | null; delivery_id: string | null; recipient: string | null }>(
       "SELECT * FROM uss.issue_email_verification($1::uuid,$2,$3,$4,$5,$6)",
-      [accountId, hashVerificationProof(token), config.ttlSeconds, config.cooldownSeconds, config.windowSeconds, config.maxRequests]);
+      [accountId, hashVerificationProof(token), config.ttlSeconds, cooldown, windowSeconds, config.maxRequests]);
     const row = rows[0];
     if (!row) return outcome({ ok: false, code: "VERIFICATION_UNAVAILABLE" });
     if (row.code !== "VERIFICATION_ISSUED") return outcome({ ok: row.code === "ACCOUNT_ALREADY_ACTIVE", code: row.code, ...(row.retry_after_seconds ? { retryAfterSeconds: row.retry_after_seconds } : {}) });
     if (!row.delivery_id || !row.recipient) return outcome({ ok: false, code: "VERIFICATION_UNAVAILABLE" });
     const delivery = await sendTransactionalEmail(row.delivery_id, row.recipient, verificationEmail(verificationUrl(config.baseUrl, token), config.ttlSeconds / 60), config.from, createResendProvider(config.apiKey, config.timeoutMs));
-    return outcome(delivery.ok ? { ok: true, code: "VERIFICATION_ISSUED" } : delivery, row.delivery_id);
+    // retryAfterSeconds = the normal resend cooldown, so the verify screen can show "Resend in Xs" straight away.
+    return outcome(delivery.ok ? { ok: true, code: "VERIFICATION_ISSUED", retryAfterSeconds: config.cooldownSeconds } : delivery, row.delivery_id);
   } catch (error) { return outcome({ ok: false, code: error instanceof EmailConfigError ? "EMAIL_NOT_CONFIGURED" : "VERIFICATION_UNAVAILABLE" }); }
 }
 export async function verifyEmailProof(token: unknown): Promise<VerificationResult> {
