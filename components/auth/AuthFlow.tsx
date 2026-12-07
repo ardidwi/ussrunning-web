@@ -130,6 +130,7 @@ function FlowContent({
   };
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    const form = event.currentTarget;
     if (pending || result?.state === "signed_in") return;
     const next = validate();
     setErrors(next);
@@ -145,6 +146,11 @@ function FlowContent({
       token: proof,
       returnTo: safeReturnPath(returnTo),
     });
+    // P0a hotfix: a provider-rejected password belongs on the password field, which then takes focus.
+    if (response?.state === "error" && response.code === "PASSWORD_REJECTED") {
+      setErrors((current) => ({ ...current, password: authMessages.PASSWORD_REJECTED }));
+      (form.elements.namedItem("password") as HTMLElement | null)?.focus();
+    }
     if (
       response?.state === "verification_required" ||
       response?.state === "verified" ||
@@ -518,6 +524,8 @@ function FlowContent({
         <div className="uss-auth-feedback" aria-live="polite">
           {pending ? (
             <p>{labels[flow][1]}</p>
+          ) : result?.state === "error" && result.code === "PASSWORD_REJECTED" ? (
+            <p role="alert">Please review the highlighted fields.</p>
           ) : result && result.state !== "signed_in" ? (
             <AuthStatus loginHref={loginHref} result={result} />
           ) : Object.values(errors).some(Boolean) ? (

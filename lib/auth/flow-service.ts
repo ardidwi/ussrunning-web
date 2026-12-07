@@ -73,17 +73,33 @@ function fail(code: unknown, reset = false, path = "internal", status?: unknown)
   const normalized = normalizeAuthCode(code, reset);
   // An unmapped provider code would otherwise surface only as UNKNOWN_ERROR. Log the code name itself (never a
   // message, email or token) when it is a plain constant, so the mapping can be fixed from production logs.
-  if (normalized === "UNKNOWN_ERROR" && typeof code === "string" && /^[A-Z][A-Z0-9_]{1,63}$/.test(code)) logEvent("warn", "auth.unmapped_code", { providerCode: code });
+  if (normalized === "UNKNOWN_ERROR" && typeof code === "string" && /^[A-Za-z][A-Za-z0-9_]{1,63}$/.test(code)) logEvent("warn", "auth.unmapped_code", { providerCode: code });
   const result: AuthResult = { state: "error", code: normalized };
   if (normalized === "UNKNOWN_ERROR" || path !== "internal")
     failureDiagnostics.set(result, { path, ...describeRawCode(code), ...(typeof status === "number" && Number.isInteger(status) ? { status } : {}) });
   return result;
 }
-/** Provider error: the raw code is classified before normalising; a missing code is the provider being unavailable. */
-function providerFail(path: string, error: { code?: unknown; status?: unknown }, reset = false): AuthResult {
-  if (error.status === 429) return fail("RATE_LIMITED", reset, path, error.status);
-  const result = fail(error.code || "AUTH_UNAVAILABLE", reset, path, error.status);
-  if (!error.code) failureDiagnostics.set(result, { path, ...describeRawCode(error.code), ...(typeof error.status === "number" ? { status: error.status } : {}) });
+type ProviderError = { code?: unknown; status?: unknown; message?: unknown };
+const EXISTING_IDENTITY_CODES = new Set(["USER_ALREADY_EXISTS", "USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL", "user_already_exists", "email_exists"]);
+/**
+ * P0a hotfix: the SDK collapses some Better Auth errors into `validation_failed` (an existing email is a 422
+ * USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL; a breached password is a 400 PASSWORD_COMPROMISED). The provider's own
+ * message disambiguates; it is only matched here, never logged or shown.
+ */
+export function classifyProviderError(error: ProviderError): "existing_identity" | "password_rejected" | undefined {
+  const code = typeof error.code === "string" ? error.code : "";
+  if (EXISTING_IDENTITY_CODES.has(code)) return "existing_identity";
+  if (code !== "validation_failed" && code !== "") return undefined;
+  const message = typeof error.message === "string" ? error.message.toLowerCase() : "";
+  if (/already (exists|registered)|use another email/.test(message)) return "existing_identity";
+  if (/compromis|breach|pwned|too common|data leak/.test(message)) return "password_rejected";
+  return undefined;
+}
+/** Provider error: classified before normalising; the diagnostic always records the provider's raw code and status. */
+function providerFail(path: string, error: ProviderError, reset = false): AuthResult {
+  const effective = error.status === 429 ? "RATE_LIMITED" : classifyProviderError(error) === "password_rejected" ? "PASSWORD_REJECTED" : error.code || "AUTH_UNAVAILABLE";
+  const result = fail(effective, reset, path);
+  failureDiagnostics.set(result, { path, ...describeRawCode(error.code), ...(typeof error.status === "number" && Number.isInteger(error.status) ? { status: error.status } : {}) });
   return result;
 }
 /** Where an auth flow was when it stopped; logged so production failures can be located without PII. */
@@ -103,7 +119,7 @@ function flowException(operation: AuthOperation, step: AuthFlowStep, error: unkn
 /** P0a: the neutral "sign in to continue" register result is deliberately indistinguishable to the visitor; log why. */
 type RegisterOutcome = "existing_identity" | "post_signup_signin_failed" | "no_session_account";
 function neutralRegister(email: string | undefined, reason: RegisterOutcome, providerCode?: unknown): AuthResult {
-  const code = typeof providerCode === "string" && /^[A-Z0-9_]{2,64}$/.test(providerCode) ? providerCode : undefined;
+  const code = typeof providerCode === "string" && /^[A-Za-z0-9_]{2,64}$/.test(providerCode) ? providerCode : undefined;
   logEvent(reason === "existing_identity" ? "info" : "warn", "auth.register_outcome", { reason, ...(code ? { providerCode: code } : {}) });
   return { state: "verification_required", email, requiresSignIn: true };
 }
@@ -155,7 +171,8 @@ export async function executeAuthFlow(operation: AuthOperation, form: FormData, 
       const url = new URL(origin);
       if (url.protocol !== "https:" || url.username || url.password || url.pathname !== "/" || url.search || url.hash) return fail("AUTH_UNAVAILABLE");
       const response = await deps.forgot(input.email!, `${url.origin}/login?flow=reset`);
-      if (response.error && response.error.code !== "USER_NOT_FOUND") return providerFail("provider_forgot", response.error);
+      // Anti-enumeration: an unknown email gets the same "check your email" result.
+      if (response.error && !["USER_NOT_FOUND", "user_not_found"].includes(String(response.error.code))) return providerFail("provider_forgot", response.error);
       if (!response.error && (!response.data || typeof response.data !== "object" || !("status" in response.data) || response.data.status !== true)) return fail("AUTH_UNAVAILABLE");
       return { state: "recovery_sent" };
     }
@@ -169,8 +186,8 @@ export async function executeAuthFlow(operation: AuthOperation, form: FormData, 
     const response = operation === "register" ? await deps.signup(input.email!, input.password!, input.fullName!) : await deps.login(input.email!, input.password!);
     // D5.1: signup must not confirm that an email is registered. An existing identity gets the same
     // public result as a new signup that has no session yet: "sign in to continue verification".
-    if (operation === "register" && response.error && ["USER_ALREADY_EXISTS", "USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL"].includes(String(response.error.code)))
-      return neutralRegister(input.email, "existing_identity");
+    if (operation === "register" && response.error && classifyProviderError(response.error) === "existing_identity")
+      return neutralRegister(input.email, "existing_identity", response.error.code);
     if (response.error) return providerFail(operation === "register" ? "provider_signup" : "provider_login", response.error);
     if (!response.data || typeof response.data !== "object" || !("user" in response.data) || !response.data.user) return fail("AUTH_UNAVAILABLE");
     // P0: when the provider does not sign the new identity in, sign in with the credentials just created so the

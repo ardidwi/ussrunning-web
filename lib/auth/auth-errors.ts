@@ -19,7 +19,8 @@ export const authMessages = {
   ACCOUNT_CONFLICT:
     "We couldn't link this sign-in to your USS account. Contact USS and we'll restore your access.",
   VALIDATION_ERROR: "Please review the highlighted fields and try again.",
-  RATE_LIMITED: "Too many requests. Please wait before trying again.",
+  RATE_LIMITED: "Too many attempts. Wait a few minutes and try again.",
+  PASSWORD_REJECTED: "Choose a stronger password. This one is too common or has appeared in a data breach.",
   NETWORK_ERROR: "We couldn't connect. Check your connection and try again.",
   UNKNOWN_ERROR: "We couldn't complete your request. Please try again.",
   AUTH_UNAVAILABLE:
@@ -46,12 +47,47 @@ const aliases: Record<string, AuthErrorCode> = {
   PROVISIONING_FAILED: "ACCOUNT_NOT_PROVISIONED",
   VERIFICATION_RATE_LIMITED: "RATE_LIMITED",
   VERIFICATION_UNAVAILABLE: "AUTH_UNAVAILABLE",
+  PASSWORD_COMPROMISED: "PASSWORD_REJECTED",
+  PASSWORD_TOO_SHORT: "PASSWORD_REJECTED",
+  PASSWORD_TOO_LONG: "PASSWORD_REJECTED",
+  INVALID_EMAIL: "VALIDATION_ERROR",
+  // P0a hotfix: @neondatabase/auth normalises Better Auth errors into these lowercase codes before the app sees them.
+  invalid_credentials: "INVALID_CREDENTIALS",
+  identity_not_found: "INVALID_CREDENTIALS",
+  user_not_found: "INVALID_CREDENTIALS",
+  email_not_confirmed: "EMAIL_NOT_VERIFIED",
+  user_already_exists: "ACCOUNT_CONFLICT",
+  email_exists: "ACCOUNT_CONFLICT",
+  weak_password: "PASSWORD_REJECTED",
+  validation_failed: "VALIDATION_ERROR",
+  email_address_invalid: "VALIDATION_ERROR",
+  over_request_rate_limit: "RATE_LIMITED",
+  over_email_send_rate_limit: "RATE_LIMITED",
+  session_expired: "UNAUTHENTICATED",
+  session_not_found: "UNAUTHENTICATED",
+  bad_jwt: "UNAUTHENTICATED",
+  invalid_grant: "AUTH_UNAVAILABLE",
+  bad_json: "AUTH_UNAVAILABLE",
+  internal_error: "AUTH_UNAVAILABLE",
+  unexpected_failure: "AUTH_UNAVAILABLE",
+  unknown_error: "AUTH_UNAVAILABLE",
+  feature_not_supported: "AUTH_UNAVAILABLE",
+  not_implemented: "AUTH_UNAVAILABLE",
 };
+/** "Too many attempts. Wait N minutes" when the server says how long; otherwise undefined (use RATE_LIMITED's message). */
+export function rateLimitMessage(retryAfterSeconds: number | undefined): string | undefined {
+  if (!retryAfterSeconds || !Number.isFinite(retryAfterSeconds) || retryAfterSeconds <= 0) return undefined;
+  const minutes = Math.max(1, Math.ceil(retryAfterSeconds / 60));
+  return `Too many attempts. Wait ${minutes} minute${minutes === 1 ? "" : "s"} and try again.`;
+}
+/** Reset links: the SDK reports a bad or expired reset token with its session/JWT codes. */
+const resetAliases: Record<string, AuthErrorCode> = { bad_jwt: "RESET_INVALID", invalid_grant: "RESET_INVALID", session_not_found: "RESET_INVALID", session_expired: "RESET_EXPIRED" };
 export function normalizeAuthCode(
   value: unknown,
   reset = false,
 ): AuthErrorCode {
   if (typeof value !== "string") return "UNKNOWN_ERROR";
+  if (reset && Object.hasOwn(resetAliases, value)) return resetAliases[value];
   const code = Object.hasOwn(authMessages, value)
     ? (value as AuthErrorCode)
     : (aliases[value] ?? "UNKNOWN_ERROR");

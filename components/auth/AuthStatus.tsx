@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useRef } from "react";
-import { authMessages } from "@/lib/auth/auth-errors";
+import { authMessages, rateLimitMessage } from "@/lib/auth/auth-errors";
 import type { AuthResult } from "@/lib/auth/contract";
 import { LinkButton } from "@/components/ui";
 const successCopy = {
@@ -52,7 +52,7 @@ export function AuthStatus({
                   : "ACCOUNT NOT MOVED YET."}
           </h3>
         )}
-        <p>{authMessages[result.code]}</p>
+        <p>{(result.code === "RATE_LIMITED" && rateLimitMessage(result.retryAfterSeconds)) || authMessages[result.code]}</p>
         {account && (
           <LinkButton href="mailto:hello@ussrunning.com" variant="secondary">
             Contact USS support ↗

@@ -88,7 +88,7 @@ test('reserved provider identity is never auto-provisioned; once its account exi
 // shape, HTTP status) that runAuthOperation logs on the same auth.failure line as the requestId.
 test('unmapped provider codes on signup and login yield UNKNOWN_ERROR with the raw code, path and status attached',async()=>{
   for(const [operation,values,extra,path] of [
-    ['register',registration,{signup:async()=>({error:{code:'PASSWORD_COMPROMISED',status:400,message:'pwned'}})},'provider_signup'],
+    ['register',registration,{signup:async()=>({error:{code:'SOME_FUTURE_CODE',status:400,message:'x'}})},'provider_signup'],
     ['register',registration,{signup:async()=>({error:{code:'INVALID_ORIGIN',status:403}})},'provider_signup'],
     ['login',credentials,{login:async()=>({error:{code:'FAILED_TO_GET_SESSION',status:500}})},'provider_login'],
   ]){
@@ -124,9 +124,9 @@ test('an unknown thrown code (SQLSTATE) is located by exception path; the reserv
   assert.equal(authMessages.MEMBERSHIP_SETUP_PENDING,"We're setting up your membership. USS will email you.");
 });
 test('auth.failure carries the diagnostic through redaction without PII',async()=>{
-  const result=await executeAuthFlow('register',form(registration),undefined,deps({signup:async()=>({error:{code:'PASSWORD_TOO_SHORT',status:400}})}));
+  const result=await executeAuthFlow('register',form(registration),undefined,deps({signup:async()=>({error:{code:'ANOTHER_FUTURE_CODE',status:400}})}));
   const line=JSON.stringify(redactLogValue({operation:'register',code:result.code,diagnostic:failureDiagnostic(result)}));
-  assert.match(line,/"path":"provider_signup"/);assert.match(line,/"rawCode":"PASSWORD_TOO_SHORT"/);assert.match(line,/"status":400/);
+  assert.match(line,/"path":"provider_signup"/);assert.match(line,/"rawCode":"ANOTHER_FUTURE_CODE"/);assert.match(line,/"status":400/);
   const source=(await import('node:fs')).readFileSync('lib/auth/flow-actions.ts','utf8');
   assert.ok(source.includes('failureDiagnostic(result)'));assert.ok(source.includes('diagnostic ? { diagnostic }'));
 });
