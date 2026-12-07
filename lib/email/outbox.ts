@@ -79,6 +79,14 @@ export async function verificationDeliveryState(accountId: string): Promise<Veri
   return { state: "none", accountStatus: row.account_status };
 }
 
+/** Proofs the outbox made at send time in the window: excluded from the member's own request limit. */
+export async function systemRefreshCount(accountId: string, windowSeconds: number): Promise<number> {
+  const rows = await query<{ n: number }>(`SELECT count(*)::int n FROM uss.audit_logs l JOIN uss.email_verification_tokens v ON v.id=l.entity_id
+    WHERE l.action=$2 AND l.entity_type='email_verification_token' AND l.actor_account_id IS NULL AND v.account_id=$1 AND v.purpose='verify_email'
+      AND v.created_at>clock_timestamp()-make_interval(secs=>$3)`, [accountId, SYSTEM_REFRESH_ACTION, windowSeconds]);
+  return rows[0]?.n ?? 0;
+}
+
 export interface DrainDelivery { provider: EmailProvider; from: string; baseUrl: string; ttlSeconds: number }
 export interface DrainReport { scanned: number; sent: number; deferred: number; failed: number; skipped: number; quotaStop: boolean }
 /**
@@ -103,7 +111,7 @@ export async function drainVerificationEmails(delivery: DrainDelivery, limit: nu
         WHERE id=$1 AND status='queued' AND cancelled_at IS NULL RETURNING account_id,recipient,idempotency_key,attempt_count,claim_id`, [id, delivery.provider.name]))[0];
     if (!claimed) { report.skipped++; continue; }
     const token = createVerificationProof();
-    const refreshed = await refreshVerificationProof(claimed.account_id, claimed.recipient, hashVerificationProof(token), delivery.ttlSeconds);
+    const refreshed = await refreshVerificationProof(claimed.account_id, claimed.recipient, hashVerificationProof(token), delivery.ttlSeconds, id);
     if (!refreshed) {
       // Account activated, closed or re-addressed, or a newer email replaced this one: nothing to send.
       await query(`UPDATE uss.notification_deliveries SET status='failed',failed_at=clock_timestamp(),retryable=false,cancelled_at=clock_timestamp(),
@@ -136,20 +144,25 @@ export async function drainVerificationEmails(delivery: DrainDelivery, limit: nu
   return report;
 }
 
+export const SYSTEM_REFRESH_ACTION = "account.verification_refreshed";
 /**
  * One transaction, same lock order as issuance (account row first): only a still-pending account whose address is
- * unchanged gets a new proof; every older outstanding proof is invalidated first.
+ * unchanged gets a new proof; every older outstanding proof is invalidated first. The new proof is recorded in the
+ * audit log as a system refresh, so it never counts against the member's own 3-per-24h limit.
  */
-async function refreshVerificationProof(accountId: string, recipient: string, tokenHash: string, ttlSeconds: number): Promise<boolean> {
+async function refreshVerificationProof(accountId: string, recipient: string, tokenHash: string, ttlSeconds: number, deliveryId: string): Promise<boolean> {
   const sql = getSql();
   const pending = `SELECT id FROM uss.accounts WHERE id=$1 AND status='pending_verification' AND lower(email::text)=lower($2)`;
   const results = await sql.transaction([
     sql.query(`${pending} FOR UPDATE`, [accountId, recipient]),
     sql.query(`UPDATE uss.email_verification_tokens SET invalidated_at=clock_timestamp()
       WHERE account_id=$1 AND purpose='verify_email' AND consumed_at IS NULL AND invalidated_at IS NULL AND EXISTS(${pending})`, [accountId, recipient]),
-    sql.query(`INSERT INTO uss.email_verification_tokens(account_id,token_hash,email_hash,created_at,expires_at)
-      SELECT a.id,$3,encode(sha256(convert_to(lower(a.email::text),'UTF8')),'hex'),clock_timestamp(),clock_timestamp()+make_interval(secs=>$4)
-      FROM uss.accounts a WHERE a.id IN (${pending}) RETURNING id`, [accountId, recipient, tokenHash, ttlSeconds]),
+    sql.query(`WITH proof AS (INSERT INTO uss.email_verification_tokens(account_id,token_hash,email_hash,created_at,expires_at)
+        SELECT a.id,$3,encode(sha256(convert_to(lower(a.email::text),'UTF8')),'hex'),clock_timestamp(),clock_timestamp()+make_interval(secs=>$4)
+        FROM uss.accounts a WHERE a.id IN (${pending}) RETURNING id)
+      INSERT INTO uss.audit_logs(actor_account_id,action,entity_type,entity_id,change_summary)
+        SELECT NULL,'${SYSTEM_REFRESH_ACTION}','email_verification_token',proof.id,jsonb_build_object('initiator','system','deliveryId',$5::text) FROM proof
+      RETURNING entity_id`, [accountId, recipient, tokenHash, ttlSeconds, deliveryId]),
   ], { isolationLevel: "ReadCommitted" });
   return ((results[2] as unknown[]) ?? []).length > 0;
 }

@@ -188,3 +188,41 @@ test('member-facing copy is verbatim and avoids system words',async()=>{
  for(const value of Object.values(activationCopy)){const text=typeof value==='function'?value('00:00'):value;
   assert.doesNotMatch(text,/\b(queue|quota|deferred|error|code)\b/i,text);}
 });
+
+const ageAccount=async(a,minutes)=>{await query("UPDATE uss.notification_deliveries SET sent_at=sent_at-make_interval(mins=>$2) WHERE account_id=$1 AND sent_at IS NOT NULL",[a.id,minutes]);
+ await query("SET session_replication_role=replica");try{await query("UPDATE uss.email_verification_tokens SET created_at=created_at-make_interval(mins=>$2) WHERE account_id=$1",[a.id,minutes]);}finally{await query("SET session_replication_role=origin");}};
+
+test('a link refreshed by the outbox at send time does not count against the member 3-per-24h limit',async()=>{
+ const a=await pending();resend.next='quota';
+ assert.equal((await verification.issueEmailVerification(a.id)).code,'VERIFICATION_QUEUED','member request 1 (signup), held');
+ resend.next='ok';await makeDue();
+ assert.equal((await outbox.drainVerificationEmails({...fakeDelivery(),ttlSeconds:1800},10)).sent,1,'system refresh + send');
+ const [audit]=await query("SELECT l.actor_account_id,l.change_summary FROM uss.audit_logs l JOIN uss.email_verification_tokens v ON v.id=l.entity_id WHERE v.account_id=$1 AND l.action='account.verification_refreshed'",[a.id]);
+ assert.equal(audit.actor_account_id,null);assert.equal(audit.change_summary.initiator,'system');
+ assert.equal(JSON.stringify(audit.change_summary).includes('@'),false);
+ assert.equal(await outbox.systemRefreshCount(a.id,86400),1);
+ await ageAccount(a,11);assert.equal((await verification.issueEmailVerification(a.id)).code,'VERIFICATION_ISSUED','member request 2');
+ await ageAccount(a,11);assert.equal((await verification.issueEmailVerification(a.id)).code,'VERIFICATION_ISSUED','member request 3 (4 proofs exist, 3 by the member)');
+ await ageAccount(a,11);assert.equal((await verification.issueEmailVerification(a.id)).code,'VERIFICATION_RATE_LIMITED','a 4th member request is limited');
+});
+
+test('24-hour links (EMAIL_VERIFICATION_TTL_MINUTES=1440): proof expiry, email wording, drain refresh and sign-in resend all use 24 hours',async()=>{
+ const {linkLifetime}=load('lib/email/templates.ts'),config=load('lib/email/config.ts');
+ assert.equal(linkLifetime(30),'30 minutes');assert.equal(linkLifetime(60),'1 hour');assert.equal(linkLifetime(1440),'24 hours');assert.equal(linkLifetime(90),'90 minutes');
+ process.env.EMAIL_VERIFICATION_TTL_MINUTES='1440';
+ try{
+  assert.equal(config.verificationTtlSeconds(),86400);
+  const a=await pending();assert.equal((await verification.issueEmailVerification(a.id)).code,'VERIFICATION_ISSUED');
+  const [proof]=await tokens(a);assert.equal(new Date(proof.expires_at)-new Date(proof.created_at),86400000);
+  assert.match(resend.calls.at(-1).message.text,/This link expires in 24 hours and can be used once\./);
+  // Sign-in of a pending account with the 24h policy: a live link means nothing new is sent (and the SQL policy accepts it).
+  const b=await pending();assert.equal((await verification.issueEmailVerification(b.id,{onlyWithoutLiveLink:true})).code,'VERIFICATION_ISSUED');
+  await ageAccount(b,11);const auto=await verification.issueEmailVerification(b.id,{onlyWithoutLiveLink:true});
+  assert.equal(auto.code,'VERIFICATION_RESEND_COOLDOWN');assert.ok(auto.retryAfterSeconds>80000,'the live 24h link is kept');
+  // The cron drain makes 24-hour links at send time.
+  const c=await pending();resend.next='quota';await verification.issueEmailVerification(c.id);resend.next='ok';await makeDue();
+  await job.runNotificationJob(fakeDelivery());
+  const fresh=(await tokens(c)).at(-1);assert.equal(new Date(fresh.expires_at)-new Date(fresh.created_at),86400000);
+  assert.match(resend.calls.at(-1).message.text,/expires in 24 hours/);
+ }finally{delete process.env.EMAIL_VERIFICATION_TTL_MINUTES;}
+});

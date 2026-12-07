@@ -7,7 +7,7 @@ import { createResendProvider } from "@/lib/email/providers/resend";
 import { sendTransactionalEmail } from "@/lib/email/service";
 import type { VerificationCode, VerificationResult } from "@/lib/email/types";
 import { logEvent } from "@/lib/observability/logger";
-import { VERIFICATION_POLICY, drainVerificationEmails, scheduleOpportunisticDrain, verificationDeliveryState } from "@/lib/email/outbox";
+import { VERIFICATION_POLICY, drainVerificationEmails, scheduleOpportunisticDrain, systemRefreshCount, verificationDeliveryState } from "@/lib/email/outbox";
 /** D5.3: verification outcome codes only - never the token, its hash, the URL or the recipient. */
 function outcome(result: VerificationResult, deliveryId?: string | null): VerificationResult {
   const level = result.ok ? "info" : ["VERIFICATION_RESEND_COOLDOWN", "VERIFICATION_RATE_LIMITED", "ACCOUNT_ALREADY_ACTIVE"].includes(result.code) ? "warn" : "error";
@@ -33,7 +33,8 @@ export async function issueEmailVerification(accountId: string, { onlyWithoutLiv
     const resendCooldown = Math.max(config.cooldownSeconds, VERIFICATION_POLICY.cooldownSeconds);
     const cooldown = onlyWithoutLiveLink ? Math.max(resendCooldown, config.ttlSeconds) : resendCooldown;
     const windowSeconds = Math.max(VERIFICATION_POLICY.windowSeconds, cooldown);
-    const maxRequests = Math.min(config.maxRequests, VERIFICATION_POLICY.maxPerWindow);
+    // Only member-initiated requests count: links the outbox refreshed at send time are added back (SQL cap: 50).
+    const maxRequests = Math.min(50, Math.min(config.maxRequests, VERIFICATION_POLICY.maxPerWindow) + await systemRefreshCount(accountId, windowSeconds));
     const rows = await query<{ code: VerificationCode; retry_after_seconds: number | null; delivery_id: string | null; recipient: string | null }>(
       "SELECT * FROM uss.issue_email_verification($1::uuid,$2,$3,$4,$5,$6)",
       [accountId, hashVerificationProof(token), config.ttlSeconds, cooldown, windowSeconds, maxRequests]);
