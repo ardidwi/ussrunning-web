@@ -14,6 +14,8 @@ export type LogLevel = "info" | "warn" | "error";
 export type LogEvent =
   | "auth.failure"
   | "auth.unmapped_code"
+  | "auth.flow_exception"
+  | "auth.register_outcome"
   | "security.rate_limited"
   | "security.rate_limit_unavailable"
   | "security.bot_rejected"

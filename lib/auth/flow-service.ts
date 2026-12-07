@@ -63,6 +63,27 @@ function fail(code: unknown, reset = false): AuthResult {
   if (normalized === "UNKNOWN_ERROR" && typeof code === "string" && /^[A-Z][A-Z0-9_]{1,63}$/.test(code)) logEvent("warn", "auth.unmapped_code", { providerCode: code });
   return { state: "error", code: normalized };
 }
+/** Where an auth flow was when it stopped; logged so production failures can be located without PII. */
+export type AuthFlowStep = "rate_limit" | "provider_signup" | "provider_login" | "account" | "consent" | "verification_send" | "provider_other";
+/**
+ * P0a: a thrown error used to become UNKNOWN_ERROR with nothing logged (a SQLSTATE such as 42501 is not a
+ * provider constant). Log the step, the error class and a code-shaped code only (the redaction layer drops
+ * messages, stacks, emails and tokens), then keep the existing public result.
+ */
+function flowException(operation: AuthOperation, step: AuthFlowStep, error: unknown): AuthResult {
+  const hasCode = Boolean(error && typeof error === "object" && "code" in error);
+  const raw = hasCode ? (error as { code?: unknown }).code : undefined;
+  logEvent("error", "auth.flow_exception", { operation, step, codeType: hasCode ? typeof raw : "none", cause: error instanceof Error ? error : { error: "NonError" } });
+  // Public result unchanged from before P0a: an error's own code when it has one, otherwise AUTH_UNAVAILABLE.
+  return fail(hasCode ? raw : "AUTH_UNAVAILABLE");
+}
+/** P0a: the neutral "sign in to continue" register result is deliberately indistinguishable to the visitor; log why. */
+type RegisterOutcome = "existing_identity" | "post_signup_signin_failed" | "no_session_account";
+function neutralRegister(email: string | undefined, reason: RegisterOutcome, providerCode?: unknown): AuthResult {
+  const code = typeof providerCode === "string" && /^[A-Z0-9_]{2,64}$/.test(providerCode) ? providerCode : undefined;
+  logEvent(reason === "existing_identity" ? "info" : "warn", "auth.register_outcome", { reason, ...(code ? { providerCode: code } : {}) });
+  return { state: "verification_required", email, requiresSignIn: true };
+}
 /** Signup returned a session token (provider auto sign-in). Without one, the new identity has no session yet. */
 function hasSessionToken(data: unknown): boolean {
   return Boolean(data && typeof data === "object" && "token" in data && typeof data.token === "string" && data.token.length > 0);
@@ -80,6 +101,7 @@ export async function executeAuthFlow(operation: AuthOperation, form: FormData, 
   if (!["resend","verify"].includes(operation) && Object.keys(validateAuth(operation, input, getClientAuthPolicy())).length) return fail("VALIDATION_ERROR");
   if (operation === "register" && /[<>\x00-\x1f]/.test(input.fullName!)) return fail("VALIDATION_ERROR");
   const token = String(form.get("token") ?? "");
+  let step: AuthFlowStep = "provider_other";
   try {
     if (operation === "verify") {
       const outcome = verification(await deps.verify(token), false);
@@ -89,16 +111,20 @@ export async function executeAuthFlow(operation: AuthOperation, form: FormData, 
     }
     if (!deps.configured()) return fail("AUTH_UNAVAILABLE");
     if (deps.rateLimit) {
+      step = "rate_limit";
       // Same generic outcome for known and unknown emails; never says which bucket fired.
       const decision = await deps.rateLimit(operation, input.email || undefined);
       if (!decision.allowed) return decision.reason === "limited" ? { state: "error", code: "RATE_LIMITED", retryAfterSeconds: decision.retryAfterSeconds } : fail("AUTH_UNAVAILABLE");
     }
     if (operation === "resend") {
+      step = "account";
       const account = await deps.account(); if (!account) return fail("UNAUTHENTICATED");
       if (account.status === "suspended") return fail("ACCOUNT_SUSPENDED");
       if (account.status === "deactivated") return fail("ACCOUNT_DEACTIVATED");
+      step = "verification_send";
       return verification(await deps.resend(), true);
     }
+    step = "provider_other";
     if (operation === "forgot") {
       const origin = process.env.APP_BASE_URL; if (!origin) return fail("AUTH_UNAVAILABLE");
       const url = new URL(origin);
@@ -114,32 +140,37 @@ export async function executeAuthFlow(operation: AuthOperation, form: FormData, 
       if (response.error) return fail(response.error.code || "AUTH_UNAVAILABLE", true);
       return response.data && typeof response.data === "object" && "status" in response.data && response.data.status === true ? { state: "password_reset" } : fail("AUTH_UNAVAILABLE");
     }
+    step = operation === "register" ? "provider_signup" : "provider_login";
     const response = operation === "register" ? await deps.signup(input.email!, input.password!, input.fullName!) : await deps.login(input.email!, input.password!);
     // D5.1: signup must not confirm that an email is registered. An existing identity gets the same
     // public result as a new signup that has no session yet: "sign in to continue verification".
     if (operation === "register" && response.error && ["USER_ALREADY_EXISTS", "USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL"].includes(String(response.error.code)))
-      return { state: "verification_required", email: input.email, requiresSignIn: true };
+      return neutralRegister(input.email, "existing_identity");
     if (response.error) return fail(response.error.status === 429 ? "RATE_LIMITED" : response.error.code || "AUTH_UNAVAILABLE");
     if (!response.data || typeof response.data !== "object" || !("user" in response.data) || !response.data.user) return fail("AUTH_UNAVAILABLE");
     // P0: when the provider does not sign the new identity in, sign in with the credentials just created so the
     // same request can provision, record consent and send the link. The signup response itself is never trusted as
     // an identity. A failed sign-in keeps the existing-email-indistinguishable "sign in to continue" result.
     if (operation === "register" && !hasSessionToken(response.data)) {
+      step = "provider_login";
       const signedIn = await deps.login(input.email!, input.password!);
       if (signedIn.error || !signedIn.data || typeof signedIn.data !== "object" || !("user" in signedIn.data) || !signedIn.data.user)
-        return { state: "verification_required", email: input.email, requiresSignIn: true };
+        return neutralRegister(input.email, "post_signup_signin_failed", signedIn.error?.code);
     }
+    step = "account";
     const account = await deps.account();
-    if (!account) return operation === "register" ? { state: "verification_required", email: input.email, requiresSignIn: true } : fail("UNAUTHENTICATED");
+    if (!account) return operation === "register" ? neutralRegister(input.email, "no_session_account") : fail("UNAUTHENTICATED");
     if (account.email.toLowerCase() !== input.email) return fail("ACCOUNT_CONFLICT");
     if (account.status === "suspended") return fail("ACCOUNT_SUSPENDED");
     if (account.status === "deactivated") return fail("ACCOUNT_DEACTIVATED");
     if (operation === "register" && account.status !== "pending_verification") return fail("ACCOUNT_CONFLICT");
+    step = "consent";
     if (operation === "register") await deps.consent(account);
     if (operation === "register" || account.status === "pending_verification" || !account.emailVerifiedAt) {
       // Register sends now (normal resend cooldown). Sign-in of a pending account sends automatically only when no
       // unexpired link exists; "a live link already exists" is not an error for the member.
-      const delivery = operation === "register" ? await deps.resend() : deps.autoVerify ? await deps.autoVerify(account) : undefined;
+      step = "verification_send";
+      const delivery = operation === "register" ? await deps.resend() : deps.autoVerify ? await autoVerifySafely(deps.autoVerify, account) : undefined;
       if (delivery?.code === "ACCOUNT_ALREADY_ACTIVE") { const latest = await deps.account(); return { state: "already_verified", accountStatus: latest?.status ?? "unknown" }; }
       const liveLinkExists = operation === "login" && delivery?.code === "VERIFICATION_RESEND_COOLDOWN";
       return {
@@ -149,5 +180,16 @@ export async function executeAuthFlow(operation: AuthOperation, form: FormData, 
       };
     }
     return { state: "signed_in", returnTo: safeReturnPath(returnTo) };
-  } catch (error) { return fail(error && typeof error === "object" && "code" in error ? error.code : "AUTH_UNAVAILABLE"); }
+  } catch (error) { return flowException(operation, step, error); }
+}
+/**
+ * P0a: a failed automatic send on sign-in must not turn a successful sign-in into UNKNOWN_ERROR. Like the register
+ * send (requestOwnEmailVerification), a thrown error becomes VERIFICATION_UNAVAILABLE and the member stays pending.
+ */
+async function autoVerifySafely(send: NonNullable<AuthFlowDependencies["autoVerify"]>, account: CurrentAccount): Promise<VerificationResult> {
+  try { return await send(account); }
+  catch (error) {
+    logEvent("error", "auth.flow_exception", { operation: "login", step: "verification_send", codeType: "caught", cause: error instanceof Error ? error : { error: "NonError" } });
+    return { ok: false, code: "VERIFICATION_UNAVAILABLE" };
+  }
 }
