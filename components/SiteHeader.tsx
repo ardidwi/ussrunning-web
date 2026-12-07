@@ -44,7 +44,7 @@ export default function SiteHeader() {
             ))}
           </nav>
           <LinkButton
-            href="/login"
+            href="/dashboard"
             variant="navigation"
             className="uss-public-account"
           >
@@ -73,7 +73,7 @@ export default function SiteHeader() {
         }
       >
         <nav aria-label="Mobile navigation">
-          {[...navItems, ["MY USS", "/login"]].map(([label, href]) => (
+          {[...navItems, ["MY USS", "/dashboard"]].map(([label, href]) => (
             <Link
               key={href}
               href={href}

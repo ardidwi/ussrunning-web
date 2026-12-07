@@ -96,7 +96,7 @@ export default async function SiteFooter() {
             <Link href="/membership">Membership</Link>
             <Link href="/stories">Stories</Link>
             <Link href="/gallery">Gallery</Link>
-            <Link href="/login">My USS</Link>
+            <Link href="/dashboard">My USS</Link>
           </div>
 
           <div className="uss-footer-column">
