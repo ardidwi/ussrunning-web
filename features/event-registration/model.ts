@@ -53,6 +53,7 @@ export function restrictedAccount(code: string) {
   return [
     "UNAUTHENTICATED",
     "EMAIL_NOT_VERIFIED",
+    "PROFILE_INCOMPLETE",
     "ACCOUNT_SUSPENDED",
     "ACCOUNT_DEACTIVATED",
     "ACCOUNT_NOT_PROVISIONED",
