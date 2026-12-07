@@ -205,3 +205,14 @@ test('event intent survives verification without becoming an external redirect o
  }
  assert.equal((await row('accounts',a.id)).status,'pending_verification');
 });
+
+
+test('membership completion accepts canonical event routes only',()=>{
+ const {eventReturnPath,onboardingHref}=load('lib/auth/return-path.ts');
+ assert.equal(eventReturnPath('/runs/sunday-run'),'/runs/sunday-run');
+ assert.equal(onboardingHref('/runs/sunday-run'),'/dashboard/onboarding?returnTo=%2Fruns%2Fsunday-run');
+ for(const value of [undefined,null,{},['/runs/run'],'/runs/','/runs/RUN','/runs/run\n','/runs/run?next=/admin','/runs/run#proof','/runs/%2e%2e','/admin','//evil.example.com','https://evil.example.com']){
+  assert.equal(eventReturnPath(value),undefined);
+  assert.equal(onboardingHref(value),'/dashboard/onboarding');
+ }
+});
