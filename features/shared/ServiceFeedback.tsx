@@ -51,7 +51,7 @@ export function ServiceFeedback({
       <section className="uss-member-panel" role="status">
         <h1>VERIFY YOUR EMAIL.</h1>
         <p>Verify your email before using this part of USS Running.</p>
-        <LinkButton href="/login?flow=verify">
+        <LinkButton href={`/login?flow=verify&returnTo=${encodeURIComponent(safeReturnPath(returnTo))}`}>
           Verify or resend email
         </LinkButton>
       </section>
