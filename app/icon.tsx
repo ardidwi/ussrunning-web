@@ -1,10 +1,15 @@
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
 import { ImageResponse } from "next/og";
 
 export const size = { width: 64, height: 64 };
 export const contentType = "image/png";
 
-/** Square USS mark for the browser tab (the wordmark logo is too wide for a favicon). */
-export default function Icon() {
+export default async function Icon() {
+  const mark = await readFile(join(process.cwd(), "public", "uss-icon-mark.png"));
+  const width = size.width * 0.9;
+  const height = (width * 160) / 478;
+
   return new ImageResponse(
     (
       <div
@@ -14,15 +19,11 @@ export default function Icon() {
           display: "flex",
           alignItems: "center",
           justifyContent: "center",
-          background: "#050505",
-          color: "#f4f1ea",
-          fontSize: 28,
-          fontWeight: 900,
-          letterSpacing: -1,
-          fontFamily: "sans-serif",
+          background: "#FF3B21",
         }}
       >
-        USS
+        {/* eslint-disable-next-line @next/next/no-img-element -- ImageResponse renders the local PNG directly. */}
+        <img src={`data:image/png;base64,${mark.toString("base64")}`} alt="" width={width} height={height} />
       </div>
     ),
     size,
