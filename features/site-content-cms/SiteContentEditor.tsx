@@ -1,7 +1,7 @@
 "use client";
 
-import { useMemo, useState, useTransition } from "react";
-import { Button } from "@/components/ui";
+import { useId, useMemo, useState, useTransition } from "react";
+import { Badge, Button, Checkbox, FieldHint, FieldLabel, Input as SharedInput, Textarea } from "@/components/ui";
 import { MediaAssetPicker } from "@/features/media/components/MediaAssetPicker";
 import {
   archiveSiteContent,
@@ -14,6 +14,7 @@ import type { ManagedSlot, SiteKey, SlotPayloads } from "@/lib/site-content/site
 import { SECTION_IDS } from "@/lib/site-content/site-types";
 import type { MediaAsset } from "@/lib/media/media-types";
 import { clonePayload, joinLines, siteContentMessage, splitLines } from "./model";
+import styles from "./site-content-editor.module.css";
 
 type Item = {
   key: SiteKey;
@@ -31,67 +32,97 @@ function asPayload(value: unknown): Payload {
     : {};
 }
 
-function Input({ label, value, onChange, helper, multiline = false, type = "text" }: {
+type TextFieldProps = {
   label: string;
   value: string;
   onChange: (value: string) => void;
   helper?: string;
   multiline?: boolean;
+  rows?: number;
   type?: "text" | "email" | "url" | "number";
-}) {
-  const id = `site-${label.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`;
+};
+
+function TextField({ label, value, onChange, helper, multiline = false, rows = 4, type = "text" }: TextFieldProps) {
+  const id = useId();
+  const hintId = helper ? id + "-hint" : undefined;
   return (
-    <label className="uss-form-field" htmlFor={id}>
-      <span>{label}</span>
+    <div className={multiline ? `uss-field ${styles.fullWidth}` : "uss-field"}>
+      <FieldLabel htmlFor={id}>{label}</FieldLabel>
       {multiline ? (
-        <textarea id={id} value={value} onChange={(event) => onChange(event.target.value)} rows={4} />
+        <Textarea id={id} aria-describedby={hintId} value={value} onChange={(event) => onChange(event.target.value)} rows={rows} />
       ) : (
-        <input id={id} type={type} value={value} onChange={(event) => onChange(event.target.value)} />
+        <SharedInput id={id} aria-describedby={hintId} type={type} value={value} onChange={(event) => onChange(event.target.value)} />
       )}
-      <small>{helper ?? "\u00a0"}</small>
-    </label>
+      <FieldHint id={hintId}>{helper}</FieldHint>
+    </div>
   );
 }
 
-function Toggle({ label, checked, onChange }: { label: string; checked: boolean; onChange: (value: boolean) => void }) {
+type VisibilityProps = { label: string; checked: boolean; onChange: (value: boolean) => void };
+
+function VisibilityField({ label, checked, onChange }: VisibilityProps) {
   return (
-    <label className="uss-form-field">
-      <span>{label}</span>
-      <span className="uss-checkbox-row">
-        <input type="checkbox" checked={checked} onChange={(event) => onChange(event.target.checked)} />
-        <span>{checked ? "Enabled" : "Disabled"}</span>
-      </span>
-      <small>Controls presentation visibility only.</small>
-    </label>
+    <Checkbox
+      className={styles.visibility}
+      label={label}
+      checked={checked}
+      onChange={(event) => onChange(event.target.checked)}
+      hint="Show this section on the public site."
+    />
   );
 }
 
-function SlotFields({ slotKey, payload, setField, openPicker }: {
+function PreviewValue({ label, value, multiline }: Pick<TextFieldProps, "label" | "value" | "multiline">) {
+  return (
+    <div className={multiline ? styles.fullWidth : undefined}>
+      <dt>{label}</dt>
+      <dd>{value || "Not set"}</dd>
+    </div>
+  );
+}
+
+function PreviewVisibility({ label, checked }: VisibilityProps) {
+  return <PreviewValue label={label} value={checked ? "Shown" : "Hidden"} multiline />;
+}
+
+function SlotFields({ slotKey, payload, setField, openPicker, media, preview = false }: {
   slotKey: SiteKey;
   payload: Payload;
   setField: (name: string, value: unknown) => void;
   openPicker: (field: string) => void;
+  media: readonly MediaAsset[];
+  preview?: boolean;
 }) {
+  const idPrefix = useId();
+  const Input = preview ? PreviewValue : TextField;
+  const Toggle = preview ? PreviewVisibility : VisibilityField;
   const cta = asPayload(payload.cta);
   const text = (name: string) => typeof payload[name] === "string" ? String(payload[name]) : "";
   const bool = (name: string) => payload[name] === true;
   const number = (name: string, fallback = 50) => typeof payload[name] === "number" ? Number(payload[name]) : fallback;
   const list = (name: string) => Array.isArray(payload[name]) ? (payload[name] as string[]) : [];
   const setCta = (name: "label" | "href", value: string) => setField("cta", { ...cta, [name]: value });
-  const mediaButton = (field: string, label: string) => (
-    <div className="uss-form-field">
-      <span>{label}</span>
-      <div className="uss-member-quick">
-        <Button variant="secondary" onClick={() => openPicker(field)}>Choose media</Button>
-        {text(field) ? <Button variant="ghost" onClick={() => setField(field, null)}>Clear</Button> : null}
+  const mediaButton = (field: string, label: string) => {
+    const selected = text(field);
+    const asset = media.find(({ id }) => id === selected);
+    const description = asset?.altText || asset?.caption || (selected ? "Media selected." : "No media selected.");
+    if (preview) return <PreviewValue label={label} value={description} />;
+    const id = idPrefix + "-" + field;
+    return (
+      <div className="uss-field">
+        <FieldLabel htmlFor={id}>{label}</FieldLabel>
+        <div className="uss-member-quick">
+          <Button id={id} variant="secondary" aria-describedby={id + "-hint"} onClick={() => openPicker(field)}>Choose media</Button>
+          {selected && <Button variant="ghost" onClick={() => setField(field, null)}>Clear</Button>}
+        </div>
+        <FieldHint id={id + "-hint"}>{description}</FieldHint>
       </div>
-      <small>{text(field) || "No media selected."}</small>
-    </div>
-  );
+    );
+  };
   const ctaFields = () => (
     <>
-      <Input label="CTA label" value={typeof cta.label === "string" ? cta.label : ""} onChange={(value) => setCta("label", value)} helper="Leave both CTA fields blank only if the slot supports no CTA." />
-      <Input label="CTA link" value={typeof cta.href === "string" ? cta.href : ""} onChange={(value) => setCta("href", value)} helper="Approved USS path or HTTPS URL." />
+      <Input label="Button text" value={typeof cta.label === "string" ? cta.label : ""} onChange={(value) => setCta("label", value)} helper="Leave both button fields blank where a button is optional." />
+      <Input label="Button link" value={typeof cta.href === "string" ? cta.href : ""} onChange={(value) => setCta("href", value)} helper="Use a USS page path or a full HTTPS link." />
     </>
   );
 
@@ -101,19 +132,19 @@ function SlotFields({ slotKey, payload, setField, openPicker }: {
     case "homepage.membership":
       return <><Toggle label="Section visibility" checked={bool("enabled")} onChange={(v) => setField("enabled", v)} /><Input label="Kicker" value={text("kicker")} onChange={(v) => setField("kicker", v)} /><Input label="Headline" value={text("headline")} onChange={(v) => setField("headline", v)} multiline /><Input label="Description" value={text("description")} onChange={(v) => setField("description", v)} multiline />{ctaFields()}{mediaButton("imageMediaId", "Section image")}</>;
     case "homepage.manifesto":
-      return <><Toggle label="Section visibility" checked={bool("enabled")} onChange={(v) => setField("enabled", v)} /><Input label="Label" value={text("label")} onChange={(v) => setField("label", v)} /><Input label="Paragraphs" value={joinLines(list("paragraphs"))} onChange={(v) => setField("paragraphs", splitLines(v))} multiline helper="One paragraph per line." /><Input label="Footnote" value={text("footnote")} onChange={(v) => setField("footnote", v)} />{ctaFields()}</>;
+      return <><Toggle label="Section visibility" checked={bool("enabled")} onChange={(v) => setField("enabled", v)} /><Input label="Label" value={text("label")} onChange={(v) => setField("label", v)} /><Input label="Paragraphs" value={joinLines(list("paragraphs"))} onChange={(v) => setField("paragraphs", splitLines(v))} multiline rows={6} helper="One paragraph per line." /><Input label="Footnote" value={text("footnote")} onChange={(v) => setField("footnote", v)} />{ctaFields()}</>;
     case "homepage.marquee":
       return <><Toggle label="Marquee visibility" checked={bool("enabled")} onChange={(v) => setField("enabled", v)} /><Input label="Marquee text" value={text("text")} onChange={(v) => setField("text", v)} /></>;
     case "homepage.featured":
       return <><Toggle label="Featured content" checked={bool("enabled")} onChange={(v) => setField("enabled", v)} /><Input label="Story IDs" value={joinLines(list("storyIds"))} onChange={(v) => setField("storyIds", splitLines(v))} multiline helper="One canonical UUID per line." /><Input label="Gallery IDs" value={joinLines(list("galleryIds"))} onChange={(v) => setField("galleryIds", splitLines(v))} multiline helper="One canonical UUID per line." /><Input label="Partner IDs" value={joinLines(list("partnerIds"))} onChange={(v) => setField("partnerIds", splitLines(v))} multiline helper="One canonical UUID per line." /><Input label="Event IDs" value={joinLines(list("eventIds"))} onChange={(v) => setField("eventIds", splitLines(v))} multiline helper="One canonical UUID per line." /></>;
     case "homepage.sections":
-      return <Input label="Section order" value={joinLines(list("order"))} onChange={(v) => setField("order", splitLines(v))} multiline helper={`Use every section exactly once: ${SECTION_IDS.join(", ")}.`} />;
+      return <Input label="Section order" value={joinLines(list("order"))} onChange={(v) => setField("order", splitLines(v))} multiline rows={SECTION_IDS.length} helper={`Use every section exactly once: ${SECTION_IDS.join(", ")}.`} />;
     case "login.visual":
       return <><Toggle label="Visual visibility" checked={bool("enabled")} onChange={(v) => setField("enabled", v)} /><Input label="Kicker" value={text("kicker")} onChange={(v) => setField("kicker", v)} /><Input label="Headline" value={text("headline")} onChange={(v) => setField("headline", v)} multiline /><Input label="Description" value={text("description")} onChange={(v) => setField("description", v)} multiline />{mediaButton("desktopMediaId", "Desktop media")}{mediaButton("mobileMediaId", "Mobile media")}<Input label="Image focus" type="number" value={String(number("focus"))} onChange={(v) => setField("focus", Number(v))} helper="0–100" /><Input label="Overlay" type="number" value={String(number("overlay", 55))} onChange={(v) => setField("overlay", Number(v))} helper="0–100" /></>;
     case "auth.login":
-      return <><Input label="Eyebrow" value={text("eyebrow")} onChange={(v) => setField("eyebrow", v)} /><Input label="Heading" value={text("heading")} onChange={(v) => setField("heading", v)} multiline /><Input label="Description" value={text("description")} onChange={(v) => setField("description", v)} multiline /><p className="uss-member-note">This editor cannot change verification, session, callback or activation rules.</p></>;
+      return <><Input label="Eyebrow" value={text("eyebrow")} onChange={(v) => setField("eyebrow", v)} /><Input label="Heading" value={text("heading")} onChange={(v) => setField("heading", v)} multiline /><Input label="Description" value={text("description")} onChange={(v) => setField("description", v)} multiline /></>;
     case "auth.register":
-      return <><Toggle label="Registration presentation" checked={bool("enabled")} onChange={(v) => setField("enabled", v)} /><Input label="Eyebrow" value={text("eyebrow")} onChange={(v) => setField("eyebrow", v)} /><Input label="Headline" value={text("headline")} onChange={(v) => setField("headline", v)} multiline /><Input label="Description" value={text("description")} onChange={(v) => setField("description", v)} multiline /><Input label="Form kicker" value={text("formKicker")} onChange={(v) => setField("formKicker", v)} /><Input label="Form description" value={text("formDescription")} onChange={(v) => setField("formDescription", v)} multiline />{mediaButton("backgroundMediaId", "Background media")}<p className="uss-member-note">Account lifecycle and provider behavior remain backend-owned.</p></>;
+      return <><Toggle label="Registration presentation" checked={bool("enabled")} onChange={(v) => setField("enabled", v)} /><Input label="Eyebrow" value={text("eyebrow")} onChange={(v) => setField("eyebrow", v)} /><Input label="Headline" value={text("headline")} onChange={(v) => setField("headline", v)} multiline /><Input label="Description" value={text("description")} onChange={(v) => setField("description", v)} multiline /><Input label="Form kicker" value={text("formKicker")} onChange={(v) => setField("formKicker", v)} /><Input label="Form description" value={text("formDescription")} onChange={(v) => setField("formDescription", v)} multiline />{mediaButton("backgroundMediaId", "Background media")}</>;
     case "footer.global":
       return <><Input label="Tagline" value={text("tagline")} onChange={(v) => setField("tagline", v)} /><Input label="Newsletter kicker" value={text("newsletterKicker")} onChange={(v) => setField("newsletterKicker", v)} /><Input label="Newsletter title" value={text("newsletterTitle")} onChange={(v) => setField("newsletterTitle", v)} /><Input label="Newsletter description" value={text("newsletterDescription")} onChange={(v) => setField("newsletterDescription", v)} multiline /><Input label="Copyright" value={text("copyright")} onChange={(v) => setField("copyright", v)} /><Input label="Instagram" type="url" value={text("instagram")} onChange={(v) => setField("instagram", v)} helper="HTTPS URL only." /><Input label="Strava" type="url" value={text("strava")} onChange={(v) => setField("strava", v)} helper="HTTPS URL only." /><Input label="Contact email" type="email" value={text("contactEmail")} onChange={(v) => setField("contactEmail", v)} /></>;
   }
@@ -124,6 +155,7 @@ function EditorCard({ item }: { item: Item }) {
   const [payload, setPayload] = useState<Payload>(() => asPayload(clonePayload((item.slot?.payload ?? item.fallback) as SlotPayloads[SiteKey])));
   const [notice, setNotice] = useState<Notice>(null);
   const [preview, setPreview] = useState(false);
+  const previewId = useId();
   const [pickerField, setPickerField] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
   const dirty = useMemo(() => JSON.stringify(payload) !== JSON.stringify(asPayload(slot?.payload ?? item.fallback)), [payload, slot, item.fallback]);
@@ -152,21 +184,33 @@ function EditorCard({ item }: { item: Item }) {
     });
   };
   const selectMedia = (asset: MediaAsset) => { if (pickerField) setField(pickerField, asset.id); };
+  const published = slot?.status === "published";
+  const fields = { slotKey: item.key, payload, setField, openPicker: setPickerField, media: slot?.media ?? [] };
 
   return (
-    <article className="uss-member-panel" style={{ overflow: "hidden" }}>
-      <div className="uss-story-toolbar">
-        <div><p className="uss-member-kicker">{item.key}</p><h2>{item.label.title}</h2><p>{item.label.description}</p></div>
-        <div><strong>{slot?.status ?? "not created"}</strong>{slot?.hasUnpublishedChanges ? <p>Unpublished changes</p> : null}</div>
-      </div>
+    <article className={`uss-member-panel ${styles.card}`}>
+      <header className={styles.header}>
+        <div>
+          <h2>{item.label.title}</h2>
+          <p>{item.label.description}</p>
+        </div>
+        <div className={styles.status}>
+          <Badge tone={published ? "success" : "info"}>{published ? "Published" : "Not published yet"}</Badge>
+          {published && slot.hasUnpublishedChanges && <p>Unpublished changes</p>}
+          {slot?.status === "archived" && <p>Archived</p>}
+        </div>
+      </header>
       <div className="uss-form-grid">
-        <SlotFields slotKey={item.key} payload={payload} setField={setField} openPicker={setPickerField} />
+        <SlotFields {...fields} />
       </div>
-      {notice ? <div className="uss-story-notice" role={notice.kind === "error" ? "alert" : "status"}><p>{notice.text}</p></div> : <div style={{ minHeight: 24 }} aria-hidden="true" />}
-      {preview ? <div className="uss-member-panel"><p className="uss-member-kicker">DRAFT PREVIEW DATA</p><pre style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{JSON.stringify(payload, null, 2)}</pre><small>Preview shows the exact typed draft payload. Publishing is a separate action.</small></div> : null}
-      <div className="uss-member-quick">
+      {notice && <div className="uss-story-notice" role={notice.kind === "error" ? "alert" : "status"}><p>{notice.text}</p></div>}
+      <section id={previewId} hidden={!preview} className={styles.preview} aria-labelledby={previewId + "-heading"}>
+        <h3 id={previewId + "-heading"}>Draft preview</h3>
+        {preview && <dl className="uss-form-grid"><SlotFields {...fields} preview /></dl>}
+      </section>
+      <div className={`uss-member-quick ${styles.actions}`}>
         <Button loading={pending} loadingLabel="Saving…" onClick={save} disabled={!dirty && Boolean(slot)}>Save draft</Button>
-        <Button variant="secondary" onClick={() => setPreview((value) => !value)}>{preview ? "Hide preview" : "Preview draft"}</Button>
+        <Button variant="secondary" aria-expanded={preview} aria-controls={previewId} onClick={() => setPreview((value) => !value)}>{preview ? "Hide preview" : "Preview draft"}</Button>
         <Button variant="secondary" loading={pending} onClick={() => lifecycle("publish")} disabled={!slot || dirty}>Publish</Button>
         {slot?.status === "published" ? <Button variant="ghost" loading={pending} onClick={() => lifecycle("unpublish")} disabled={dirty}>Unpublish</Button> : null}
         {slot && slot.status !== "archived" ? <Button variant="danger" loading={pending} onClick={() => lifecycle("archive")} disabled={dirty}>Archive</Button> : null}
