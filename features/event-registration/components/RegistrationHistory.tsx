@@ -28,7 +28,8 @@ export function RegistrationHistory({
     [phase, setPhase] = useState<"idle" | "loading" | "cancelling">("idle"),
     [selected, setSelected] = useState<RegistrationDTO | null>(null),
     [notice, setNotice] = useState<string | null>(null),
-    [error, setError] = useState<string | null>(null);
+    [error, setError] = useState<string | null>(null),
+    [olderPage, setOlderPage] = useState(false);
   const busy = useRef(false),
     router = useRouter();
   async function load(cursor: string | null = null) {
@@ -40,6 +41,7 @@ export function RegistrationHistory({
     setNotice(null);
     try {
       setResult(await adapter.read(cursor));
+      setOlderPage(cursor !== null);
     } catch {
       setResult({ ok: false, code: "NETWORK_ERROR" });
     } finally {
@@ -97,7 +99,7 @@ export function RegistrationHistory({
     return <RegistrationFeedback code={result.code} retry={() => load()} />;
   return (
     <section className="uss-registration-history">
-      <p>Registration records are separate from event passes and attendance.</p>
+      <p>See what you&apos;ve signed up for. Runs you checked in to are under Attendance history.</p>
       {notice && <p role="status">{notice}</p>}
       {error && !selected && (
         <RegistrationFeedback code={error} retry={() => load()} />
@@ -128,23 +130,25 @@ export function RegistrationHistory({
         )}
       />
       <div className="uss-registration-actions">
-        <Button
-          variant="secondary"
-          disabled={phase !== "idle"}
-          onClick={() => load()}
-        >
-          Refresh / first page
-        </Button>
+        {olderPage && (
+          <Button
+            variant="secondary"
+            disabled={phase !== "idle"}
+            onClick={() => load()}
+          >
+            Latest registrations
+          </Button>
+        )}
         {result.data.nextCursor && (
           <Button
             disabled={phase !== "idle"}
             onClick={() => load(result.data.nextCursor)}
           >
-            Next page ↗
+            Next page
           </Button>
         )}
         <LinkButton href="/runs" variant="text">
-          Find a run ↗
+          Find a run
         </LinkButton>
       </div>
       <Modal

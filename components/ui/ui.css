@@ -12,6 +12,18 @@
   --uss-focus: var(--red);
   --uss-primary-bg: var(--red);
   --uss-primary-text: #070707;
+  /* Dashboard redesign (docs/DASHBOARD-REDESIGN-SPEC.md, Phase A). Shared by MY USS and the Control Room. */
+  --uss-ground: #070707;
+  --uss-card: #141414;
+  --uss-divider: #262626;
+  --uss-border-strong: #525252;
+  --uss-text-muted: #a3a3a3;
+  --uss-accent: var(--red);
+  --uss-on-accent: #070707; /* white on accent fails contrast: never use it */
+  --uss-success-text: #8ee59b;
+  --uss-success-border: #3c6b44;
+  --uss-attention: #ff8a78;
+  --uss-attention-fill: #2a1310;
   --space-1: 0.25rem;
   --space-2: 0.5rem;
   --space-3: 0.75rem;
@@ -66,6 +78,7 @@
   --uss-focus: #090909;
   --uss-primary-bg: #080808;
   --uss-primary-text: #fff;
+  --uss-border-strong: #625e57;
 }
 .uss-field {
   min-width: 0;
@@ -336,20 +349,27 @@ select.uss-control {
   font-weight: 800;
   line-height: 1.5;
   text-transform: uppercase;
-  letter-spacing: 0.04em;
+  letter-spacing: 1px;
   cursor: pointer;
   transition:
     background 0.16s ease,
     border-color 0.16s ease;
 }
+/* Phase A: exactly two button styles. Primary = accent fill; secondary = outline. Every other variant is either a
+   plain text link (ghost, text) or an outline with danger text (danger); icon stays a dedicated square control. */
 .uss-button-primary {
   background: var(--uss-primary-bg);
   color: var(--uss-primary-text);
 }
-.uss-button-secondary {
-  border-color: var(--uss-border);
-  background: var(--uss-surface);
+.uss-button-secondary,
+.uss-button-danger {
+  border-color: var(--uss-border-strong);
+  background: transparent;
   color: var(--uss-text);
+  font-weight: 700;
+}
+.uss-button-danger {
+  color: var(--uss-danger);
 }
 .uss-button-ghost,
 .uss-button-icon,
@@ -357,13 +377,20 @@ select.uss-control {
   background: transparent;
   color: var(--uss-text);
 }
-.uss-button-danger {
-  background: var(--uss-danger);
-  color: var(--uss-bg);
-}
+.uss-button-ghost,
 .uss-button-text {
+  min-height: 44px;
+  padding-inline: 0;
+  font-weight: 700;
+  text-transform: none;
+  letter-spacing: 0;
   text-decoration: underline;
-  padding-inline: var(--space-2);
+  text-underline-offset: 3px;
+}
+.uss-button-ghost:hover:not(:disabled),
+.uss-button-text:hover:not(:disabled) {
+  border-color: transparent;
+  text-decoration-thickness: 2px;
 }
 .uss-button-icon {
   width: 48px;
@@ -665,13 +692,37 @@ select.uss-control {
   display: grid;
   gap: var(--space-6);
 }
-.cms-shell .uss-control {
-  background: var(--uss-control-bg);
-  color: var(--uss-text);
+/* Phase A: one card heading style, one stat number and one in-app text link, shared by MY USS and the Control Room. */
+.uss-overline {
+  margin: 0;
+  color: var(--uss-text-muted);
+  font: 700 0.8125rem/1.35 var(--uss-font-body);
+  letter-spacing: 2px;
+  text-transform: uppercase;
 }
-.cms-shell .uss-button {
-  background: var(--uss-primary-bg);
-  color: var(--uss-primary-text);
+.uss-card-title {
+  margin: 0;
+  color: var(--uss-text);
+  font: 700 1.25rem/1.25 var(--uss-font-body);
+  text-transform: none;
+  letter-spacing: 0;
+}
+.uss-stat-number {
+  font: 700 40px/1 var(--uss-font-body);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.uss-text-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--uss-text);
+  font: 700 0.875rem/1.35 var(--uss-font-body);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.uss-text-link:hover {
+  text-decoration-thickness: 2px;
 }
 .uss-notice .uss-modal-body h2 {
   font-size: clamp(2.5rem, 6vw, 4.5rem);

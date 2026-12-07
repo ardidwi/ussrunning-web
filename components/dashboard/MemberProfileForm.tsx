@@ -255,7 +255,7 @@ export default function MemberProfileForm({
               ? state.phase === "settled" && state.operation === "reload" ? "Latest profile loaded. Review before saving." : "Profile updated."
               : result?.state === "error"
                 ? result.code === "PROFILE_CONFLICT"
-                  ? "Your profile changed since you opened it. Your edits are still here. Reload the latest details before retrying."
+                  ? "Your profile changed while you were editing. Your edits are still here. Open your latest profile before saving again."
                   : result.code === "PROFILE_UNAVAILABLE"
                     ? "We couldn't save your profile right now. Your edits are still here. Try again later."
                     : authMessages[result.code as keyof typeof authMessages]
@@ -263,7 +263,7 @@ export default function MemberProfileForm({
                   ? "You have unsaved changes."
                   : "Your changes will be saved when you choose Save changes."}
         </div>
-        {result?.state === "error" && result.code === "PROFILE_CONFLICT" && <Button variant="secondary" loading={saving} onClick={()=>leave(()=>void loadLatest())}>Reload latest profile</Button>}
+        {result?.state === "error" && result.code === "PROFILE_CONFLICT" && <Button variant="secondary" loading={saving} onClick={()=>leave(()=>void loadLatest())}>Open latest profile</Button>}
         <FormActions
           cancel={
             <LinkButton href="/dashboard" variant="secondary">

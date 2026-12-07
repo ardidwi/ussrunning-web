@@ -144,7 +144,7 @@ export default function ScannerScreen({
           availability is confirmed by the server when you scan.
         </p>
         <LinkButton variant="text" href={checkInHref()}>
-          Change event ↗
+          Change event
         </LinkButton>
       </header>
       {phase === "result" && result ? (

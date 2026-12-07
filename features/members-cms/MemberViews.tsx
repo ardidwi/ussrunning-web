@@ -83,7 +83,7 @@ export function MemberDirectoryView({ page, status, search, cursor, role }: {
                 <td data-label="Roles">{rolesOf(member)}</td>
                 <td data-label="Joined">{formatDate(member.createdAt)}</td>
                 <td className="uss-admin-row-action">
-                  <LinkButton href={membersHref({ member: member.id })} variant="secondary" aria-label={`Open ${nameOf(member)}`}>Open ↗</LinkButton>
+                  <LinkButton href={membersHref({ member: member.id })} variant="secondary" aria-label={`Open ${nameOf(member)}`}>Open</LinkButton>
                 </td>
               </tr>
             ))}
@@ -91,8 +91,8 @@ export function MemberDirectoryView({ page, status, search, cursor, role }: {
         </table>
       )}
       <nav className="uss-admin-pager" aria-label="Member pages">
-        {cursor && <LinkButton href={membersHref({ status, search, role })} variant="text">First page ↗</LinkButton>}
-        {page.nextCursor && <LinkButton href={membersHref({ status, search, role, cursor: page.nextCursor })} variant="secondary">Next page ↗</LinkButton>}
+        {cursor && <LinkButton href={membersHref({ status, search, role })} variant="text">First page</LinkButton>}
+        {page.nextCursor && <LinkButton href={membersHref({ status, search, role, cursor: page.nextCursor })} variant="secondary">Next page</LinkButton>}
       </nav>
     </section>
   );

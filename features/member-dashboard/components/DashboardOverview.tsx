@@ -56,7 +56,7 @@ export function DashboardOverview({
             are separate.
           </p>
           <LinkButton href="/dashboard/member-card" variant="secondary">
-            View Member Card ↗
+            View Member Card
           </LinkButton>
         </section>
         <section
@@ -76,8 +76,7 @@ export function DashboardOverview({
           <LinkButton href="/dashboard/profile" variant="secondary">
             {member.completion.missingFields.length
               ? "Complete profile"
-              : "Edit profile"}{" "}
-            ↗
+              : "Edit profile"}
           </LinkButton>
         </section>
       </div>
@@ -93,7 +92,7 @@ export function DashboardOverview({
                 description="Registered event information is not available yet."
               />
               <LinkButton href="/dashboard/events" variant="text">
-                Events overview ↗
+                Events overview
               </LinkButton>
             </DashboardSection>
             <DashboardSection title="Registration history">
@@ -109,9 +108,9 @@ export function DashboardOverview({
         <h2>Make it yours.</h2>
         <p>Update your details or explore your account preferences.</p>
         <div>
-          <LinkButton href="/dashboard/profile">Edit profile ↗</LinkButton>
+          <LinkButton href="/dashboard/profile">Edit profile</LinkButton>
           <LinkButton href="/dashboard/settings" variant="secondary">
-            Account settings ↗
+            Account settings
           </LinkButton>
         </div>
       </section>

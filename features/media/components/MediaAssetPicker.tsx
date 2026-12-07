@@ -35,7 +35,7 @@ export function MediaAssetPicker({ open, onClose, onSelect, selectedId, loadMedi
     <div className="uss-media-picker-search" role="search">
       <Input type="search" aria-label="Search media by alt text, caption or file name" placeholder="Search alt text, caption, file name" value={search} maxLength={120} onChange={(event) => setSearch(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); runSearch(); } }} />
       <Button variant="secondary" onClick={runSearch}>Search</Button>
-      <a className="uss-media-picker-link" href="/admin?module=media" target="_blank" rel="noopener">Open media library ↗</a>
+      <a className="uss-media-picker-link" href="/admin?module=media" target="_blank" rel="noopener">Open media library (new tab)</a>
     </div>
     {state === "loading" && page.items.length === 0 && <p role="status">Loading media…</p>}
     {state === "error" && <div role="alert" className="uss-story-notice"><p>We couldn&apos;t load the media library.</p><Button variant="secondary" onClick={() => void load()}>Retry</Button></div>}

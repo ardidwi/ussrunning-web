@@ -19,7 +19,7 @@ export function CmsModuleBoundary({ module }: { module: CmsModule }) {
           description="This workspace has no connected service in this environment. No records were read or changed."
           action={
             <LinkButton href="/admin" variant="secondary">
-              Back to overview ↗
+              Back to overview
             </LinkButton>
           }
         />

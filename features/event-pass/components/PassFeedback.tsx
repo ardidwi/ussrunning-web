@@ -23,12 +23,12 @@ export function PassFeedback({
         "EVENT_PASS_VALIDATION_ERROR",
       ].includes(code) && (
         <LinkButton href="/dashboard/events" variant="text">
-          Open registration history ↗
+          Open registration history
         </LinkButton>
       )}
       {retry && (
         <Button variant="secondary" onClick={retry}>
-          Refresh pass status
+          Try again
         </Button>
       )}
     </div>

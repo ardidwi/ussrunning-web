@@ -113,7 +113,7 @@ export function MediaLibrary({ page, query, error, operations }: { page: MediaLi
           <span className="uss-media-tile-copy"><strong>{item.altText || "Missing alt text"}</strong><small>{item.visibility} · {item.mimeType.replace("image/", "").toUpperCase()} · {item.width}×{item.height}</small><small>{item.usageCount ? `Used in ${item.usageCount} place${item.usageCount === 1 ? "" : "s"}` : "Not used yet"}</small></span>
         </button>
       </li>)}</ul>}
-    <nav className="uss-story-pagination" aria-label="Media pages">{query.cursor && <LinkButton href={mediaHref({ ...query, cursor: "" })} variant="text">First page</LinkButton>}{page?.nextCursor && <LinkButton href={mediaHref({ ...query, cursor: page.nextCursor })} variant="secondary">Next page ↗</LinkButton>}</nav>
+    <nav className="uss-story-pagination" aria-label="Media pages">{query.cursor && <LinkButton href={mediaHref({ ...query, cursor: "" })} variant="text">First page</LinkButton>}{page?.nextCursor && <LinkButton href={mediaHref({ ...query, cursor: page.nextCursor })} variant="secondary">Next page</LinkButton>}</nav>
     <MediaDetail item={selected} onClose={() => setSelected(null)} ops={ops} onChanged={(next) => { setItems((list) => next.status !== query.status ? list.filter((x) => x.id !== next.id) : list.map((x) => (x.id === next.id ? next : x))); setSelected(next.status === query.status ? next : null); router.refresh(); }} />
   </div>;
 }

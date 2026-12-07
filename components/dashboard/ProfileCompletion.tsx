@@ -27,8 +27,7 @@ export default function ProfileCompletion({
         <LinkButton href="/dashboard/profile" variant="secondary">
           {completion.missingFields.length
             ? "Complete profile"
-            : "Edit profile"}{" "}
-          ↗
+            : "Edit profile"}
         </LinkButton>
       )}
     </section>

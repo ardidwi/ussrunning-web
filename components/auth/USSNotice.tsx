@@ -42,7 +42,7 @@ export default function USSNotice({
               variant={kind === "error" ? "danger" : "primary"}
               onClick={onPrimary}
             >
-              {primaryLabel} ↗
+              {primaryLabel}
             </Button>
           )}
         </>

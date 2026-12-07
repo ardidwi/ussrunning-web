@@ -29,7 +29,7 @@ function NextRunPanel({ value }: { value: NextRun }) {
     return (
       <>
         <DashboardUnavailable title="No confirmed run ahead." description="Register for an upcoming community run and it will show here with your Event Pass." />
-        <LinkButton href="/runs" variant="text">See upcoming runs ↗</LinkButton>
+        <LinkButton href="/runs" variant="text">See upcoming runs</LinkButton>
       </>
     );
   }
@@ -46,7 +46,7 @@ function NextRunPanel({ value }: { value: NextRun }) {
       <p><Badge tone={pass.tone}>{pass.label}</Badge></p>
       <p className="uss-dashboard-note">{pass.note}</p>
       <LinkButton href={passHref} variant={value.pass === "active" ? "primary" : "secondary"}>
-        {value.pass === "active" ? "Open Event Pass ↗" : "View registration ↗"}
+        {value.pass === "active" ? "Open Event Pass" : "View registration"}
       </LinkButton>
     </>
   );
@@ -88,7 +88,7 @@ export function MemberSummaryPanels({ summary }: { summary?: MemberDashboardSumm
             </p>
           </>
         ) : <p role="status">{unavailable}</p>}
-        <LinkButton href="/dashboard/events#attendance" variant="text">Attendance history ↗</LinkButton>
+        <LinkButton href="/dashboard/events#attendance" variant="text">Attendance history</LinkButton>
       </DashboardSection>
       <DashboardSection title="Recent activity">
         {activity?.state === "ok" ? <ActivityList items={activity.value} /> : <p role="status">{unavailable}</p>}

@@ -74,8 +74,8 @@ export function DataRightsQueue({ result, status, cursor, adapters }: {
           })}
         </ul>
       )}
-      {result.ok && result.data.nextCursor && <LinkButton href={`/admin?${base.toString()}&cursor=${encodeURIComponent(result.data.nextCursor)}`} variant="secondary">Next page ↗</LinkButton>}
-      {cursor && <LinkButton href={`/admin?${base.toString()}`} variant="text">First page ↗</LinkButton>}
+      {result.ok && result.data.nextCursor && <LinkButton href={`/admin?${base.toString()}&cursor=${encodeURIComponent(result.data.nextCursor)}`} variant="secondary">Next page</LinkButton>}
+      {cursor && <LinkButton href={`/admin?${base.toString()}`} variant="text">First page</LinkButton>}
     </section>
   );
 }

@@ -19,7 +19,7 @@ export function RegistrationFeedback({
       <p>{message}</p>
       {retry && (
         <Button variant="secondary" onClick={retry}>
-          Reload registration
+          Try again
         </Button>
       )}
     </div>

@@ -68,7 +68,7 @@ export function ContactSettingsEditor({ initial, save = saveContactSettings }: {
       {initial.draftPending && (
         <p role="note" className="uss-settings-notice uss-settings-error">
           The website footer has unpublished edits. Finish them in Website before changing links here.{" "}
-          <LinkButton href="/admin?module=content" variant="text">Open Website ↗</LinkButton>
+          <LinkButton href="/admin?module=content" variant="text">Open Website</LinkButton>
         </p>
       )}
       <form className="uss-settings-form" noValidate onSubmit={event => { event.preventDefault(); void submit(); }}>

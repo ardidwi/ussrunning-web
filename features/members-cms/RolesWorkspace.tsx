@@ -20,11 +20,11 @@ export function RolesView({ superAdmins, admins }: { superAdmins: RoleList; admi
                     <span className="uss-admin-primary">{member.profile.fullName || member.displayName || "USS member"}</span>
                     <span className="uss-admin-secondary">{member.memberId} · <Badge tone={statusTone(member.status)}>{STATUS_LABELS[member.status]}</Badge></span>
                   </span>
-                  <LinkButton href={membersHref({ member: member.id })} variant="secondary">Manage ↗</LinkButton>
+                  <LinkButton href={membersHref({ member: member.id })} variant="secondary">Manage</LinkButton>
                 </li>
               ))}
             </ul>)}
-      {result.ok && result.data.nextCursor && <LinkButton href={membersHref({ role })} variant="secondary">View all {ROLE_LABELS[role].toLowerCase()} accounts ↗</LinkButton>}
+      {result.ok && result.data.nextCursor && <LinkButton href={membersHref({ role })} variant="secondary">View all {ROLE_LABELS[role].toLowerCase()} accounts</LinkButton>}
     </section>
   );
   return (

@@ -18,7 +18,7 @@ export function CmsStatusShell({ children }: { children: ReactNode }) {
       <main id="cms-content" className="uss-member-content uss-cms-status-content" tabIndex={-1}>
         {children}
         <Link className="uss-member-back" href="/">
-          Back to USS Running ↗
+          Back to USS Running
         </Link>
       </main>
     </div>

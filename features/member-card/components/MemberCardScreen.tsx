@@ -5,7 +5,6 @@ import type { MemberCardResult } from "@/lib/member/member-card-types";
 import {
   PageLoading,
   Skeleton,
-  Button,
   LinkButton,
   EmptyState,
 } from "@/components/ui";
@@ -99,9 +98,6 @@ export function MemberCardScreen({
         <p>Your permanent USS identity, wherever the next run takes you.</p>
       </header>
       <MemberCard key={state.result.data.memberId} card={state.result.data} />
-      <Button variant="text" onClick={retry}>
-        Refresh account status
-      </Button>
     </>
   );
 }

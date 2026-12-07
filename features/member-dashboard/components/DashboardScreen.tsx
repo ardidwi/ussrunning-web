@@ -1,6 +1,5 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { Button } from "@/components/ui";
 import { ServiceFeedback } from "@/features/shared/ServiceFeedback";
 import { refreshDashboard } from "../api/actions";
 import type { DashboardResult, DashboardState } from "../model";
@@ -69,9 +68,6 @@ export function DashboardScreen({
         registrations={registrations}
         summary={summary}
       />
-      <Button variant="text" onClick={refresh}>
-        Refresh dashboard
-      </Button>
     </>
   );
 }

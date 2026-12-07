@@ -33,11 +33,11 @@ export function PassEntry({
     <div className="uss-pass-entry">
       {result?.ok && result.available ? (
         <LinkButton href={passPath(reference)} variant="secondary">
-          View Event Pass ↗
+          View Event Pass
         </LinkButton>
       ) : result && !result.ok && result.code === "EVENT_PASS_NOT_FOUND" ? (
         <LinkButton href={passPath(reference)} variant="secondary">
-          Request Event Pass ↗
+          Request Event Pass
         </LinkButton>
       ) : (
         <Button

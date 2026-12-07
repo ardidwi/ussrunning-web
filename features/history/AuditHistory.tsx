@@ -187,7 +187,7 @@ export function AuditHistory({
                           })}
                           variant="text"
                         >
-                          View revision preview ↗
+                          View revision preview
                         </LinkButton>
                       )}
                   </article>

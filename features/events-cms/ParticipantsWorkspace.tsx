@@ -76,7 +76,7 @@ export function ParticipantsView({ event: e, page, status, cursor, module = PART
     <nav className="uss-event-pagination" aria-label="Participant pages">
       <span>Newest registrations first, 20 per page.</span>
       {cursor && <LinkButton variant="text" href={participantsHref(base, module)}>First page</LinkButton>}
-      {page.nextCursor && <LinkButton variant="secondary" href={participantsHref({ ...base, cursor: page.nextCursor }, module)}>Next page ↗</LinkButton>}
+      {page.nextCursor && <LinkButton variant="secondary" href={participantsHref({ ...base, cursor: page.nextCursor }, module)}>Next page</LinkButton>}
     </nav>
   </section>;
 }
@@ -91,8 +91,8 @@ export function EventPickerView({ events, nextCursor, module = PARTICIPANTS_MODU
   return <section className="uss-ops" aria-labelledby="participants-heading">
     <header className="uss-event-heading"><div><p className="uss-member-kicker">USS CMS / PARTICIPANTS</p><h1 id="participants-heading">PARTICIPANTS.</h1><p>Choose an event to review registrations, cancel a place with a reason, or export a CSV.</p></div></header>
     {events.length ? <ul className="uss-ops-list" aria-label="Events">
-      {events.map(e => <li key={e.id}><article><div><div className="uss-event-status-line"><Badge tone={e.status === "cancelled" ? "error" : "info"}>{e.status.replaceAll("_", " ")}</Badge><span>{e.visibility}</span></div><h2>{e.title}</h2><p>{eventTime(e.startsAt, e.timezone)}</p></div><LinkButton href={participantsHref({ eventId: e.id }, module)} variant="secondary">View participants ↗</LinkButton></article></li>)}
+      {events.map(e => <li key={e.id}><article><div><div className="uss-event-status-line"><Badge tone={e.status === "cancelled" ? "error" : "info"}>{e.status.replaceAll("_", " ")}</Badge><span>{e.visibility}</span></div><h2>{e.title}</h2><p>{eventTime(e.startsAt, e.timezone)}</p></div><LinkButton href={participantsHref({ eventId: e.id }, module)} variant="secondary">View participants</LinkButton></article></li>)}
     </ul> : <EmptyState title="No events yet." description="Create an event in the Events module first." />}
-    {nextCursor && <div className="uss-event-pagination"><LinkButton variant="secondary" href={participantsHref({ cursor: nextCursor }, module)}>Next page ↗</LinkButton></div>}
+    {nextCursor && <div className="uss-event-pagination"><LinkButton variant="secondary" href={participantsHref({ cursor: nextCursor }, module)}>Next page</LinkButton></div>}
   </section>;
 }

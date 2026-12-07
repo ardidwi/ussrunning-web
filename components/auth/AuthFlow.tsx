@@ -216,6 +216,25 @@ function FlowContent({
       result?.state === "verification_required"
         ? result.verificationError
         : undefined;
+    // Owner decision 2026-12-07: a new and an already-registered email get the same signup result, so the form never
+    // confirms whether an address has an account. A delivery failure is still reported.
+    if (flow === "register" && !deliveryError)
+      return (
+        <div className="uss-auth-flow">
+          <div className="uss-auth-status">
+            <h3 ref={heading} tabIndex={-1}>
+              CHECK YOUR INBOX.
+            </h3>
+            <p>
+              Check your inbox. If this email is new, we&apos;ve sent a
+              verification link.
+            </p>
+            <p>
+              Already a member? <Link href={loginHref}>Sign in</Link>.
+            </p>
+          </div>
+        </div>
+      );
     return (
       <div className="uss-auth-flow">
         <div className="uss-auth-status">
@@ -284,7 +303,7 @@ function FlowContent({
           loginHref={loginHref}
           result={{ state: "error", code: "RESET_INVALID" }}
         />
-        <Link href="/login?flow=forgot">Request a password reset link ↗</Link>
+        <Link href="/login?flow=forgot">Request a password reset link</Link>
       </div>
     );
   if (
@@ -295,16 +314,16 @@ function FlowContent({
     return (
       <div className="uss-auth-flow">
         <AuthStatus loginHref={loginHref} result={result} />
-        <Link href="/login?flow=forgot">Request a new reset link ↗</Link>
-        <Link href={loginHref}>Back to sign in ↗</Link>
+        <Link href="/login?flow=forgot">Request a new reset link</Link>
+        <Link href={loginHref}>Back to sign in</Link>
       </div>
     );
   const labels = {
-    login: ["Log in ↗", "Signing in…"],
-    register: ["Create account ↗", "Creating account…"],
-    forgot: ["Send reset instructions ↗", "Sending reset instructions…"],
-    reset: ["Reset password ↗", "Resetting password…"],
-    verify: ["Verify email ↗", "Verifying email…"],
+    login: ["Log in", "Signing in…"],
+    register: ["Create account", "Creating account…"],
+    forgot: ["Send reset instructions", "Sending reset instructions…"],
+    reset: ["Reset password", "Resetting password…"],
+    verify: ["Verify email", "Verifying email…"],
   };
   return (
     <div className="uss-auth-flow">
@@ -512,7 +531,7 @@ function FlowContent({
               encodeURIComponent(safeReturnPath(returnTo))
             }
           >
-            Forgot your password? ↗
+            Forgot your password?
           </Link>
         )}
         <Button
@@ -540,9 +559,9 @@ function FlowContent({
             Sign in to send the link
           </LinkButton>
         ))}
-      {flow !== "login" && <Link href={loginHref}>Back to sign in ↗</Link>}
+      {flow !== "login" && <Link href={loginHref}>Back to sign in</Link>}
       {flow === "login" && (
-        <Link href="/join">New to USS? Create an account ↗</Link>
+        <Link href="/join">New to USS? Create an account</Link>
       )}
     </div>
   );

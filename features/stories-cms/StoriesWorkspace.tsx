@@ -16,7 +16,7 @@ function Cover({ story }: { story: Pick<ManagedStory, "cover" | "title"> }) {
 }
 export function StoryList({ items, nextCursor, status }: { items: Omit<ManagedStory, "body" | "bodyMedia" | "authorAccountId">[]; nextCursor: string | null; status: StoryStatusFilter | "" }) {
   return <>
-    <div className="uss-story-toolbar"><div><p className="uss-member-kicker">USS CMS / EDITORIAL</p><h1>STORIES.</h1><p>Shape the next chapter. Draft privately, then publish when ready.</p></div><div className="uss-story-actions"><LinkButton href={storyHref({ view: "taxonomy" })} variant="secondary">Categories &amp; tags</LinkButton><LinkButton href={storyHref({ view: "create" })}>Create Story ↗</LinkButton></div></div>
+    <div className="uss-story-toolbar"><div><p className="uss-member-kicker">USS CMS / EDITORIAL</p><h1>STORIES.</h1><p>Shape the next chapter. Draft privately, then publish when ready.</p></div><div className="uss-story-actions"><LinkButton href={storyHref({ view: "taxonomy" })} variant="secondary">Categories &amp; tags</LinkButton><LinkButton href={storyHref({ view: "create" })}>Create Story</LinkButton></div></div>
     <nav aria-label="Story status filters" className="uss-story-filters">
       {["", ...STORY_STATUSES].map((item) => <LinkButton key={item || "all"} href={storyHref(item ? { status: item } : {})} variant={item === status ? "primary" : "secondary"} aria-current={item === status ? "page" : undefined}>{item || "All"}</LinkButton>)}
     </nav>
@@ -24,10 +24,10 @@ export function StoryList({ items, nextCursor, status }: { items: Omit<ManagedSt
       {items.map((story) => <li key={story.id}><article className="uss-story-row">
         <div className="uss-story-thumb"><Cover story={story} /></div>
         <div className="uss-story-row-copy"><div className="uss-story-row-meta"><Badge>{story.status}</Badge><span>{story.visibility}</span><span>{story.contentType}</span>{story.category && <span>{story.category.name}</span>}</div><h2>{story.title}</h2><p className="uss-story-slug">/stories/{story.slug}</p><p className="uss-story-row-date">{story.status === "scheduled" ? `Scheduled ${storyTime(story.publishAt)}` : story.status === "published" ? `Published ${storyTime(story.publishedAt)}` : `Updated ${storyTime(story.updatedAt)}`}</p></div>
-        <LinkButton href={storyHref({ view: "edit", id: story.id })} variant="secondary">Manage ↗</LinkButton>
+        <LinkButton href={storyHref({ view: "edit", id: story.id })} variant="secondary">Manage</LinkButton>
       </article></li>)}
     </ul>}
-    <div className="uss-story-pagination"><p>Showing up to {STORY_PAGE_SIZE} Stories per page.</p>{nextCursor && <LinkButton href={storyHref({ ...(status ? { status } : {}), cursor: nextCursor })} variant="secondary">Next page ↗</LinkButton>}</div>
+    <div className="uss-story-pagination"><p>Showing up to {STORY_PAGE_SIZE} Stories per page.</p>{nextCursor && <LinkButton href={storyHref({ ...(status ? { status } : {}), cursor: nextCursor })} variant="secondary">Next page</LinkButton>}</div>
   </>;
 }
 export async function StoriesWorkspace({ query }: { query: Query }) {

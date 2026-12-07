@@ -88,7 +88,7 @@ export function TaxonomyManager({ initial, operations }: { initial: TaxonomyList
   const [lists, setLists] = useState<TaxonomyLists>(initial);
   const changed = (kind: TaxonomyKind, next: TaxonomyRecord[]) => { setLists((l) => ({ ...l, [COPY[kind].list]: next as StoryCategory[] & StoryTag[] & StoryByline[] })); router.refresh(); };
   return <div className="uss-taxonomy">
-    <div className="uss-story-editor-header"><div><p className="uss-member-kicker">USS CMS / STORIES / TAXONOMY</p><h1>CATEGORIES &amp; TAGS.</h1><p>Organise Stories. Every change is audited; anything still used by a Story cannot be deleted.</p></div><LinkButton href={storyHref()} variant="secondary">All Stories ↗</LinkButton></div>
+    <div className="uss-story-editor-header"><div><p className="uss-member-kicker">USS CMS / STORIES / TAXONOMY</p><h1>CATEGORIES &amp; TAGS.</h1><p>Organise Stories. Every change is audited; anything still used by a Story cannot be deleted.</p></div><LinkButton href={storyHref()} variant="secondary">All Stories</LinkButton></div>
     {initial.truncated && <p className="uss-story-notice">Lists are bounded to {TAXONOMY_LIMITS.list} items each.</p>}
     {(["category", "tag", "byline"] as const).map((kind) => <Section key={kind} kind={kind} items={lists[COPY[kind].list] as TaxonomyRecord[]} ops={ops} onChanged={changed} />)}
   </div>;

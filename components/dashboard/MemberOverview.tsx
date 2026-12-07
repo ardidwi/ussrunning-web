@@ -37,7 +37,7 @@ export default function MemberOverview({ result }: { result: MemberResult }) {
             </div>
           </dl>
           <LinkButton href="/dashboard/member-card" variant="secondary">
-            View Member Card ↗
+            View Member Card
           </LinkButton>
         </section>
         <div className="uss-member-panel">
@@ -52,7 +52,7 @@ export default function MemberOverview({ result }: { result: MemberResult }) {
             description="Registered event information is not available yet."
             action={
               <LinkButton href="/dashboard/events" variant="text">
-                View all events ↗
+                View all events
               </LinkButton>
             }
           />
@@ -64,7 +64,7 @@ export default function MemberOverview({ result }: { result: MemberResult }) {
             description="Registration history is not available yet."
             action={
               <LinkButton href="/dashboard/events" variant="text">
-                View all events ↗
+                View all events
               </LinkButton>
             }
           />
@@ -74,9 +74,9 @@ export default function MemberOverview({ result }: { result: MemberResult }) {
         <h2>Make it yours.</h2>
         <p>Update your profile or explore your account preferences.</p>
         <div>
-          <LinkButton href="/dashboard/profile">Edit profile ↗</LinkButton>
+          <LinkButton href="/dashboard/profile">Edit profile</LinkButton>
           <LinkButton href="/dashboard/settings" variant="secondary">
-            Account settings ↗
+            Account settings
           </LinkButton>
         </div>
       </section>

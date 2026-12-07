@@ -44,7 +44,7 @@ export default function MemberFeedback({
         <AuthStatus result={{ state: "error", code }} />
         <p>Your account needs email verification before you can use MY USS.</p>
         <LinkButton href="/login?flow=verify">
-          Verify or resend email ↗
+          Verify or resend email
         </LinkButton>
       </div>
     );
@@ -56,7 +56,7 @@ export default function MemberFeedback({
         <LinkButton
           href={`/login?reason=session-expired&returnTo=${encodeURIComponent(safeReturnPath(returnTo))}`}
         >
-          Sign in again ↗
+          Sign in again
         </LinkButton>
       </div>
     );

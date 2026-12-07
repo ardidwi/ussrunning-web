@@ -1,5 +1,5 @@
 "use client";
-import { Button, LinkButton, PageLoading, Skeleton } from "@/components/ui";
+import { LinkButton, PageLoading, Skeleton } from "@/components/ui";
 import { useRef, useState } from "react";
 import type { HistoryResult } from "../model";
 import { readHistory } from "../api/actions";
@@ -36,8 +36,7 @@ export function DashboardRegistrations({
     <section className="uss-member-panel">
       <h2>Recent registrations</h2>
       <p>
-        Your most recently registered runs. This is a bounded history preview,
-        not a list of every upcoming event.
+        Your latest registrations.
       </p>
       {loading ? (
         <PageLoading label="Loading registrations">
@@ -60,11 +59,8 @@ export function DashboardRegistrations({
       )}
       <div className="uss-registration-actions">
         <LinkButton href="/dashboard/events" variant="text">
-          View registration history ↗
+          View registration history
         </LinkButton>
-        <Button variant="text" disabled={loading} onClick={refresh}>
-          Refresh registrations
-        </Button>
       </div>
     </section>
   );

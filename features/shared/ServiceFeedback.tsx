@@ -42,7 +42,7 @@ export function ServiceFeedback({
         <LinkButton
           href={`/login?reason=session-expired&returnTo=${encodeURIComponent(safeReturnPath(returnTo))}`}
         >
-          Sign in again ↗
+          Sign in again
         </LinkButton>
       </section>
     );
@@ -52,7 +52,7 @@ export function ServiceFeedback({
         <h1>VERIFY YOUR EMAIL.</h1>
         <p>Verify your email before using this part of USS Running.</p>
         <LinkButton href="/login?flow=verify">
-          Verify or resend email ↗
+          Verify or resend email
         </LinkButton>
       </section>
     );
@@ -103,7 +103,7 @@ export function ServiceFeedback({
               </Button>
             )}
             <LinkButton href="/dashboard" variant="text">
-              Back to MY USS ↗
+              Back to MY USS
             </LinkButton>
           </>
         }

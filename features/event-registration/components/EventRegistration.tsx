@@ -92,8 +92,7 @@ export function EventRegistration({
       (!existing || existing.status === "cancelled") ? (
         <>
           <p>
-            Eligibility, the registration window and available places are
-            checked when you submit.
+            Request a spot to see whether you can join this run.
           </p>
           <Button
             loading={phase === "registering"}
@@ -108,15 +107,8 @@ export function EventRegistration({
         <p>Registration is not open for this event.</p>
       ) : null}
       <div className="uss-registration-actions">
-        <Button
-          variant="text"
-          disabled={phase !== "idle"}
-          onClick={() => request("reload")}
-        >
-          Refresh registration
-        </Button>
         <LinkButton href="/dashboard/events" variant="text">
-          Manage registrations ↗
+          Manage registrations
         </LinkButton>
       </div>
     </section>

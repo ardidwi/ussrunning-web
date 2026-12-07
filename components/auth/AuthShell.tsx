@@ -42,7 +42,7 @@ export default async function AuthShell({
             <img src="/uss-logo.png" alt="USS" />
           </Link>
           <Link href="/" className="login-back">
-            BACK TO SITE ↗
+            BACK TO SITE
           </Link>
         </div>
 
@@ -65,7 +65,7 @@ export default async function AuthShell({
               <span>{nextRunDate.time}</span>
               {nextRunPlace ? <span>{nextRunPlace.toUpperCase()}</span> : null}
             </div>
-            <Link href={`/runs/${encodeURIComponent(nextRun.slug)}`}>VIEW RUN ↗</Link>
+            <Link href={`/runs/${encodeURIComponent(nextRun.slug)}`}>VIEW RUN</Link>
           </div>
         ) : null}
       </section>
@@ -91,7 +91,7 @@ export default async function AuthShell({
               <span>NEW TO USS?</span>
               <strong>CREATE YOUR COMMUNITY ID.</strong>
             </div>
-            <Link href="/join">JOIN USS ↗</Link>
+            <Link href="/join">JOIN USS</Link>
           </div>
 
           <div className="login-legal">

@@ -26,13 +26,13 @@ export async function CheckInWorkspace({ query }: { query: Query }) {
             <li key={event.id} className="uss-member-panel">
               <h2>{event.title}</h2>
               <p>{eventDate(event.startsAt, event.timezone)} · {event.status.replaceAll("_", " ")}</p>
-              <LinkButton href={checkInHref(event.id)}>Open scanner ↗</LinkButton>
+              <LinkButton href={checkInHref(event.id)}>Open scanner</LinkButton>
             </li>
           ))}
         </ul>
       )}
-      {result.data.nextCursor && <LinkButton variant="secondary" href={`${checkInHref()}&cursor=${encodeURIComponent(result.data.nextCursor)}`}>Next events ↗</LinkButton>}
-      {cursor && <LinkButton variant="text" href={checkInHref()}>First events ↗</LinkButton>}
+      {result.data.nextCursor && <LinkButton variant="secondary" href={`${checkInHref()}&cursor=${encodeURIComponent(result.data.nextCursor)}`}>Next events</LinkButton>}
+      {cursor && <LinkButton variant="text" href={checkInHref()}>First events</LinkButton>}
     </section>
   );
 }

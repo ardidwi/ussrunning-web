@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { LinkButton } from "@/components/ui/Button";
 import { PermissionGate } from "@/features/permissions/Permissions";
 import type { AdminOverview as Overview, EventOperation, OverviewMetric } from "@/lib/admin-users/admin-overview";
 import { eventDate } from "@/features/event-registration/model";
@@ -14,7 +15,7 @@ function KeyNumber({ title, metric, note }: {
     <div className="uss-control-room-stat">
       <dt>{title}</dt>
       {metric.state === "ok"
-        ? <dd className="uss-control-room-number">{metric.value.toLocaleString("en-US")}</dd>
+        ? <dd className="uss-stat-number">{metric.value.toLocaleString("en-US")}</dd>
         : <dd className="uss-control-room-muted" role="status">Unavailable</dd>}
       <dd className="uss-control-room-muted">{note}</dd>
     </div>
@@ -27,14 +28,14 @@ function UpcomingEvents({ metric }: { metric: OverviewMetric<EventOperation[]> }
     <section className="uss-control-room-panel" id="control-room-events-panel" aria-labelledby="control-room-events">
       <header className="uss-control-room-panel-header">
         <h2 id="control-room-events">Upcoming events</h2>
-        <Link className="uss-control-room-link" href={cmsModuleHref("events")}>Manage events →</Link>
+        <Link className="uss-text-link" href={cmsModuleHref("events")}>Manage events →</Link>
       </header>
       {metric.state === "unavailable" ? <p className="uss-control-room-muted" role="status">Upcoming events are unavailable.</p>
         : metric.value.length === 0 ? (
           <div className="uss-control-room-empty">
             <p>No published events yet.</p>
             <p className="uss-control-room-muted">Members see an empty Runs page until you publish one.</p>
-            <Link className="uss-control-room-action uss-control-room-action-primary" href={CREATE_EVENT_LINK}>Create first event</Link>
+            <LinkButton variant="primary" href={CREATE_EVENT_LINK}>Create first event</LinkButton>
           </div>
         ) : (
           <ul className="uss-control-room-event-list">
@@ -54,8 +55,8 @@ function UpcomingEvents({ metric }: { metric: OverviewMetric<EventOperation[]> }
                     aria-label={`${event.confirmed} of ${event.capacity} places confirmed`} />
                 ) : <p className="uss-control-room-muted">No capacity limit set.</p>}
                 <div className="uss-control-room-actions">
-                  <Link className="uss-control-room-link" href={cmsModuleHref("participants", { eventId: event.id })}>Participants →</Link>
-                  <Link className="uss-control-room-link" href={checkInHref(event.id)}>Event check-in →</Link>
+                  <Link className="uss-text-link" href={cmsModuleHref("participants", { eventId: event.id })}>Participants →</Link>
+                  <Link className="uss-text-link" href={checkInHref(event.id)}>Event check-in →</Link>
                 </div>
               </li>
             ))}
@@ -91,7 +92,7 @@ function ContentPanel() {
 function NeedsAttention({ attention }: { attention: ReturnType<typeof overviewAttention> }) {
   return (
     <section className="uss-control-room-attention" aria-labelledby="control-room-attention">
-      <h2 className="uss-control-room-overline" id="control-room-attention">Needs attention</h2>
+      <h2 className="uss-overline" id="control-room-attention">Needs attention</h2>
       <div className="uss-control-room-attention-surface">
         {attention.items.length > 0 && (
           <ul className="uss-control-room-attention-list">
@@ -104,7 +105,7 @@ function NeedsAttention({ attention }: { attention: ReturnType<typeof overviewAt
                   <h3>{item.module !== "settings" && <span className="uss-sr-only">{item.count} </span>}{item.title}</h3>
                   <p className="uss-control-room-muted">{item.detail}</p>
                 </div>
-                <Link className="uss-control-room-action uss-control-room-action-secondary" href={item.href}>{item.action}</Link>
+                <LinkButton variant="secondary" href={item.href}>{item.action}</LinkButton>
               </li>
             ))}
           </ul>
@@ -138,10 +139,10 @@ export function OverviewView({ overview, attention = overviewAttention(overview)
         <h1>{controlRoomGreeting()}</h1>
         <div className="uss-control-room-actions">
           <PermissionGate permission="events.manage">
-            <Link className="uss-control-room-action uss-control-room-action-primary" href={CREATE_EVENT_LINK}>+ Create event</Link>
+            <LinkButton variant="primary" href={CREATE_EVENT_LINK}>+ Create event</LinkButton>
           </PermissionGate>
           <PermissionGate permission="members.lookup">
-            <Link className="uss-control-room-action uss-control-room-action-secondary" href={cmsModuleHref("member-scanner")}>Scan member card</Link>
+            <LinkButton variant="secondary" href={cmsModuleHref("member-scanner")}>Scan member card</LinkButton>
           </PermissionGate>
         </div>
       </header>

@@ -360,26 +360,15 @@
   }
 }
 
-/* Phase C uses local Control Room tokens until the shared design-system update lands. */
+/* The Control Room uses the shared Phase A tokens (components/ui/ui.css); spec body text is #f5f5f5. */
 .uss-control-room {
-  --uss-control-ground: #070707;
-  --uss-control-surface: #141414;
-  --uss-control-border: #262626;
-  --uss-control-border-strong: #525252;
-  --uss-control-text: #f5f5f5;
-  --uss-control-muted: #a3a3a3;
-  --uss-control-accent: #ff3b21;
-  --uss-control-success: #8ee59b;
-  --uss-control-success-border: #3c6b44;
-  --uss-control-attention: #ff8a78;
-  --uss-control-attention-fill: #2a1310;
-  --uss-bg: var(--uss-control-ground);
-  --uss-surface: var(--uss-control-surface);
-  --uss-text: var(--uss-control-text);
-  --uss-muted: var(--uss-control-muted);
-  --uss-border: var(--uss-control-border);
-  background: var(--uss-control-ground);
-  color: var(--uss-control-text);
+  --uss-bg: var(--uss-ground);
+  --uss-surface: var(--uss-card);
+  --uss-text: #f5f5f5;
+  --uss-muted: var(--uss-text-muted);
+  --uss-border: var(--uss-divider);
+  background: var(--uss-ground);
+  color: var(--uss-text);
 }
 
 .uss-control-room-masthead {
@@ -404,14 +393,6 @@
   height: auto;
 }
 
-.uss-control-room-overline {
-  color: var(--uss-control-muted);
-  font: 700 13px/1.4 var(--uss-font-body);
-  letter-spacing: 2px;
-  margin: 0;
-  text-transform: uppercase;
-}
-
 .uss-control-room-layout {
   display: grid;
   grid-template-columns: 260px minmax(0, 1fr);
@@ -419,7 +400,7 @@
 }
 
 .uss-control-room-sidebar {
-  border-right: 1px solid var(--uss-control-border);
+  border-right: 1px solid var(--uss-divider);
   padding: 24px 16px;
 }
 
@@ -429,7 +410,7 @@
 }
 
 .uss-control-room-nav-group {
-  border-top: 1px solid var(--uss-control-border);
+  border-top: 1px solid var(--uss-divider);
   padding-top: 8px;
 }
 
@@ -469,7 +450,7 @@
 }
 
 .uss-control-room-nav button > span:first-child {
-  color: var(--uss-control-muted);
+  color: var(--uss-text-muted);
   font-size: 13px;
   letter-spacing: 2px;
   text-transform: uppercase;
@@ -485,22 +466,22 @@
 
 .uss-control-room-nav :is(a, button):hover,
 .uss-control-room-back:hover {
-  background-color: var(--uss-control-surface);
+  background-color: var(--uss-card);
 }
 
 .uss-control-room-nav a[aria-current="page"] {
-  background: var(--uss-control-text);
-  color: var(--uss-control-ground);
+  background: var(--uss-text);
+  color: var(--uss-ground);
 }
 
 .uss-control-room-disclosure {
-  color: var(--uss-control-muted);
+  color: var(--uss-text-muted);
   font-size: 16px;
 }
 
 .uss-control-room-back {
   margin-top: 20px;
-  color: var(--uss-control-muted);
+  color: var(--uss-text-muted);
   font-weight: 400;
 }
 
@@ -509,8 +490,8 @@
   display: inline-grid;
   place-items: center;
   flex: none;
-  color: var(--uss-control-attention);
-  background-color: var(--uss-control-attention-fill);
+  color: var(--uss-attention);
+  background-color: var(--uss-attention-fill);
   font: 700 13px/1 var(--uss-font-body);
   font-variant-numeric: tabular-nums;
 }
@@ -535,7 +516,7 @@
   padding: 40px 48px 64px;
 }
 
-.uss-control-room-content > .uss-control-room-overline {
+.uss-control-room-content > .uss-overline {
   margin-bottom: 20px;
 }
 
@@ -570,58 +551,15 @@
   align-items: center;
 }
 
-.uss-control-room-action {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  min-height: 44px;
-  padding: 8px 14px;
-  border: 1px solid transparent;
-  font: 700 14px/1.3 var(--uss-font-body);
-  text-align: center;
-  text-decoration: none;
-}
-
-.uss-control-room-action-primary {
-  border-color: var(--uss-control-accent);
-  background: var(--uss-control-accent);
-  color: var(--uss-control-ground);
-  font-weight: 800;
-  letter-spacing: 1px;
-  text-transform: uppercase;
-}
-
-.uss-control-room-action-primary:hover {
-  background: var(--uss-control-attention);
-  border-color: var(--uss-control-attention);
-  color: var(--uss-control-ground);
-}
-
-.uss-control-room-action-secondary {
-  border-color: var(--uss-control-border-strong);
-  background: transparent;
-  color: var(--uss-control-text);
-}
-
-.uss-control-room-intro .uss-control-room-action-secondary {
-  text-transform: uppercase;
-  letter-spacing: .04em;
-}
-
-.uss-control-room-action-secondary:hover {
-  border-color: var(--uss-control-text);
-}
-
 .uss-control-room :is(a, button):focus-visible {
-  outline: 3px solid var(--uss-control-accent);
+  outline: 3px solid var(--uss-accent);
   outline-offset: 3px;
 }
 
 .uss-control-room-panel,
 .uss-control-room-stat {
-  background: var(--uss-control-surface);
-  border: 1px solid var(--uss-control-border);
+  background: var(--uss-card);
+  border: 1px solid var(--uss-divider);
   min-width: 0;
 }
 
@@ -642,7 +580,7 @@
 }
 
 .uss-control-room-muted {
-  color: var(--uss-control-muted);
+  color: var(--uss-text-muted);
   font: 400 13px/1.5 var(--uss-font-body);
   margin: 0;
   overflow-wrap: anywhere;
@@ -653,8 +591,8 @@
 }
 
 .uss-control-room-attention-surface {
-  border: 1px solid var(--uss-control-border);
-  background: var(--uss-control-surface);
+  border: 1px solid var(--uss-divider);
+  background: var(--uss-card);
   margin-top: 14px;
 }
 
@@ -671,7 +609,7 @@
   grid-template-columns: 40px minmax(0, 1fr) auto;
   align-items: center;
   gap: 12px;
-  border-top: 1px solid var(--uss-control-border);
+  border-top: 1px solid var(--uss-divider);
   padding: 16px 24px;
 }
 
@@ -680,8 +618,8 @@
 }
 
 .uss-control-room-clear {
-  color: var(--uss-control-success);
-  border-top: 1px solid var(--uss-control-success-border);
+  color: var(--uss-success-text);
+  border-top: 1px solid var(--uss-success-border);
   font: 400 13px/1.5 var(--uss-font-body);
   margin: 0;
   padding: 12px 0 0;
@@ -707,18 +645,12 @@
 }
 
 .uss-control-room-stat dt {
-  color: var(--uss-control-muted);
+  color: var(--uss-text-muted);
   font: 600 13px/1.35 var(--uss-font-body);
 }
 
 .uss-control-room-stat dd {
   margin: 0;
-}
-
-.uss-control-room-number {
-  font: 700 40px/1 var(--uss-font-body);
-  font-variant-numeric: tabular-nums;
-  overflow-wrap: anywhere;
 }
 
 .uss-control-room-panels {
@@ -745,16 +677,6 @@
   gap: 4px 12px;
 }
 
-.uss-control-room-link {
-  display: inline-flex;
-  align-items: center;
-  min-height: 44px;
-  color: var(--uss-control-text);
-  font: 700 14px/1.35 var(--uss-font-body);
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
-
 .uss-control-room-event-list,
 .uss-control-room-content-links {
   margin-top: 8px;
@@ -763,7 +685,7 @@
 .uss-control-room-event {
   display: grid;
   gap: 6px;
-  border-top: 1px solid var(--uss-control-border);
+  border-top: 1px solid var(--uss-divider);
   padding: 12px 0 4px;
 }
 
@@ -780,8 +702,9 @@
 }
 
 .uss-control-room-event dt {
-  color: var(--uss-control-muted);
+  color: var(--uss-text-muted);
   font-size: 13px;
+  white-space: nowrap;
 }
 
 .uss-control-room-event dd {
@@ -793,7 +716,7 @@
 .uss-control-room-event progress {
   width: 100%;
   height: 6px;
-  accent-color: var(--uss-control-accent);
+  accent-color: var(--uss-accent);
 }
 
 .uss-control-room-content-links a {
@@ -802,8 +725,8 @@
   justify-content: space-between;
   gap: 8px;
   min-height: 44px;
-  border-top: 1px solid var(--uss-control-border);
-  color: var(--uss-control-text);
+  border-top: 1px solid var(--uss-divider);
+  color: var(--uss-text);
   text-decoration: none;
   font-weight: 700;
 }
@@ -820,7 +743,7 @@
   display: grid;
   gap: 8px;
   justify-items: start;
-  border: 1px dashed var(--uss-control-border-strong);
+  border: 1px dashed var(--uss-border-strong);
   margin-top: 8px;
   padding: 20px;
 }
@@ -843,7 +766,7 @@
   .uss-control-room-sidebar {
     padding: 12px 16px;
     border-right: 0;
-    border-bottom: 1px solid var(--uss-control-border);
+    border-bottom: 1px solid var(--uss-divider);
   }
   .uss-control-room-back { margin-top: 4px; }
   .uss-control-room-content { padding: 24px 16px 48px; }
@@ -851,7 +774,7 @@
   .uss-control-room-masthead { margin-bottom: 8px; }
   .uss-control-room-attention-surface > p { padding-inline: 16px; }
   .uss-control-room-attention-list li { grid-template-columns: 40px minmax(0, 1fr); padding-inline: 16px; }
-  .uss-control-room-attention-list .uss-control-room-action-secondary { grid-column: 2; justify-self: start; }
+  .uss-control-room-attention-list .uss-button { grid-column: 2; justify-self: start; }
 }
 
 @media (max-width: 539px) {

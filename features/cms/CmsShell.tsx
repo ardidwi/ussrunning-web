@@ -92,7 +92,7 @@ export function CmsShell({
               <Link href="/" aria-label="USS Running home">
                 <img src="/uss-logo.png" alt="USS Running" width="54" height="24" />
               </Link>
-              <span className="uss-control-room-overline">Control Room</span>
+              <span className="uss-overline">Control Room</span>
             </header>
             <nav aria-label="CMS navigation" className="uss-control-room-nav">
               {NAV_GROUPS.map(([group, label]) => {
@@ -128,7 +128,7 @@ export function CmsShell({
             <Link className="uss-control-room-back" href="/dashboard">Back to MY USS →</Link>
           </aside>
           <main id="cms-content" className="uss-control-room-content" tabIndex={-1}>
-            {module !== "overview" && <p className="uss-control-room-overline">{displayName}</p>}
+            {module !== "overview" && <p className="uss-overline">{displayName}</p>}
             {children}
           </main>
         </div>

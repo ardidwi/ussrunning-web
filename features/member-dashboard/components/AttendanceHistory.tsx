@@ -34,8 +34,8 @@ export async function AttendanceHistory({ before }: { before?: string }) {
             </ol>
           ) : <p role="status">{before ? "No older check-ins." : "No check-ins recorded yet. Your first run will appear here after crew check you in."}</p>}
           <p className="uss-registration-actions">
-            {attendance.next && <Link href={"/dashboard/events?" + new URLSearchParams({ before: attendance.next }) + "#attendance"}>Older check-ins ↗</Link>}
-            {before && <Link href="/dashboard/events#attendance">Latest check-ins ↗</Link>}
+            {attendance.next && <Link href={"/dashboard/events?" + new URLSearchParams({ before: attendance.next }) + "#attendance"}>Older check-ins</Link>}
+            {before && <Link href="/dashboard/events#attendance">Latest check-ins</Link>}
           </p>
         </>
       )}

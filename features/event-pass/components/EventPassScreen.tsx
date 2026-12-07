@@ -45,7 +45,7 @@ export function EventPassScreen({
     if (phase === "idle" && restoring.current) {
       restoring.current = false;
       (
-        refreshFocus.current?.querySelector("button") ?? errorFocus.current
+        refreshFocus.current?.querySelector<HTMLElement>("a, button") ?? errorFocus.current
       )?.focus();
     }
   }, [phase, result]);
@@ -211,11 +211,8 @@ export function EventPassScreen({
         )}
       </div>
       <div className="uss-registration-actions" ref={refreshFocus}>
-        <Button variant="secondary" onClick={() => request()}>
-          Refresh pass status
-        </Button>
         <LinkButton href="/dashboard/events" variant="text">
-          Registration history ↗
+          Registration history
         </LinkButton>
       </div>
       <p className="uss-dashboard-note">

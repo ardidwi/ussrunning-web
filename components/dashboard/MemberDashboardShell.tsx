@@ -78,7 +78,6 @@ export default function MemberDashboardShell({
           }}
         >
           {label}
-          <span aria-hidden="true">↗</span>
         </Link>
       ))}
     </nav>
@@ -117,7 +116,7 @@ export default function MemberDashboardShell({
               <p className="uss-member-kicker">YOUR USS</p>
               {links()}
               <Link className="uss-member-back" href="/">
-                Back to USS Running ↗
+                Back to USS Running
               </Link>
               <PermissionGate permission="events.manage">
                 <Link
@@ -129,12 +128,12 @@ export default function MemberDashboardShell({
                       : undefined
                   }
                 >
-                  Event check-in ↗
+                  Event check-in
                 </Link>
               </PermissionGate>
               <PermissionGate anyOf={CMS_ACCESS}>
                 <Link className="uss-member-back" href="/admin">
-                  USS CMS ↗
+                  USS CMS
                 </Link>
               </PermissionGate>
               {signOutAction && <MemberSignOut action={signOutAction} />}
@@ -161,7 +160,7 @@ export default function MemberDashboardShell({
                 if (!event.defaultPrevented) setOpen(false);
               }}
             >
-              Back to USS Running ↗
+              Back to USS Running
             </Link>
             <PermissionGate permission="events.manage">
               <Link
@@ -173,12 +172,12 @@ export default function MemberDashboardShell({
                     : undefined
                 }
               >
-                Event check-in ↗
+                Event check-in
               </Link>
             </PermissionGate>
             <PermissionGate anyOf={CMS_ACCESS}>
               <Link className="uss-member-back" href="/admin">
-                USS CMS ↗
+                USS CMS
               </Link>
             </PermissionGate>
             {signOutAction && <MemberSignOut action={signOutAction} />}

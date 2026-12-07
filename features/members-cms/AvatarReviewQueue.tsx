@@ -105,7 +105,7 @@ export function AvatarReviewQueue({ initial, cursor, review = moderateMemberAvat
         <div className="uss-member-panel">
           <EmptyState title={initial.items.length ? "This page is done." : "No photos waiting for review."}
             description={initial.items.length ? "Load the queue again to see the next photos." : "New uploads appear here oldest first."}
-            action={initial.items.length || cursor ? <LinkButton href="/admin?module=moderation" variant="secondary">Reload queue ↗</LinkButton> : undefined} />
+            action={initial.items.length || cursor ? <LinkButton href="/admin?module=moderation" variant="secondary">Reload queue</LinkButton> : undefined} />
         </div>
       ) : (
         <ul className="uss-admin-photo-grid">
@@ -119,9 +119,9 @@ export function AvatarReviewQueue({ initial, cursor, review = moderateMemberAvat
         </ul>
       )}
       <nav className="uss-admin-pager" aria-label="Photo review pages">
-        {cursor && <LinkButton href="/admin?module=moderation" variant="text">First page ↗</LinkButton>}
+        {cursor && <LinkButton href="/admin?module=moderation" variant="text">First page</LinkButton>}
         {initial.nextCursor && items.length > 0 && (
-          <LinkButton href={`/admin?module=moderation&cursor=${encodeURIComponent(initial.nextCursor)}`} variant="secondary">Next photos ↗</LinkButton>
+          <LinkButton href={`/admin?module=moderation&cursor=${encodeURIComponent(initial.nextCursor)}`} variant="secondary">Next photos</LinkButton>
         )}
       </nav>
     </section>
