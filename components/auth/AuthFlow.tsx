@@ -127,7 +127,6 @@ function FlowContent({
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (pending || result?.state === "signed_in") return;
-    const form = event.currentTarget;
     const next = validate();
     setErrors(next);
     const first = Object.keys(next)[0];
