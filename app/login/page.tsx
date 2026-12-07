@@ -1,3 +1,6 @@
+import { redirect } from "next/navigation";
+import { cookies } from "next/headers";
+import { NEON_AUTH_SESSION_COOKIE_NAME } from "@neondatabase/auth/server";
 import LoginForm from "@/components/LoginForm";
 import AuthFlow from "@/components/auth/AuthFlow";
 import type { AuthFlow as Flow } from "@/lib/auth/contract";
@@ -17,9 +20,10 @@ export const metadata: Metadata = pageMetadata({
 
 export const dynamic = "force-dynamic";
 
-/** Presence only (no account data reaches the page): decides whether Resend can work for this visitor. */
+/** Provider-validated session only; no account data reaches the page. */
 async function hasSession(): Promise<boolean> {
   try {
+    if (!(await cookies()).has(NEON_AUTH_SESSION_COOKIE_NAME)) return false;
     return (await getAuthenticatedUser()) !== null;
   } catch {
     return false;
@@ -37,6 +41,13 @@ export default async function LoginPage({
     requested === "forgot" || requested === "reset" || requested === "verify"
       ? requested
       : "login";
+  const returnTo = safeReturnPath(params.returnTo);
+  // An ordinary sign-in link must not make an authenticated visitor sign in again.
+  // Explicit recovery and expired-session flows remain reachable. Destination guards
+  // still decide account status, onboarding and permissions; this grants no access.
+  if (flow === "login" && params.reason !== "session-expired" && await hasSession()) {
+    redirect(returnTo);
+  }
   const copy = {
     login: [
       "WELCOME BACK",
@@ -65,7 +76,7 @@ export default async function LoginPage({
       {flow === "login" ? (
         <LoginForm
           policy={getClientAuthPolicy()}
-          returnTo={safeReturnPath(params.returnTo)}
+          returnTo={returnTo}
           sessionExpired={params.reason === "session-expired"}
         />
       ) : (
@@ -73,7 +84,7 @@ export default async function LoginPage({
           key={flow}
           flow={flow}
           policy={getClientAuthPolicy()}
-          returnTo={safeReturnPath(params.returnTo)}
+          returnTo={returnTo}
           sessionExpired={params.reason === "session-expired"}
           signedIn={flow === "verify" ? await hasSession() : false}
         />
