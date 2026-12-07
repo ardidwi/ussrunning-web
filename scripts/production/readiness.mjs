@@ -3,7 +3,7 @@ import { neon } from '@neondatabase/serverless';
 import { loadMigrations, migrate } from '../database/migrations.mjs';
 import { readRuntimePrivileges } from '../../lib/system-health/runtime-privileges.mjs';
 import { readRoleAuthority } from '../../lib/system-health/role-authority.mjs';
-import { validateProductionEnv, configurationStatus } from '../../lib/system-health/env-validators.mjs';
+import { validateProductionEnv, configurationStatus, runtimeDatabaseUrl } from '../../lib/system-health/env-validators.mjs';
 import { probeResend, probeStorage } from './provider-probes.mjs';
 
 // Validators are shared with the read-only System Health view (lib/system-health) so both agree.
@@ -40,7 +40,8 @@ const defaultDeps = {
     return { applied: status.applied.length, expected: migrations.length, pending: status.pending.map(m => m.filename), latest: migrations.at(-1).version };
   },
   runtimeRead(env) {
-    const runtime = neon(env.DATABASE_URL.trim());
+    // The runtime role is what the deployed app uses: USS_RUNTIME_DATABASE_URL when set, else DATABASE_URL.
+    const runtime = neon(runtimeDatabaseUrl(env));
     return (text, params = []) => runtime.query(text, params);
   },
   probeResend,

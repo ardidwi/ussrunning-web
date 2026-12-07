@@ -6,19 +6,30 @@ import { logEvent } from "@/lib/observability/logger";
 let cached: ReturnType<typeof neon> | undefined;
 let cachedUrl: string | undefined;
 
+/**
+ * Runtime connection: USS_RUNTIME_DATABASE_URL (Production-only, least-privilege `uss_app` role) when set, otherwise
+ * DATABASE_URL (managed by the Neon integration and shared with Preview). Migrations never use this; they run with the
+ * owner URL. Keep identical to runtimeDatabaseUrl() in lib/system-health/env-validators.mjs (parity-tested).
+ */
+function runtimeDatabaseUrl(): { url: string | undefined; source: "USS_RUNTIME_DATABASE_URL" | "DATABASE_URL" } {
+  const preferred = process.env.USS_RUNTIME_DATABASE_URL?.trim();
+  if (preferred) return { url: preferred, source: "USS_RUNTIME_DATABASE_URL" };
+  return { url: process.env.DATABASE_URL?.trim() || undefined, source: "DATABASE_URL" };
+}
+
 export function isDatabaseConfigured() {
   // Preserve legacy presence semantics: invalid whitespace config must not enable demo fallback.
-  return Boolean(process.env.DATABASE_URL);
+  return Boolean(process.env.USS_RUNTIME_DATABASE_URL?.trim() || process.env.DATABASE_URL);
 }
 
 export function getSql() {
-  const url = process.env.DATABASE_URL?.trim();
+  const { url, source } = runtimeDatabaseUrl();
   if (!url) throw new DatabaseError("DB_NOT_CONFIGURED", "DATABASE_URL is missing. Configure a server-side PostgreSQL connection string.");
   try {
     const parsed = new URL(url);
     if (!["postgres:", "postgresql:"].includes(parsed.protocol)) throw new Error();
   } catch {
-    throw new DatabaseError("DB_NOT_CONFIGURED", "DATABASE_URL must be a valid PostgreSQL connection string.");
+    throw new DatabaseError("DB_NOT_CONFIGURED", `${source} must be a valid PostgreSQL connection string.`);
   }
   if (!cached || cachedUrl !== url) {
     cached = neon(url);

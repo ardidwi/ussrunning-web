@@ -9,3 +9,5 @@ export declare function missingVariables(env: Env, names?: readonly string[]): s
 export declare function validateGroup(group: ConfigGroup, env: Env): string[];
 export declare function configurationStatus(group: ConfigGroup, env: Env): { state: "ok" | "not_configured" | "failing"; missing: string[]; errors: string[] };
 export declare function validateProductionEnv(env?: Env): string[];
+
+export function runtimeDatabaseUrl(env: Record<string, string | undefined> | undefined): string;
