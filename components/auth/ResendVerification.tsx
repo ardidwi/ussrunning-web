@@ -7,11 +7,13 @@ import { useAuthRequest } from "./useAuthRequest";
 export default function ResendVerification({
   adapter,
   initialRetryAfterSeconds,
+  returnTo,
 }: {
   email?: string;
   adapter: AuthAdapter;
   policy: AuthPolicy;
   initialRetryAfterSeconds?: number;
+  returnTo?: string;
 }) {
   const [deadline, setDeadline] = useState<number | null>(() =>
     initialRetryAfterSeconds
@@ -42,7 +44,7 @@ export default function ResendVerification({
         onSubmit={async (event) => {
           event.preventDefault();
           if (pending || remaining > 0) return;
-          const response = await request.submit("resend", {});
+          const response = await request.submit("resend", { returnTo });
           if (
             response &&
             "retryAfterSeconds" in response &&
