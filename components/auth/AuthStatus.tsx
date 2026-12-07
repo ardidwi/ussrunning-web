@@ -34,6 +34,7 @@ export function AuthStatus({
       "ACCOUNT_SUSPENDED",
       "ACCOUNT_DEACTIVATED",
       "ACCOUNT_NOT_PROVISIONED",
+      "ACCOUNT_CONFLICT",
     ].includes(result.code);
     return (
       <div
@@ -46,7 +47,9 @@ export function AuthStatus({
               ? "ACCOUNT SUSPENDED."
               : result.code === "ACCOUNT_DEACTIVATED"
                 ? "ACCOUNT DEACTIVATED."
-                : "ACCOUNT IN PREPARATION."}
+                : result.code === "ACCOUNT_CONFLICT"
+                  ? "ACCOUNT NEEDS ATTENTION."
+                  : "ACCOUNT NOT MOVED YET."}
           </h3>
         )}
         <p>{authMessages[result.code]}</p>

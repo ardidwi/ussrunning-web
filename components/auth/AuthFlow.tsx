@@ -142,10 +142,6 @@ function FlowContent({
       token: proof,
       returnTo: safeReturnPath(returnTo),
     });
-    if (response?.state === "error" && response.code === "ACCOUNT_CONFLICT") {
-      setErrors({ email: "This email is already registered." });
-      (form.elements.namedItem("email") as HTMLElement)?.focus();
-    }
     if (
       response?.state === "verification_required" ||
       response?.state === "verified" ||

@@ -16,6 +16,7 @@ export function ServiceFeedback({
       "ACCOUNT_SUSPENDED",
       "ACCOUNT_DEACTIVATED",
       "ACCOUNT_NOT_PROVISIONED",
+      "ACCOUNT_CONFLICT",
     ].includes(code)
   )
     return (
@@ -27,7 +28,8 @@ export function ServiceFeedback({
             code: code as
               | "ACCOUNT_SUSPENDED"
               | "ACCOUNT_DEACTIVATED"
-              | "ACCOUNT_NOT_PROVISIONED",
+              | "ACCOUNT_NOT_PROVISIONED"
+              | "ACCOUNT_CONFLICT",
           }}
         />
       </section>

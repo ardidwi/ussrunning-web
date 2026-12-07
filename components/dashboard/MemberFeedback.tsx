@@ -19,6 +19,7 @@ export default function MemberFeedback({
       "ACCOUNT_SUSPENDED",
       "ACCOUNT_DEACTIVATED",
       "ACCOUNT_NOT_PROVISIONED",
+      "ACCOUNT_CONFLICT",
     ].includes(code)
   )
     return (
@@ -30,7 +31,8 @@ export default function MemberFeedback({
             code: code as
               | "ACCOUNT_SUSPENDED"
               | "ACCOUNT_DEACTIVATED"
-              | "ACCOUNT_NOT_PROVISIONED",
+              | "ACCOUNT_NOT_PROVISIONED"
+              | "ACCOUNT_CONFLICT",
           }}
         />
       </section>

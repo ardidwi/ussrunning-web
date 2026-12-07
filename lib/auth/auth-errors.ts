@@ -16,7 +16,7 @@ export const authMessages = {
   ACCOUNT_DEACTIVATED:
     "This USS Running account is no longer active. Contact support if you need help.",
   ACCOUNT_CONFLICT:
-    "An account with this email already exists. Sign in or reset your password.",
+    "We couldn't link this sign-in to your USS account. Contact USS and we'll restore your access.",
   VALIDATION_ERROR: "Please review the highlighted fields and try again.",
   RATE_LIMITED: "Too many requests. Please wait before trying again.",
   NETWORK_ERROR: "We couldn't connect. Check your connection and try again.",
