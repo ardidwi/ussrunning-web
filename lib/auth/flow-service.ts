@@ -3,6 +3,8 @@ import { getAuth, isAuthConfigured } from "./server";
 import { getCutoverAccount, recordSignupPrivacy } from "./cutover-account";
 import { requestOwnEmailVerification } from "./verification-actions";
 import { issueEmailVerification, verifyEmailProof } from "./email-verification";
+import { outboxIsHolding } from "@/lib/email/outbox";
+import type { EmailStatus } from "./contract";
 import { logEvent } from "@/lib/observability/logger";
 import { normalizeAuthCode } from "./auth-errors";
 import { getClientAuthPolicy } from "./policy";
@@ -29,6 +31,8 @@ export type AuthFlowDependencies = {
   reset(password: string, token: string): Promise<Reply>;
   /** D5.1 durable abuse limits. Optional only for unit-test doubles; production always supplies it. */
   rateLimit?(operation: AuthOperation, email: string | undefined): Promise<RateLimitDecision>;
+  /** Outbox is holding verification emails (quota): the neutral signup result matches what a new signup sees. */
+  outboxHolding?(): Promise<boolean>;
 };
 /** Which durable buckets each public operation consumes (verify is a 256-bit single-use proof: none). */
 export function authRateLimitChecks(operation: AuthOperation, client: ClientKey, email?: string): RateLimitCheck[] {
@@ -48,6 +52,7 @@ const production: AuthFlowDependencies = {
   account: getCutoverAccount, consent: recordSignupPrivacy,
   resend: requestOwnEmailVerification, verify: verifyEmailProof,
   autoVerify: account => issueEmailVerification(account.id, { onlyWithoutLiveLink: true }),
+  outboxHolding: () => outboxIsHolding(),
   forgot: (email, redirectTo) => getAuth().requestPasswordReset({ email, redirectTo }),
   reset: (newPassword, token) => getAuth().resetPassword({ newPassword, token }),
   async rateLimit(operation, email) {
@@ -118,10 +123,20 @@ function flowException(operation: AuthOperation, step: AuthFlowStep, error: unkn
 }
 /** P0a: the neutral "sign in to continue" register result is deliberately indistinguishable to the visitor; log why. */
 type RegisterOutcome = "existing_identity" | "post_signup_signin_failed" | "no_session_account";
-function neutralRegister(email: string | undefined, reason: RegisterOutcome, providerCode?: unknown): AuthResult {
+async function neutralRegister(deps: AuthFlowDependencies, email: string | undefined, reason: RegisterOutcome, providerCode?: unknown): Promise<AuthResult> {
   const code = typeof providerCode === "string" && /^[A-Za-z0-9_]{2,64}$/.test(providerCode) ? providerCode : undefined;
   logEvent(reason === "existing_identity" ? "info" : "warn", "auth.register_outcome", { reason, ...(code ? { providerCode: code } : {}) });
-  return { state: "verification_required", email, requiresSignIn: true };
+  let holding = false;
+  try { holding = deps.outboxHolding ? await deps.outboxHolding() : false; } catch { holding = false; }
+  return { state: "verification_required", email, requiresSignIn: true, emailStatus: holding ? "waiting" : "sent" };
+}
+/** Delivery outcomes the member sees as a state of their email, never as an error. */
+function emailStatusOf(result: VerificationResult | undefined): EmailStatus | undefined {
+  if (!result) return undefined;
+  if (result.code === "VERIFICATION_QUEUED") return "waiting";
+  if (result.code === "VERIFICATION_ISSUED" || result.code === "VERIFICATION_RESEND_COOLDOWN") return "sent";
+  if (result.code === "VERIFICATION_RATE_LIMITED") return "limited";
+  return undefined;
 }
 /** Signup returned a session token (provider auto sign-in). Without one, the new identity has no session yet. */
 function hasSessionToken(data: unknown): boolean {
@@ -129,6 +144,8 @@ function hasSessionToken(data: unknown): boolean {
 }
 function verification(result: VerificationResult, resend: boolean): AuthResult {
   if (result.code === "ACCOUNT_ALREADY_ACTIVE") return { state: "already_verified" };
+  const status = resend ? emailStatusOf(result) : undefined;
+  if (status) return { state: "resend_sent", emailStatus: status, retryAfterSeconds: result.retryAfterSeconds };
   if (result.ok && result.code === (resend ? "VERIFICATION_ISSUED" : "VERIFICATION_SUCCESS")) return { state: resend ? "resend_sent" : "verified", retryAfterSeconds: result.retryAfterSeconds };
   if (result.ok) return { state: "error", code: "AUTH_UNAVAILABLE" };
   const failed: AuthResult = { state: "error", code: normalizeAuthCode(result.code), retryAfterSeconds: result.retryAfterSeconds };
@@ -187,7 +204,7 @@ export async function executeAuthFlow(operation: AuthOperation, form: FormData, 
     // D5.1: signup must not confirm that an email is registered. An existing identity gets the same
     // public result as a new signup that has no session yet: "sign in to continue verification".
     if (operation === "register" && response.error && classifyProviderError(response.error) === "existing_identity")
-      return neutralRegister(input.email, "existing_identity", response.error.code);
+      return await neutralRegister(deps, input.email, "existing_identity", response.error.code);
     if (response.error) return providerFail(operation === "register" ? "provider_signup" : "provider_login", response.error);
     if (!response.data || typeof response.data !== "object" || !("user" in response.data) || !response.data.user) return fail("AUTH_UNAVAILABLE");
     // P0: when the provider does not sign the new identity in, sign in with the credentials just created so the
@@ -197,11 +214,11 @@ export async function executeAuthFlow(operation: AuthOperation, form: FormData, 
       step = "provider_login";
       const signedIn = await deps.login(input.email!, input.password!);
       if (signedIn.error || !signedIn.data || typeof signedIn.data !== "object" || !("user" in signedIn.data) || !signedIn.data.user)
-        return neutralRegister(input.email, "post_signup_signin_failed", signedIn.error?.code);
+        return await neutralRegister(deps, input.email, "post_signup_signin_failed", signedIn.error?.code);
     }
     step = "account";
     const account = await deps.account();
-    if (!account) return operation === "register" ? neutralRegister(input.email, "no_session_account") : fail("UNAUTHENTICATED");
+    if (!account) return operation === "register" ? await neutralRegister(deps, input.email, "no_session_account") : fail("UNAUTHENTICATED");
     if (account.email.toLowerCase() !== input.email) return fail("ACCOUNT_CONFLICT");
     if (account.status === "suspended") return fail("ACCOUNT_SUSPENDED");
     if (account.status === "deactivated") return fail("ACCOUNT_DEACTIVATED");
@@ -215,10 +232,12 @@ export async function executeAuthFlow(operation: AuthOperation, form: FormData, 
       const delivery = operation === "register" ? await deps.resend() : deps.autoVerify ? await autoVerifySafely(deps.autoVerify, account) : undefined;
       if (delivery?.code === "ACCOUNT_ALREADY_ACTIVE") { const latest = await deps.account(); return { state: "already_verified", accountStatus: latest?.status ?? "unknown" }; }
       const liveLinkExists = operation === "login" && delivery?.code === "VERIFICATION_RESEND_COOLDOWN";
+      const emailStatus = emailStatusOf(delivery);
       return {
         state: "verification_required", email: account.email, verificationMode: "link",
         retryAfterSeconds: liveLinkExists ? undefined : delivery?.retryAfterSeconds,
-        verificationError: delivery && !delivery.ok && !liveLinkExists ? normalizeAuthCode(delivery.code) : undefined,
+        verificationError: delivery && !delivery.ok && !emailStatus ? normalizeAuthCode(delivery.code) : undefined,
+        ...(emailStatus ? { emailStatus } : {}),
       };
     }
     return { state: "signed_in", returnTo: safeReturnPath(returnTo) };

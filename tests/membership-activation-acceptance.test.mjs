@@ -166,7 +166,7 @@ test("2, 3 (P0): signup without an immediate session provisions, records consent
   // 3: an existing email keeps today's anti-enumeration result: no sign-in attempt, no write, no email.
   session = null; const before = sent.length;
   const duplicate = await register(evidence.immediate.email);
-  assert.deepEqual(duplicate, { state: "verification_required", email: evidence.immediate.email, requiresSignIn: true });
+  assert.deepEqual(duplicate, { state: "verification_required", email: evidence.immediate.email, requiresSignIn: true, emailStatus: "sent" });
   assert.equal(sent.length, before, "a duplicate signup sends no email");
   // Signing in while the signup link is still live sends nothing new, so the emailed link keeps working.
   session = null; const live = await login("later@example.test");

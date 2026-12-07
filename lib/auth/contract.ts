@@ -18,6 +18,11 @@ export type AuthInput = {
 };
 export type AuthField =
   "email" | "password" | "confirmPassword" | "fullName" | "consent" | "code";
+/**
+ * Where the member's activation email is, in member terms: sent now, waiting in the outbox (arrives within 24 hours),
+ * or the member asked often enough today ("limited"). Never an error.
+ */
+export type EmailStatus = "sent" | "waiting" | "limited";
 export type AuthResult =
   | { state: "error"; code: AuthErrorCode; retryAfterSeconds?: number }
   | { state: "signed_in"; returnTo?: string }
@@ -28,6 +33,7 @@ export type AuthResult =
       retryAfterSeconds?: number;
       verificationError?: AuthErrorCode;
       requiresSignIn?: boolean;
+      emailStatus?: EmailStatus;
     }
   | {
       state:
@@ -38,6 +44,7 @@ export type AuthResult =
         | "resend_sent";
       retryAfterSeconds?: number;
       accountStatus?: "active" | "pending_verification" | "suspended" | "deactivated" | "unknown";
+      emailStatus?: EmailStatus;
     };
 export type AuthAdapter = (
   operation: AuthOperation,
@@ -87,7 +94,12 @@ export function decodeAuthResult(
       retryAfterSeconds,
       verificationError: value.verificationError ? normalizeAuthCode(value.verificationError) : undefined,
       requiresSignIn: value.requiresSignIn === true,
+      emailStatus: decodeEmailStatus(value.emailStatus),
     };
   const accountStatus = ["active","pending_verification","suspended","deactivated","unknown"].includes(String(value.accountStatus)) ? value.accountStatus as "active" | "pending_verification" | "suspended" | "deactivated" | "unknown" : undefined;
-  return { state: value.state, retryAfterSeconds, accountStatus } as AuthResult;
+  const emailStatus = value.state === "resend_sent" ? decodeEmailStatus(value.emailStatus) : undefined;
+  return { state: value.state, retryAfterSeconds, accountStatus, ...(emailStatus ? { emailStatus } : {}) } as AuthResult;
+}
+function decodeEmailStatus(value: unknown): EmailStatus | undefined {
+  return value === "sent" || value === "waiting" || value === "limited" ? value : undefined;
 }

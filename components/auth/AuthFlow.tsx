@@ -36,6 +36,7 @@ import { safeReturnPath } from "@/lib/auth/return-path";
 import { authMessages } from "@/lib/auth/auth-errors";
 import { AuthStatus } from "./AuthStatus";
 import ResendVerification from "./ResendVerification";
+import { activationCopy } from "@/lib/auth/activation-copy";
 import { useAuthRequest } from "./useAuthRequest";
 export type AuthFlowProps = {
   flow: Flow;
@@ -222,6 +223,8 @@ function FlowContent({
       result?.state === "verification_required"
         ? result.verificationError
         : undefined;
+    const emailStatus =
+      result?.state === "verification_required" ? result.emailStatus : undefined;
     // Owner decision 2026-12-07: a new and an already-registered email get the same signup result, so the form never
     // confirms whether an address has an account. A delivery failure is still reported.
     if (flow === "register" && !deliveryError)
@@ -229,11 +232,14 @@ function FlowContent({
         <div className="uss-auth-flow">
           <div className="uss-auth-status">
             <h3 ref={heading} tabIndex={-1}>
-              CHECK YOUR INBOX.
+              {emailStatus === "waiting" || emailStatus === "limited"
+                ? activationCopy.signupWaitingTitle
+                : activationCopy.signupSentTitle}
             </h3>
             <p>
-              Check your inbox. If this email is new, we&apos;ve sent a
-              verification link.
+              {emailStatus === "waiting" || emailStatus === "limited"
+                ? activationCopy.signupWaitingBody
+                : activationCopy.signupSentBody}
             </p>
             <p>
               Already a member? <Link href={loginHref}>Sign in</Link>.
@@ -255,6 +261,8 @@ function FlowContent({
             </p>
           ) : deliveryError ? (
             <p>Your account stays pending until {maskEmail(pendingEmail)} is verified.</p>
+          ) : flow === "login" ? (
+            <p>{activationCopy.signInBeforeActivation}</p>
           ) : (
             <p>
               We sent a link to {maskEmail(pendingEmail)}. Open it to activate
@@ -275,6 +283,7 @@ function FlowContent({
                   ? result.retryAfterSeconds
                   : undefined
               }
+              initialEmailStatus={emailStatus}
             />
             <Link href={loginHref}>Back to sign in</Link>
           </>

@@ -143,3 +143,19 @@ No fully lowercase labels are declared directly in the five scan areas. The shar
 | `components/dashboard/MemberProfileDetailsFields.tsx:11–12` | Not supplied, in Gender and Jersey size | Not Specified |
 | `features/events-cms/ParticipantsWorkspace.tsx:53–54` | All statuses, pending, confirmed, waitlisted, cancelled, rejected | All Statuses, Pending, Confirmed, Waitlisted, Cancelled, Rejected |
 | `features/notifications-cms/NotificationsWorkspace.tsx:31–32` | All statuses, pending, sending, sent, failed, cancelled, All types | All Statuses, Pending, Sending, Sent, Failed, Cancelled, All Types |
+
+## F. Activation email (owner copy, 8 December 2026)
+
+Verbatim owner strings, rendered from `lib/auth/activation-copy.ts`. Member-facing: no "queue", "quota", "deferred", "error" or "code".
+
+| Screen | Source | Wording |
+| --- | --- | --- |
+| After signup, email waiting (title) | `components/auth/AuthFlow.tsx` | You're in! Check your inbox soon |
+| After signup, email waiting (body) | `components/auth/AuthFlow.tsx` | Thanks for joining USS Running. Your activation email is on its way. When lots of runners sign up at once it can take a bit longer, but it will reach you within 24 hours. No need to sign up again or press resend, we've got you. Keep an eye on your inbox, and peek at the spam folder just in case. |
+| After signup, email sent right away (title) | `components/auth/AuthFlow.tsx` | Check your inbox |
+| After signup, email sent right away (body) | `components/auth/AuthFlow.tsx` | We've sent your activation email. Open it and tap the link to activate your account. Can't find it? Check your spam folder. |
+| Resend while waiting (button disabled) | `components/auth/ResendVerification.tsx` | Your email is already on its way. It will arrive within 24 hours. |
+| Resend countdown | `components/auth/ResendVerification.tsx` | You can ask for a new one in {mm:ss}. |
+| Daily limit reached | `components/auth/ResendVerification.tsx` | You've asked a few times today, so we're holding off for now. Your latest email is still on its way and will arrive within 24 hours. |
+| Signing in before activating | `components/auth/AuthFlow.tsx` | Almost there! Your account isn't activated yet. We've sent your activation email, and it will arrive within 24 hours. Tap the link inside, then come back to sign in. |
+| Signing up again with the same email | `components/auth/AuthFlow.tsx` | Same as the signup screen above (waiting or sent, matching what a new signup sees at that moment), never an error. |

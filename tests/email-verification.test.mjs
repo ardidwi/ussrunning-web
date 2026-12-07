@@ -36,6 +36,9 @@ function load(file){
 const service=load('lib/auth/email-verification.ts'), actions=load('lib/auth/verification-actions.ts'), proofs=load('lib/email/proof.ts'), config=load('lib/email/config.ts'), route=load('app/api/account/verify-email/route.ts');
 const account=async(status='pending_verification')=>(await query("INSERT INTO uss.accounts(auth_provider_user_id,email,status,email_verified_at) VALUES($1,$2,$3,CASE WHEN $3='active' THEN now() ELSE NULL END) RETURNING *",[crypto.randomUUID(),crypto.randomUUID()+'@example.com',status]))[0];
 const issue=async(a)=>service.issueEmailVerification(a.id);
+// Outbox rule: one email per 10 minutes. Age the account's last send and proofs instead of waiting.
+const age=async(a,minutes)=>{await query("UPDATE uss.notification_deliveries SET sent_at=sent_at-make_interval(mins=>$2) WHERE account_id=$1 AND sent_at IS NOT NULL",[a.id,minutes]);// Proofs are immutable (guard trigger), so simulating elapsed time pauses triggers for this one test-only update.
+ await query("SET session_replication_role=replica");try{await query("UPDATE uss.email_verification_tokens SET created_at=created_at-make_interval(mins=>$2) WHERE account_id=$1",[a.id,minutes]);}finally{await query("SET session_replication_role=origin");}};
 const tokenFromLast=()=>new URLSearchParams(new URL(sent.at(-1).message.text.match(/Verify email: (.+)/)[1]).hash.slice(1)).get('token');
 const row=async(table,id)=>(await query('SELECT * FROM uss.'+table+' WHERE '+(table==='accounts'?'id':'account_id')+'=$1 ORDER BY '+(table==='notification_deliveries'?'queued_at':'created_at')+' DESC LIMIT 1',[id]))[0];
 const fixture=async(a,{expired=false,consumed=false,invalid=false,emailHash=true}={})=>{
@@ -50,15 +53,16 @@ before(async()=>{
 after(async()=>{await pg.close();});
 test('P0: automatic issuance on sign-in keeps a live link (cooldown = link lifetime) and replaces an expired one',async()=>{
  const a=await account();assert.equal((await issue(a)).code,'VERIFICATION_ISSUED');
- await new Promise(r=>setTimeout(r,1100)); // past the normal 1s resend cooldown
+ assert.equal((await service.issueEmailVerification(a.id,{onlyWithoutLiveLink:true})).code,'VERIFICATION_RESEND_COOLDOWN','sent minutes ago: nothing new');
+ await age(a,11); // past the 10-minute resend gap, link still live (30 min)
  const auto=await service.issueEmailVerification(a.id,{onlyWithoutLiveLink:true});
- assert.equal(auto.code,'VERIFICATION_RESEND_COOLDOWN');assert.ok(auto.retryAfterSeconds>1700,'remaining lifetime of the live link');
+ assert.equal(auto.code,'VERIFICATION_RESEND_COOLDOWN');assert.ok(auto.retryAfterSeconds>1000&&auto.retryAfterSeconds<=1140,'remaining lifetime of the live link');
  assert.equal((await issue(a)).code,'VERIFICATION_ISSUED','manual Resend still uses the normal cooldown');
  const b=await account();await fixture(b,{expired:true});
  assert.equal((await service.issueEmailVerification(b.id,{onlyWithoutLiveLink:true})).code,'VERIFICATION_ISSUED','only an expired link exists');
 });
 test('pending issuance stores only SHA256, bound email, configured expiry and code-owned delivery',async()=>{
- const a=await account();assert.deepEqual(await issue(a),{ok:true,code:'VERIFICATION_ISSUED',retryAfterSeconds:1});
+ const a=await account();assert.deepEqual(await issue(a),{ok:true,code:'VERIFICATION_ISSUED',retryAfterSeconds:600});
  const token=tokenFromLast();assert.match(token,/^[A-Za-z0-9_-]{43}$/);
  const proof=await row('email_verification_tokens',a.id), delivery=await row('notification_deliveries',a.id);
  assert.equal(proof.token_hash,proofs.hashVerificationProof(token));assert.equal(new Date(proof.expires_at)-new Date(proof.created_at),1800000);
@@ -96,12 +100,12 @@ test('already active valid proof consumes safely without replacing verification 
 test('cooldown and concurrent resend only issue one proof; allowed resend supersedes old proof',async()=>{
  const a=await account();const results=await Promise.all([issue(a),issue(a)]);assert.deepEqual(results.map(r=>r.code).sort(),['VERIFICATION_ISSUED','VERIFICATION_RESEND_COOLDOWN'].sort());
  const old=tokenFromLast();assert.ok((await issue(a)).retryAfterSeconds>=1);
- await new Promise(resolve=>setTimeout(resolve,1100));assert.equal((await issue(a)).code,'VERIFICATION_ISSUED');const replacement=tokenFromLast();
+ await age(a,11);assert.equal((await issue(a)).code,'VERIFICATION_ISSUED');const replacement=tokenFromLast();
  assert.equal((await service.verifyEmailProof(old)).code,'VERIFICATION_INVALID');assert.equal((await service.verifyEmailProof(replacement)).code,'VERIFICATION_SUCCESS');
  assert.equal((await query("SELECT count(*)::int AS n FROM uss.email_verification_tokens WHERE account_id=$1 AND consumed_at IS NULL AND invalidated_at IS NULL",[a.id]))[0].n,0);
 });
 test('DB-backed rolling limit counts revoked proofs and survives new app calls',async()=>{
- const a=await account();for(let i=0;i<5;i++)await query("INSERT INTO uss.email_verification_tokens(account_id,token_hash,email_hash,created_at,expires_at,invalidated_at) VALUES($1,$2,$3,now()-interval '2 minutes',now()+interval '28 minutes',now()-interval '1 minute')",[a.id,proofs.hashVerificationProof(proofs.createVerificationProof()),'a'.repeat(64)]);
+ const a=await account();for(let i=0;i<5;i++)await query("INSERT INTO uss.email_verification_tokens(account_id,token_hash,email_hash,created_at,expires_at,invalidated_at) VALUES($1,$2,$3,now()-interval '15 minutes',now()+interval '15 minutes',now()-interval '1 minute')",[a.id,proofs.hashVerificationProof(proofs.createVerificationProof()),'a'.repeat(64)]);
  assert.equal((await issue(a)).code,'VERIFICATION_RATE_LIMITED');
 });
 test('parallel same-token consumption yields exactly one activation',async()=>{

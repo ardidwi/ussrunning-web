@@ -20,7 +20,7 @@ const deps=(extra={})=>({configured:()=>true,login:async()=>({data:{user:{id:'p'
 const form=values=>{const f=new FormData();for(const [k,v] of Object.entries(values))f.set(k,String(v));return f;};
 const credentials={email:pending.email,password:'safe-password-123'};
 const registration={...credentials,confirmPassword:credentials.password,fullName:'Test Member',consent:true};
-const neutral={state:'verification_required',email:registration.email,requiresSignIn:true};
+const neutral={state:'verification_required',email:registration.email,requiresSignIn:true,emailStatus:'sent'};
 
 test('SDK normaliser output: every code we rely on is still produced (guards against an SDK upgrade changing them)',()=>{
   const cases=[[422,'USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL','validation_failed'],[422,'USER_ALREADY_EXISTS','user_already_exists'],[400,'PASSWORD_COMPROMISED','validation_failed'],[400,'PASSWORD_TOO_SHORT','weak_password'],[400,'INVALID_EMAIL','email_address_invalid'],[403,'INVALID_ORIGIN','feature_not_supported'],[422,'FAILED_TO_CREATE_USER','internal_error'],[401,'INVALID_EMAIL_OR_PASSWORD','invalid_credentials'],[403,'EMAIL_NOT_VERIFIED','email_not_confirmed'],[429,undefined,'over_request_rate_limit']];

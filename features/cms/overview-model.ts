@@ -1,4 +1,5 @@
 import type { AdminOverview, OverviewMetric } from "@/lib/admin-users/admin-overview";
+import type { OutboxSummary } from "@/lib/email/outbox";
 import { cmsModuleHref } from "./navigation";
 
 const HEALTH_LINK = cmsModuleHref("settings", { view: "health" });
@@ -16,7 +17,7 @@ export type AttentionItem = {
   action: string;
 };
 
-export function overviewAttention(overview: AdminOverview | null, blockers: readonly ConfigurationBlocker[] = []) {
+export function overviewAttention(overview: AdminOverview | null, blockers: readonly ConfigurationBlocker[] = [], outbox: OutboxSummary | null = null) {
   const counts = overview?.membersByStatus;
   const pending: OverviewMetric<number> | undefined = counts?.state === "ok"
     ? { state: "ok", value: counts.value.pending_verification }
@@ -42,11 +43,18 @@ export function overviewAttention(overview: AdminOverview | null, blockers: read
       clear.push(label);
     }
   }
+  // Member promise: an activation email within 24 hours. Alert at 20 hours so there is time to act.
+  if (outbox && outbox.verificationOverdue > 0) {
+    items.push({ module: "notifications", count: outbox.verificationOverdue, title: "Activation emails waiting over 20 hours",
+      detail: "Members were promised their activation email within 24 hours. Check today's email allowance.",
+      href: cmsModuleHref("notifications"), action: "View emails" });
+    badges.notifications = (badges.notifications ?? 0) + outbox.verificationOverdue;
+  }
   for (const blocker of blockers) {
     items.push({ ...blocker, module: "settings", count: 1, href: HEALTH_LINK, action: "System Health" });
   }
   if (blockers.length > 0) badges.settings = blockers.length;
-  return { items, clear, badges, unavailable };
+  return { items, clear, badges, unavailable, outbox };
 }
 
 /** Club operations use Jakarta time, including when the application host runs in UTC. */

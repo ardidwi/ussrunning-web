@@ -23,6 +23,8 @@ export type LogEvent =
   | "email.provider_accepted"
   | "email.provider_rejected"
   | "email.provider_timeout"
+  | "email.outbox_deferred"
+  | "email.outbox_opportunistic_failed"
   | "email.delivery_state_uncertain"
   | "notification.job_completed"
   | "notification.job_failed"

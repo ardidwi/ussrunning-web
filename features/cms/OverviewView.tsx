@@ -110,6 +110,12 @@ function NeedsAttention({ attention }: { attention: ReturnType<typeof overviewAt
             ))}
           </ul>
         )}
+        {attention.outbox && (
+          <p className="uss-control-room-muted" data-testid="email-outbox-summary">
+            Email today: {attention.outbox.queued} queued, {attention.outbox.deferred} deferred, {attention.outbox.sentToday} sent,{" "}
+            {attention.outbox.failed} failed (7 days). {attention.outbox.remainingToday} of {attention.outbox.dailyLimit} sends left today.
+          </p>
+        )}
         {attention.unavailable && <p className="uss-control-room-muted" role="status">Some counts are unavailable.</p>}
         {!attention.unavailable && attention.items.length === 0 && (
           <p className="uss-control-room-clear" role="status">All clear. Nothing needs you right now.</p>

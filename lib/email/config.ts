@@ -32,3 +32,15 @@ export function getEmailConfig() {
     maxRequests: integer("EMAIL_VERIFICATION_MAX_REQUESTS", 5, 1, 50),
   };
 }
+/** Verification link lifetime only (the outbox drain needs it without the rest of the send policy). */
+export function verificationTtlSeconds() {
+  return integer("EMAIL_VERIFICATION_TTL_MINUTES", 30, 1, 1440) * 60;
+}
+/**
+ * Resend free plan: 100 emails per day. `reserved` sends of each day are kept for verification (and any future
+ * password-reset mail sent through this outbox); welcome and event emails stop when only the reserve is left.
+ */
+export function emailBudget() {
+  const dailyLimit = integer("EMAIL_DAILY_LIMIT", 100, 1, 100000);
+  return { dailyLimit, reserved: Math.min(dailyLimit, integer("EMAIL_DAILY_RESERVED_PRIORITY", 20, 0, 100000)) };
+}

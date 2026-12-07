@@ -47,7 +47,7 @@ test('login: a thrown automatic send no longer fails the sign-in; member stays p
 });
 
 test('silent register exits stay indistinguishable to the visitor but log a reason (no email, no provider message)',async()=>{
-  const neutral={state:'verification_required',email:registration.email,requiresSignIn:true};
+  const neutral={state:'verification_required',email:registration.email,requiresSignIn:true,emailStatus:'sent'};
   const cases=[
     ['existing_identity','info',{signup:async()=>({error:{code:'USER_ALREADY_EXISTS',message:'x'}})}],
     ['post_signup_signin_failed','warn',{signup:async()=>({data:{user:{id:'p'},token:null}}),login:async()=>({error:{code:'EMAIL_NOT_VERIFIED',status:403,message:'secret'}})}],
