@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState, type FormEvent } from "react";
+import { eventReturnPath } from "@/lib/auth/return-path";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui";
 import { Field } from "@/components/ui/Field";
@@ -15,12 +16,14 @@ const fields = [
   { key: "emergencyContactPhone", label: "Emergency contact number", autoComplete: "off", type: "tel" },
 ] as const;
 
-export function OnboardingDetails({ profile, update = updateOwnMemberProfile, onCompleted }: {
+export function OnboardingDetails({ profile, update = updateOwnMemberProfile, onCompleted, completionHref }: {
   profile: Pick<MemberProfileDTO["profile"], typeof fields[number]["key"] | "version">;
   update?: typeof updateOwnMemberProfile;
   onCompleted?: () => void;
+  completionHref?: string;
 }) {
   const router = useRouter();
+  const eventPath = eventReturnPath(completionHref);
   const lock = useRef(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
@@ -47,7 +50,7 @@ export function OnboardingDetails({ profile, update = updateOwnMemberProfile, on
       }
       if (result.data.completion.missingFields.length) router.refresh();
       else if (onCompleted) onCompleted();
-      else router.replace("/dashboard/member-card");
+      else router.replace(eventPath ?? "/dashboard/member-card");
     } catch {
       setMessage("Your details could not be saved. Try again.");
     } finally {
@@ -66,7 +69,7 @@ export function OnboardingDetails({ profile, update = updateOwnMemberProfile, on
         ))}
       </div>
       {message && <p role="alert">{message}</p>}
-      <Button type="submit" disabled={busy}>{busy ? "Saving details…" : "Save details and open card"}</Button>
+      <Button type="submit" disabled={busy}>{busy ? "Saving details…" : eventPath ? "Save details and return to run" : "Save details and open card"}</Button>
     </form>
   );
 }
