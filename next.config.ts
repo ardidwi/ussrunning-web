@@ -28,8 +28,11 @@ const nextConfig: NextConfig = {
       { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
       { key: "Permissions-Policy", value: "camera=(self), microphone=(), geolocation=()" },
       { key: "Content-Security-Policy", value: baselineCsp },
-      { key: "Content-Security-Policy-Report-Only", value: candidateCsp },
     ];
+    // Avoid dev-only HMR/eval warnings; use the candidate policy on built deployments.
+    if (process.env.NODE_ENV === "production") {
+      headers.push({ key: "Content-Security-Policy-Report-Only", value: candidateCsp });
+    }
     // Do not commit preview/dev hostnames to an HSTS policy.
     if (process.env.VERCEL_ENV === "production") {
       headers.push({ key: "Strict-Transport-Security", value: "max-age=31536000" });
