@@ -6,7 +6,6 @@
 import test, { before, after } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { setTimeout as sleep } from "node:timers/promises";
 import { randomUUID } from "node:crypto";
 import { PGlite } from "@electric-sql/pglite";
 import { citext } from "@electric-sql/pglite/contrib/citext";
@@ -90,6 +89,14 @@ const account = email => owner(async () => (await query(`SELECT a.*,p.privacy_co
   ARRAY(SELECT r.code FROM uss.account_roles ar JOIN uss.roles r ON r.id=ar.role_id WHERE ar.account_id=a.id ORDER BY r.code) roles
   FROM uss.accounts a LEFT JOIN uss.member_profiles p ON p.account_id=a.id WHERE a.email=$1`, [email]))[0]);
 const audits = (id, action) => owner(async () => (await query("SELECT count(*)::int n FROM uss.audit_logs WHERE entity_id=$1 AND action=$2", [id, action]))[0].n);
+// Part 3 floors the member resend cooldown at 10 minutes, so elapsed time is simulated rather than slept. Proofs are
+// immutable (guard trigger); this test-only backdate pauses triggers for the one update, as in email-verification.test.mjs.
+const age = (a, minutes) => owner(async () => {
+  await query("UPDATE uss.notification_deliveries SET sent_at=sent_at-make_interval(mins=>$2) WHERE account_id=$1 AND sent_at IS NOT NULL", [a.id, minutes]);
+  await query("SET session_replication_role=replica");
+  try { await query("UPDATE uss.email_verification_tokens SET created_at=created_at-make_interval(mins=>$2) WHERE account_id=$1", [a.id, minutes]); }
+  finally { await query("SET session_replication_role=origin"); }
+});
 const evidence = {};
 
 before(async () => {
@@ -116,12 +123,14 @@ test("1, 4, 5, 6, 7, 8, 9, 11: signup with an immediate provider session through
   // 8: permanent identifiers issued at provisioning.
   const { member_id, member_number, barcode_value, public_number, privacy_consent_at } = a;
   assert.match(public_number, /^USS-\d{6,}$/); assert.ok(member_id && barcode_value);
-  // 6: verification email (mocked provider) + resend cooldown and quota.
+  // 6: verification email (mocked provider) + resend cooldown and quota. Part 3: a resend inside the 10-minute
+  // cooldown is answered as "sent" with a countdown; the 3-per-24h member limit is answered as "limited".
   assert.equal(sent.length, 1); assert.equal(sent[0].to, email); const first = tokenFrom(sent[0]);
-  const cooled = await resend(); assert.equal(cooled.state, "error"); assert.equal(cooled.code, "VERIFICATION_RESEND_COOLDOWN"); assert.ok(cooled.retryAfterSeconds >= 1);
-  await sleep(1100); assert.equal((await resend()).state, "resend_sent");
-  await sleep(1100); assert.equal((await resend()).state, "resend_sent");
-  await sleep(1100); const quota = await resend(); assert.equal(quota.state, "error"); assert.equal(quota.code, "RATE_LIMITED");
+  const cooled = await resend(); assert.equal(cooled.state, "resend_sent"); assert.equal(cooled.emailStatus, "sent"); assert.ok(cooled.retryAfterSeconds >= 1);
+  assert.equal(sent.length, 1, "a resend inside the cooldown sends nothing");
+  await age(a, 11); assert.equal((await resend()).state, "resend_sent"); assert.equal(sent.length, 2);
+  await age(a, 11); assert.equal((await resend()).state, "resend_sent"); assert.equal(sent.length, 3);
+  await age(a, 11); const quota = await resend(); assert.equal(quota.state, "resend_sent"); assert.equal(quota.emailStatus, "limited");
   assert.equal(sent.length, 3, "cooldown and quota refusals send nothing");
   const latest = tokenFrom(sent.at(-1));
   // 7: a superseded token is refused, the latest activates once, replay never re-runs the transition.
@@ -200,7 +209,9 @@ test("4: a provider-only account (the /api/auth bypass shape) is blocked as PROF
   session = null; await login("bypass@example.test");
   // P0: the first sign-in of a pending account sends the link itself; Resend is now inside the cooldown.
   assert.equal(sent.filter(m => m.to === "bypass@example.test").length, 1);
-  assert.equal((await resend()).code, "VERIFICATION_RESEND_COOLDOWN");
+  const cooled = await resend();
+  assert.equal(cooled.state, "resend_sent"); assert.equal(cooled.emailStatus, "sent");
+  assert.equal(sent.filter(m => m.to === "bypass@example.test").length, 1, "a resend inside the cooldown sends nothing");
   await verify(tokenFrom(sent.at(-1)));
   const a = await account("bypass@example.test");
   assert.equal(a.status, "active"); assert.equal(a.privacy_consent_at, null);
