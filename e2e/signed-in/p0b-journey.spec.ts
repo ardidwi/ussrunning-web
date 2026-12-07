@@ -1,0 +1,158 @@
+import { randomUUID } from "node:crypto";
+import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
+import { signIn, type Persona } from "./session";
+
+/**
+ * P0b: one signed-in member journey across MY USS and the public Runs pages, without re-login, plus the
+ * anonymous / expired / restricted personas. Synthetic identities and isolated PGlite only.
+ * Harness limit: the fake auth server has no sign-out endpoint, so "sign out" here ends the session by removing
+ * the session cookie (the sign-out action itself is covered by unit tests).
+ */
+test.describe.configure({ mode: "serial" });
+
+const HARNESS_SQL = "http://127.0.0.1:3141/sql";
+async function sql(request: APIRequestContext, query: string, params: unknown[] = []) {
+  const response = await request.post(HARNESS_SQL, { data: { query, params } });
+  expect(response.ok()).toBeTruthy();
+  const body = await response.json() as { fields: { name: string }[]; rows: unknown[][] };
+  return body.rows.map(row => Object.fromEntries(body.fields.map((field, i) => [field.name, row[i]])) as Record<string, string>);
+}
+
+const slug = "e2e-p0b-" + Date.now().toString(36);
+const title = "P0b Journey Run";
+const runPath = "/runs/" + slug;
+
+test.beforeAll(async ({ request }) => {
+  // Starts after the seeded runs (3 and 6 days out) so it never becomes the member persona's "next run".
+  await sql(request,
+    `INSERT INTO uss.events(slug,title,starts_at,ends_at,status,capacity,venue_name,timezone,checkin_enabled)
+     VALUES($1,$2,now()+interval '9 days',now()+interval '9 days 3 hours','registration_open',NULL,'GBK Senayan, Gate 5','Asia/Jakarta',false)`,
+    [slug, title]);
+});
+
+async function expectSignedInDashboard(page: Page) {
+  await expect(page).toHaveURL(/\/dashboard$/);
+  await expect(page.getByRole("link", { name: /View Member Card/ })).toBeVisible();
+}
+
+test("member: MY USS → Your Runs → Find a run → register → back to MY USS, identity stable, then signed out", async ({ context, page, request }) => {
+  test.setTimeout(180_000);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await signIn(context, "member");
+
+  // Login and join pages send a signed-in member onward instead of showing a sign-in form.
+  await page.goto("/login");
+  await expectSignedInDashboard(page);
+  await page.goto("/join?returnTo=%2Fruns");
+  await expect(page).toHaveURL(/\/runs$/);
+
+  // MY USS → Your Runs → Find a run → the public event.
+  await page.locator("header").getByRole("link", { name: /MY USS/i }).click();
+  await expectSignedInDashboard(page);
+  await page.getByRole("navigation", { name: "Member navigation" }).getByRole("link", { name: "Events" }).click();
+  await expect(page.getByRole("heading", { name: "YOUR RUNS." })).toBeVisible();
+  await page.getByRole("link", { name: "Find a run" }).click();
+  await expect(page).toHaveURL(/\/runs$/);
+  await page.goto(runPath);
+  await expect(page.getByRole("heading", { name: title }).first()).toBeVisible();
+
+  // Register without signing in again.
+  const panel = page.getByRole("region", { name: "Event registration" });
+  await panel.getByRole("button", { name: "Register for this run" }).click();
+  await expect(panel.getByText("Confirmed").first()).toBeVisible();
+  await expect(page.getByText("Sign in to register")).toHaveCount(0);
+  const [row] = await sql(request,
+    "SELECT r.status FROM uss.event_registrations r JOIN uss.events e ON e.id=r.event_id JOIN uss.accounts a ON a.id=r.account_id WHERE e.slug=$1 AND a.email='member@e2e.example.test'",
+    [slug]);
+  expect(row?.status).toBe("confirmed");
+
+  // Back to MY USS: the registration is listed and survives a refresh.
+  await page.locator("header").getByRole("link", { name: /MY USS/i }).click();
+  await expectSignedInDashboard(page);
+  await page.goto("/dashboard/events");
+  await expect(page.locator("li", { hasText: title }).first()).toBeVisible();
+  await page.reload();
+  await expect(page.locator("li", { hasText: title }).first()).toBeVisible();
+
+  // Back / forward keep the same identity.
+  await page.goBack();
+  await expectSignedInDashboard(page);
+  await page.goForward();
+  await expect(page).toHaveURL(/\/dashboard\/events$/);
+  await expect(page.locator("li", { hasText: title }).first()).toBeVisible();
+  await page.goto("/dashboard/member-card");
+  await expect(page.getByText("Rani Lari", { exact: true }).first()).toBeVisible();
+
+  // Signed out: private pages need login again; public pages stay public.
+  await context.clearCookies();
+  await page.goto("/dashboard/events");
+  await expect(page).toHaveURL(/\/login\?returnTo=%2Fdashboard%2Fevents/);
+  await page.goto(runPath);
+  await expect(page.getByRole("heading", { name: title }).first()).toBeVisible();
+});
+
+test("anonymous visitor: Register leads to sign-in and back to the same run", async ({ context, page }) => {
+  await page.goto("/runs");
+  await expect(page).toHaveURL(/\/runs$/);
+  await page.goto(runPath);
+  await expect(page.getByRole("heading", { name: title }).first()).toBeVisible();
+  const signInLink = page.getByRole("link", { name: "Sign in to register" });
+  await expect(signInLink).toBeVisible();
+  await expect(signInLink).toHaveAttribute("href", `/login?returnTo=${encodeURIComponent(runPath)}`);
+  await expect(page.getByRole("link", { name: "New to USS? Create your USS ID" })).toHaveAttribute("href", `/join?returnTo=${encodeURIComponent(runPath)}`);
+  await expect(page.getByText("Your session has expired")).toHaveCount(0);
+  await signInLink.click();
+  await expect(page).toHaveURL(/\/login\?returnTo=/);
+  await expect(page.getByText("WELCOME BACK")).toBeVisible();
+
+  // Signing in (harness: session cookie) on that same URL returns to the run, ready to register.
+  await signIn(context, "waitlister");
+  await page.reload();
+  await expect(page).toHaveURL(new RegExp(runPath.replace(/[/-]/g, "\\$&") + "$"));
+  await expect(page.getByRole("region", { name: "Event registration" }).getByRole("button", { name: "Register for this run" })).toBeVisible();
+});
+
+test("unsafe returnTo values fall back to MY USS", async ({ context, page }) => {
+  await signIn(context, "member");
+  for (const target of ["https%3A%2F%2Fevil.example", "%2F%2Fevil.example", "%2Fapi%2Fauth%2Fsign-out", "%2Flogin"]) {
+    await page.goto(`/login?returnTo=${target}`);
+    await expectSignedInDashboard(page);
+  }
+});
+
+test("expired session: private pages ask for login, public pages stay public", async ({ context, page }) => {
+  await context.addCookies([{ name: "__Secure-neon-auth.session_token", value: "e2e-expired-" + randomUUID(), domain: "localhost", path: "/", secure: true, httpOnly: true, sameSite: "Lax" }]);
+  await page.goto("/dashboard");
+  await expect(page).toHaveURL(/\/login\?returnTo=%2Fdashboard/);
+  await expect(page.getByText("WELCOME BACK")).toBeVisible();
+  await page.goto(runPath);
+  await expect(page.getByRole("link", { name: "Sign in to register" })).toBeVisible();
+});
+
+test("incomplete profile: MY USS goes to onboarding, the run page stays public", async ({ context, page }) => {
+  await signIn(context, "incomplete");
+  await page.goto("/login");
+  await expect(page).toHaveURL(/\/dashboard\/onboarding/);
+  await page.goto(runPath);
+  await expect(page.getByRole("heading", { name: title }).first()).toBeVisible();
+});
+
+for (const persona of ["unverified", "suspended", "deactivated"] as Persona[]) {
+  test(`${persona}: login page does not loop and shows no private data; registration is refused server-side`, async ({ context, page, request }) => {
+    await signIn(context, persona);
+    await page.goto("/login");
+    await expect(page).toHaveURL(/\/dashboard/);
+    await expect(page.getByText("Community runs attended")).toHaveCount(0);
+    await page.goto(runPath);
+    await expect(page.getByRole("heading", { name: title }).first()).toBeVisible();
+    const register = page.getByRole("region", { name: "Event registration" }).getByRole("button", { name: "Register for this run" });
+    if (await register.isVisible().catch(() => false)) {
+      await register.click();
+      await page.waitForLoadState("networkidle");
+    }
+    const [row] = await sql(request,
+      "SELECT count(*)::text n FROM uss.event_registrations r JOIN uss.events e ON e.id=r.event_id JOIN uss.accounts a ON a.id=r.account_id WHERE e.slug=$1 AND a.email=$2",
+      [slug, `${persona}@e2e.example.test`]);
+    expect(row.n).toBe("0");
+  });
+}

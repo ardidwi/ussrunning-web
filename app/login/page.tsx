@@ -3,7 +3,8 @@ import AuthFlow from "@/components/auth/AuthFlow";
 import type { AuthFlow as Flow } from "@/lib/auth/contract";
 import { getClientAuthPolicy } from "@/lib/auth/policy";
 import { safeReturnPath } from "@/lib/auth/return-path";
-import { getAuthenticatedUser } from "@/lib/auth/session";
+import { hasActiveSession } from "@/lib/auth/signed-in";
+import { redirect } from "next/navigation";
 import AuthShell from "@/components/auth/AuthShell";
 import type { Metadata } from "next";
 import { pageMetadata } from "@/features/seo/metadata";
@@ -17,15 +18,6 @@ export const metadata: Metadata = pageMetadata({
 
 export const dynamic = "force-dynamic";
 
-/** Presence only (no account data reaches the page): decides whether Resend can work for this visitor. */
-async function hasSession(): Promise<boolean> {
-  try {
-    return (await getAuthenticatedUser()) !== null;
-  } catch {
-    return false;
-  }
-}
-
 export default async function LoginPage({
   searchParams,
 }: {
@@ -37,6 +29,9 @@ export default async function LoginPage({
     requested === "forgot" || requested === "reset" || requested === "verify"
       ? requested
       : "login";
+  // P0b: a signed-in member who opens the sign-in form (e.g. via an old MY USS link) goes where they were headed,
+  // instead of seeing a form that suggests they were signed out.
+  if (flow === "login" && (await hasActiveSession())) redirect(safeReturnPath(params.returnTo));
   const copy = {
     login: [
       "WELCOME BACK",
@@ -75,7 +70,7 @@ export default async function LoginPage({
           policy={getClientAuthPolicy()}
           returnTo={safeReturnPath(params.returnTo)}
           sessionExpired={params.reason === "session-expired"}
-          signedIn={flow === "verify" ? await hasSession() : false}
+          signedIn={flow === "verify" ? await hasActiveSession() : false}
         />
       )}
     </AuthShell>

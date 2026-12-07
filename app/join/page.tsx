@@ -3,6 +3,9 @@ import JoinForm from "@/components/JoinForm";
 import { getClientAuthPolicy } from "@/lib/auth/policy";
 import type { Metadata } from "next";
 import { pageMetadata } from "@/features/seo/metadata";
+import { redirect } from "next/navigation";
+import { hasActiveSession } from "@/lib/auth/signed-in";
+import { safeReturnPath } from "@/lib/auth/return-path";
 
 export const metadata: Metadata = pageMetadata({
   path: "/join",
@@ -10,7 +13,15 @@ export const metadata: Metadata = pageMetadata({
   description: "Create your free USS ID: one permanent USS Member ID, a personal member barcode and a profile photo for community runs in Jakarta.",
 });
 
-export default function JoinPage() {
+export const dynamic = "force-dynamic";
+
+export default async function JoinPage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  // P0b: members who are already signed in have nothing to join; send them to MY USS or where they were headed.
+  if (await hasActiveSession()) redirect(safeReturnPath((await searchParams).returnTo));
   return (
     <main className="join-shell join-shell-v4">
       <section className="join-intro join-intro-v4">
