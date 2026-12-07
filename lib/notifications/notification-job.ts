@@ -87,7 +87,7 @@ export async function runNotificationJob(delivery?: JobDelivery, now: () => numb
     // 1. Verification emails first: they gate a member's account. The drain makes each link at send time.
     let ttlSeconds = 1800;
     try { ttlSeconds = verificationTtlSeconds(); } catch { /* invalid override: keep the 30-minute default */ }
-    const verification = await drainVerificationEmails({ ...d, ttlSeconds }, policy.batchSize, budget);
+    const verification = await drainVerificationEmails({ ...d, ttlSeconds }, policy.batchSize);
     report.verificationSent = verification.sent; report.verificationDeferred = verification.deferred;
     budget.remaining = Math.max(0, budget.remaining - verification.sent);
     if (verification.quotaStop) { report.quotaStop = true; return report; }

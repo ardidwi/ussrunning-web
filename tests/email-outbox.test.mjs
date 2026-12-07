@@ -131,7 +131,7 @@ test('drain order: verification first, event mail next, welcome last; quota stop
  assert.equal((await query("SELECT status FROM uss.notification_deliveries WHERE id=$1",[welcome.id]))[0].status,'sent');
 });
 
-test('the daily reserve holds welcome emails for verification; a used-up day defers verification without asking Resend',async()=>{
+test('the daily reserve holds welcome emails for verification; activation mail still goes out when the ledger says the day is used up',async()=>{
  const used=(await outbox.readBudget()).used;
  Object.assign(process.env,{EMAIL_DAILY_LIMIT:String(used+2),EMAIL_DAILY_RESERVED_PRIORITY:'2'});
  const w=await pending();await query("UPDATE uss.accounts SET status='active',email_verified_at=now() WHERE id=$1",[w.id]);
@@ -139,12 +139,15 @@ test('the daily reserve holds welcome emails for verification; a used-up day def
  const report=await job.runNotificationJob(fakeDelivery());
  assert.equal(report.verificationSent,1);assert.equal(report.heldForBudget,1,'welcome held by the reserve');
  assert.equal((await query("SELECT status FROM uss.notification_deliveries WHERE account_id=$1 AND notification_type='member_welcome'",[w.id]))[0].status,'queued');
- // One send left today: a second verification is still allowed, a third is kept for tomorrow without a provider call.
+ // The ledger day is now used up, but Resend's own quota decides for activation mail (its day is not the UTC day).
  const v2=await pending();assert.equal((await verification.issueEmailVerification(v2.id)).code,'VERIFICATION_ISSUED');
- const v3=await pending();resend.calls.length=0;
- assert.deepEqual(await verification.issueEmailVerification(v3.id),{ok:true,code:'VERIFICATION_QUEUED'});
- assert.equal(resend.calls.length,0);const [held]=await rows(v3);assert.equal(held.last_error_code,'EMAIL_DEFERRED');
- assert.ok(new Date(held.next_attempt_at)>new Date(),'waits for tomorrow');
+ const v3=await pending();assert.equal((await outbox.readBudget()).remaining,0);
+ assert.equal((await verification.issueEmailVerification(v3.id)).code,'VERIFICATION_ISSUED');
+ // ...and when Resend refuses, the email waits in the outbox instead.
+ const v4=await pending();resend.next='quota';
+ assert.deepEqual(await verification.issueEmailVerification(v4.id),{ok:true,code:'VERIFICATION_QUEUED'});
+ assert.equal((await rows(v4))[0].last_error_code,'EMAIL_DEFERRED');
+ assert.equal(await outbox.outboxIsHolding(),true,'new signups now see "on its way"');
 });
 
 test('admin summary counts queued, deferred, sent today, failed, the allowance and overdue activation emails',async()=>{

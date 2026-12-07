@@ -33,13 +33,13 @@ export async function readBudget(): Promise<Budget> {
   const used = rows[0]?.used ?? 0;
   return { dailyLimit, reserved, used, remaining: Math.max(0, dailyLimit - used) };
 }
-/** Priority mail may use the whole day; other mail stops when only the reserve is left. */
+/**
+ * Activation (and reset) mail always goes to the provider: its 429 is the authority on the real quota, which does not
+ * follow the UTC day (production 2026-12-08: 120 accepted sends in one UTC day on the 100/day plan). Other mail stops
+ * when the ledger shows only the reserve left, so those sends stay available for activation emails.
+ */
 export function budgetAllows(budget: Budget, notificationType: string): boolean {
-  return priorityRank(notificationType) === 0 ? budget.remaining > 0 : budget.remaining > budget.reserved;
-}
-export function secondsUntilUtcMidnight(now = Date.now()): number {
-  const next = new Date(now); next.setUTCHours(24, 0, 0, 0);
-  return Math.max(60, Math.ceil((next.getTime() - now) / 1000));
+  return priorityRank(notificationType) === 0 ? true : budget.remaining > budget.reserved;
 }
 /**
  * Puts a row back in the queue for later. A claimed attempt the provider refused is not counted, and the provider
@@ -87,7 +87,7 @@ export interface DrainReport { scanned: number; sent: number; deferred: number; 
  * an expired link and any older link stops working. Rows that the immediate (signup) path may still be sending are
  * left alone.
  */
-export async function drainVerificationEmails(delivery: DrainDelivery, limit: number, budget?: Budget): Promise<DrainReport> {
+export async function drainVerificationEmails(delivery: DrainDelivery, limit: number): Promise<DrainReport> {
   const report: DrainReport = { scanned: 0, sent: 0, deferred: 0, failed: 0, skipped: 0, quotaStop: false };
   if (limit <= 0) return report;
   const due = await query<{ id: string }>(`SELECT d.id FROM uss.notification_deliveries d
@@ -96,9 +96,7 @@ export async function drainVerificationEmails(delivery: DrainDelivery, limit: nu
       AND ((d.next_attempt_at IS NOT NULL AND d.next_attempt_at<=clock_timestamp()) OR (d.next_attempt_at IS NULL AND d.queued_at<clock_timestamp()-interval '2 minutes'))
     ORDER BY COALESCE(d.next_attempt_at,d.queued_at),d.id LIMIT $2`, [VERIFICATION_TYPE, limit]);
   report.scanned = due.length;
-  let left = budget ? budget.remaining : Number.POSITIVE_INFINITY;
   for (const { id } of due) {
-    if (left <= 0) { await deferDelivery(id, secondsUntilUtcMidnight()); report.deferred++; continue; }
     const claimed = (await query<{ account_id: string; recipient: string; idempotency_key: string; attempt_count: number; claim_id: string }>(`UPDATE uss.notification_deliveries
         SET status='sending',provider=$2,attempt_count=attempt_count+1,claimed_at=clock_timestamp(),claim_id=gen_random_uuid(),
             first_attempt_at=COALESCE(first_attempt_at,clock_timestamp()),next_attempt_at=NULL
@@ -120,7 +118,7 @@ export async function drainVerificationEmails(delivery: DrainDelivery, limit: nu
     if (result.ok && /^[A-Za-z0-9_-]{1,200}$/.test(result.messageId)) {
       await query(`UPDATE uss.notification_deliveries SET status='sent',provider_message_id=$3,sent_at=clock_timestamp(),last_error_code=NULL,last_error_summary=NULL
           WHERE id=$1 AND claim_id=$2 AND status='sending'`, [id, claimed.claim_id, result.messageId]);
-      report.sent++; left--; continue;
+      report.sent++; continue;
     }
     if (!result.ok && result.deferred) {
       await deferDelivery(id, deferSeconds(result));
@@ -180,7 +178,7 @@ export async function readOutboxSummary(): Promise<OutboxSummary> {
 }
 
 /**
- * True while verification emails are being held (provider refused for quota, or today's budget is used up). The
+ * True while verification emails are being held (the provider refused for quota and the wait is not over). The
  * signup screen for an already-registered email shows the same "on its way" or "sent" message a new signup would
  * get right now, so the result never reveals whether an address has an account.
  */
@@ -188,5 +186,5 @@ export async function outboxIsHolding(): Promise<boolean> {
   const rows = await query<{ holding: boolean }>(`SELECT EXISTS(SELECT 1 FROM uss.notification_deliveries
       WHERE notification_type=$1 AND status='queued' AND cancelled_at IS NULL AND last_error_code=$2 AND next_attempt_at>clock_timestamp()) holding`,
     [VERIFICATION_TYPE, DEFERRED_CODE]);
-  return rows[0]?.holding === true || !budgetAllows(await readBudget(), VERIFICATION_TYPE);
+  return rows[0]?.holding === true;
 }
