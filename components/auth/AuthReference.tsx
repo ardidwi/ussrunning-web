@@ -39,6 +39,16 @@ export default function AuthReference({
       if (scenario === "verified-pending" && operation === "verify") return { state: "verified", accountStatus: "pending_verification" };
       if (scenario === "verified-unknown" && operation === "verify") return { state: "verified", accountStatus: "unknown" };
       if (scenario === "delivery-unavailable" && operation === "register") return { state: "verification_required", email: input.email, verificationError: "EMAIL_NOT_CONFIGURED" };
+      // Activation email states (owner copy 2026-12-08): waiting in the outbox, sent now (10-minute countdown),
+      // or the member's daily limit. Sign-in of an unactivated account shows the same states.
+      const emailStates = { "email-waiting": "waiting", "email-sent": "sent", "email-limited": "limited" } as const;
+      if (scenario in emailStates) {
+        const emailStatus = emailStates[scenario as keyof typeof emailStates];
+        const retryAfterSeconds = emailStatus === "sent" ? 600 : undefined;
+        if (operation === "register" || operation === "login")
+          return { state: "verification_required", email: input.email, verificationMode: "link", emailStatus, retryAfterSeconds };
+        if (operation === "resend") return { state: "resend_sent", emailStatus, retryAfterSeconds };
+      }
       if (
         scenario !== "success" &&
         scenario !== "cooldown" &&
@@ -46,7 +56,8 @@ export default function AuthReference({
         scenario !== "code" &&
         scenario !== "already" &&
         scenario !== "signin" &&
-        scenario !== "session"
+        scenario !== "session" &&
+        !scenario.startsWith("email-")
       )
         return {
           state: "error",
