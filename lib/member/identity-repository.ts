@@ -1,5 +1,5 @@
 import "server-only";
-import { getSql } from "@/lib/db";
+import { getSql, query } from "@/lib/db";
 import { rolesForPermission, type Permission } from "@/lib/authz/permissions";
 import type { AccountStatus } from "@/lib/db/types";
 
@@ -31,19 +31,38 @@ const avatarDecision = `CASE WHEN NOT EXISTS (SELECT 1 FROM authority) THEN 'INS
     THEN 'AVATAR_CONFLICT'
   WHEN NOT uss.member_privacy_acknowledged($1) THEN 'PRIVACY_CONSENT_REQUIRED'`;
 
+// Quota: at most six avatar attempts per member per rolling hour. An attempt counts once reserved, unless the server
+// released it because storage failed (releaseAvatarReservation); user-side failures and stored uploads keep counting.
 export function reserveAvatarUpload(actor: string, expectedVersion: string) {
-  return transaction<{code: string}>(actor, "media.upload.self", `
+  return transaction<{code: string; request_id: string | null}>(actor, "media.upload.self", `
     WITH authority AS (${authority}), decision AS MATERIALIZED (
       SELECT ${avatarDecision}
-        WHEN (SELECT count(*) FROM uss.audit_logs WHERE actor_account_id=$1
-          AND action='member.avatar.requested' AND created_at>statement_timestamp()-interval '1 hour'
-          AND created_at>clock_timestamp()-interval '1 hour')>=6
+        WHEN (SELECT count(*) FROM uss.audit_logs r WHERE r.actor_account_id=$1
+          AND r.action='member.avatar.requested' AND r.created_at>statement_timestamp()-interval '1 hour'
+          AND r.created_at>clock_timestamp()-interval '1 hour'
+          AND NOT EXISTS (SELECT 1 FROM uss.audit_logs x WHERE x.actor_account_id=$1
+            AND x.action='member.avatar.request_released' AND x.created_at>=r.created_at
+            AND x.change_summary->>'requestId'=r.id::text))>=6
           THEN 'IDENTITY_RATE_LIMITED'
         ELSE 'OK' END AS code
     ), audit AS (
       INSERT INTO uss.audit_logs(actor_account_id,action,entity_type,entity_id,change_summary)
       SELECT $1,'member.avatar.requested','member_profile',$1,'{}' FROM decision WHERE code='OK'
-    ) SELECT code FROM decision`, [expectedVersion]);
+      RETURNING id
+    ) SELECT code,(SELECT id FROM audit) AS request_id FROM decision`, [expectedVersion]);
+}
+
+/** Returns a reservation to the quota after a server-side storage failure. Audited; idempotent per reservation. */
+export async function releaseAvatarReservation(actor: string, requestId: string, reason: "storage_unavailable") {
+  const rows = await query<{ id: string }>(`
+    INSERT INTO uss.audit_logs(actor_account_id,action,entity_type,entity_id,change_summary)
+    SELECT $1,'member.avatar.request_released','member_profile',$1,jsonb_build_object('requestId',r.id,'reason',$3::text)
+    FROM uss.audit_logs r WHERE r.id=$2::uuid AND r.actor_account_id=$1 AND r.action='member.avatar.requested'
+      AND NOT EXISTS (SELECT 1 FROM uss.audit_logs x WHERE x.actor_account_id=$1
+        AND x.action='member.avatar.request_released' AND x.created_at>=r.created_at
+        AND x.change_summary->>'requestId'=r.id::text)
+    RETURNING id`, [actor, requestId, reason]);
+  return rows.length === 1;
 }
 
 export function attachAvatar(actor: string, expectedVersion: string, asset: PrivateAvatarRecord & { bytes: number; checksum: string }) {

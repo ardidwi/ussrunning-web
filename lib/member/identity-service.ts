@@ -8,7 +8,9 @@ import type { StorageProvider } from "@/lib/media/storage/storage-provider";
 import { avatarStorage, signedAvatar } from "./avatar-storage";
 import { memberBarcode } from "./barcode-contract";
 import { parseMemberIdInput } from "./member-id-contract";
-import { attachAvatar, findMemberByBarcode, findMemberByNumber, reserveAvatarUpload, reviewAvatar as saveReview } from "./identity-repository";
+import {
+  attachAvatar, findMemberByBarcode, findMemberByNumber, releaseAvatarReservation, reserveAvatarUpload, reviewAvatar as saveReview,
+} from "./identity-repository";
 import { AVATAR_EDGE, AVATAR_MAX_BYTES, AVATAR_MIMES, type IdentityCode, type IdentityResult, type MembershipLookup } from "./identity-types";
 import { logEvent } from "@/lib/observability/logger";
 
@@ -57,13 +59,20 @@ export function createMemberIdentityService(storage: StorageProvider) {
       if (!(file instanceof File) || typeof version !== "string" || !/^[0-9a-f]{64}$/.test(version)) {
         throw new IdentityError("AVATAR_INVALID");
       }
-      check((await reserveAvatarUpload(account.id, version))?.code, 3600);
+      const reservation = await reserveAvatarUpload(account.id, version);
+      check(reservation?.code, 3600);
       const bytes = await normalizeAvatar(file);
       const id = randomUUID(), storageKey = `member-avatars/${id}.webp`;
       try {
         await storage.put(storageKey, bytes, "image/webp", "private");
       } catch (error) {
         logEvent("error", "storage.failure", { operation: "put_member_avatar", provider: storage.id, cause: error });
+        // A server-side storage failure is not the member's attempt: give the reservation back to the quota.
+        try {
+          if (reservation.request_id) await releaseAvatarReservation(account.id, reservation.request_id, "storage_unavailable");
+        } catch (releaseError) {
+          logEvent("error", "identity.failure", { operation: "release_avatar_reservation", cause: releaseError });
+        }
         throw new IdentityError("AVATAR_UNAVAILABLE");
       }
       const asset = {

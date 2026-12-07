@@ -146,17 +146,59 @@ test("invalid, misleading, oversized and undersized images do not pass normaliza
   }
 });
 
-test("failed storage leaves profile unchanged and invalid uploads consume a bounded quota", async () => {
+test("server-side storage failures release their quota reservation; user-side failures still count", async () => {
   const member = await fixture();
   actAs(member);
   const unavailable = createMemberIdentityService({ ...storage, put: async () => { throw Error("storage failure"); } });
   const valid = await payload(await fixtureImage());
-  assert.equal((await identityResult(() => unavailable.uploadOwnAvatar(valid))).code, "AVATAR_UNAVAILABLE");
-  const invalid = await payload(new Uint8Array([1, 2, 3]));
-  for (let i = 0; i < 5; i++) assert.equal((await identityResult(() => identity.uploadOwnAvatar(invalid))).code, "AVATAR_INVALID");
-  assert.equal((await identityResult(() => identity.uploadOwnAvatar(valid))).code, "IDENTITY_RATE_LIMITED");
+  // More storage failures than the hourly quota allows: none of them may lock the member out.
+  for (let i = 0; i < 7; i++) assert.equal((await identityResult(() => unavailable.uploadOwnAvatar(valid))).code, "AVATAR_UNAVAILABLE");
+  const audit = await query(`SELECT id,action,change_summary FROM uss.audit_logs
+    WHERE actor_account_id=$1 AND action LIKE 'member.avatar.%' ORDER BY created_at,action`, [member.id]);
+  const requested = audit.filter(row => row.action === "member.avatar.requested");
+  const released = audit.filter(row => row.action === "member.avatar.request_released");
+  assert.equal(requested.length, 7);
+  assert.equal(released.length, 7);
+  assert.deepEqual(released.map(row => row.change_summary.requestId).sort(), requested.map(row => row.id).sort());
+  assert.ok(released.every(row => row.change_summary.reason === "storage_unavailable"));
   assert.equal((await avatarRecord(member.id)).id, null);
   assert.equal((await getOwnMemberCardPresentation()).code, "PROFILE_INCOMPLETE");
+  // User-side failures keep consuming the bounded quota.
+  const invalid = await payload(new Uint8Array([1, 2, 3]));
+  for (let i = 0; i < 6; i++) assert.equal((await identityResult(() => identity.uploadOwnAvatar(invalid))).code, "AVATAR_INVALID");
+  const limited = await identityResult(() => identity.uploadOwnAvatar(valid));
+  assert.equal(limited.code, "IDENTITY_RATE_LIMITED");
+  assert.equal(limited.retryAfterSeconds, 3600);
+  assert.equal((await avatarRecord(member.id)).id, null);
+});
+
+test("attempts that reached storage keep counting toward the quota", async () => {
+  const member = await fixture();
+  actAs(member);
+  const image = await fixtureImage();
+  for (let i = 0; i < 6; i++) {
+    const upload = await payload(image);
+    assert.equal((await identityResult(() => identity.uploadOwnAvatar(upload))).ok, true);
+  }
+  const seventh = await payload(image);
+  assert.equal((await identityResult(() => identity.uploadOwnAvatar(seventh))).code, "IDENTITY_RATE_LIMITED");
+  const [{ n }] = await query(`SELECT count(*)::int AS n FROM uss.audit_logs
+    WHERE actor_account_id=$1 AND action='member.avatar.request_released'`, [member.id]);
+  assert.equal(n, 0);
+});
+
+test("a quota release is idempotent and only applies to the actor's own reservation", async () => {
+  const { releaseAvatarReservation } = load("lib/member/identity-repository.ts");
+  const owner = await fixture(), other = await fixture();
+  const [{ id: requestId }] = await query(`INSERT INTO uss.audit_logs(actor_account_id,action,entity_type,entity_id)
+    VALUES($1,'member.avatar.requested','member_profile',$1) RETURNING id`, [owner.id]);
+  assert.equal(await releaseAvatarReservation(other.id, requestId, "storage_unavailable"), false);
+  assert.equal(await releaseAvatarReservation(owner.id, randomUUID(), "storage_unavailable"), false);
+  assert.equal(await releaseAvatarReservation(owner.id, requestId, "storage_unavailable"), true);
+  assert.equal(await releaseAvatarReservation(owner.id, requestId, "storage_unavailable"), false);
+  const [{ n }] = await query(`SELECT count(*)::int AS n FROM uss.audit_logs
+    WHERE action='member.avatar.request_released' AND change_summary->>'requestId'=$1`, [requestId]);
+  assert.equal(n, 1);
 });
 
 test("staff moderation requires a reason, protects stale replacements and disables member entry points", async () => {
