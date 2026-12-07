@@ -17,7 +17,7 @@ test("join validates credentials before showing the verification state", async (
   await page.getByRole("checkbox").check();
   await account.click();
 
-  await expect(page.getByRole("heading", { name: "Verify your email." })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "CHECK YOUR INBOX." })).toBeVisible();
   await expect(page.getByTestId("auth-calls")).toHaveText("Requests: 1");
 });
 
