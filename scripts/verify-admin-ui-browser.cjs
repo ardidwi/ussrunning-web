@@ -116,9 +116,14 @@ async function checkTargets(page, label) {
       // Mobile navigation exposes the new modules.
       if (width < 768) {
         const page = await open(browser, "overview", width);
-        await page.getByRole("button", { name: "Menu" }).click();
+        // Control Room: collapsible groups replace the former mobile menu dialog.
+        const nav = page.getByRole("navigation", { name: "CMS navigation" });
+        for (const group of ["Events", "Members", "System"]) {
+          const toggle = nav.getByRole("button", { name: new RegExp(`^${group}`) });
+          if ((await toggle.getAttribute("aria-expanded")) !== "true") await toggle.click();
+        }
         for (const name of ["Members", "Photo review", "Roles", "Event check-in", "Participants", "Notifications", "Data requests"])
-          await page.getByRole("dialog").getByRole("link", { name: new RegExp(name) }).waitFor();
+          await nav.getByRole("link", { name: new RegExp(`^${name}`) }).first().waitFor();
         cases.push(`mobile-nav@${width}`);
         await page.close();
       }

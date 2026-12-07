@@ -93,29 +93,37 @@ test("active member overview: Member Card, next run with pass, real attendance, 
   await expect(page.getByRole("heading", { name: "SETTINGS.", exact: true })).toBeVisible();
   // A member is never shown admin modules.
   await page.goto("/admin?module=overview");
-  await expect(page.getByText("Event operations")).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Needs attention" })).toHaveCount(0);
+  await expect(page.getByRole("navigation", { name: "CMS navigation" })).toHaveCount(0);
 });
 
-test("admin overview shows operations with real counts but no governance", async ({ context, page }) => {
+test("admin overview shows upcoming events with real counts but no Super Admin entry points", async ({ context, page }) => {
   await signIn(context, "admin");
   await page.goto("/admin?module=overview");
-  const ops = page.locator("section", { has: page.getByRole("heading", { name: "Event operations" }) });
-  const saturday = ops.locator("li", { hasText: "Saturday Long Run: Senayan Loop" });
+  const events = page.locator("section", { has: page.getByRole("heading", { name: "Upcoming events", exact: true }) });
+  const saturday = events.locator("li", { hasText: "Saturday Long Run: Senayan Loop" });
   await expect(saturday).toBeVisible();
   await expect(saturday.getByText("10 / 40")).toBeVisible();
-  await expect(page.getByRole("link", { name: /Event check-in \(Event Pass\)/ })).toBeVisible();
-  await expect(page.getByRole("link", { name: /Scan member \(Member Card\)/ })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Governance (Super Admin)" })).toHaveCount(0);
-  await expect(page.getByRole("heading", { name: "Data requests" })).toHaveCount(0);
+  await expect(saturday.getByRole("link", { name: /Event check-in/ })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Scan member card" })).toHaveAttribute("href", "/admin?module=member-scanner");
+  const nav = page.getByRole("navigation", { name: "CMS navigation" });
+  await expect(nav.getByRole("link", { name: /Roles & access|Data requests|Settings & health/ })).toHaveCount(0);
 });
 
-test("super admin overview adds governance, settings and system health entry points", async ({ context, page }) => {
+test("super admin navigation adds roles, audit, data requests and settings & health", async ({ context, page }) => {
   await signIn(context, "super_admin");
   await page.goto("/admin?module=overview");
-  const governance = page.locator("section", { has: page.getByRole("heading", { name: "Governance (Super Admin)" }) });
-  for (const name of ["Accounts", "Roles", "Audit history", "Data requests", "System settings", "System health"]) {
-    await expect(governance.getByRole("link", { name: new RegExp(name) })).toBeVisible();
+  const nav = page.getByRole("navigation", { name: "CMS navigation" });
+  for (const [name, href] of [
+    ["Members", "/admin?module=members"],
+    ["Roles & access", "/admin?module=roles"],
+    ["Audit history", "/admin?module=activity"],
+    ["Data requests", "/admin?module=data-rights"],
+    ["Settings & health", "/admin?module=settings"],
+  ]) {
+    await expect(nav.getByRole("link", { name: new RegExp(`^${name}`) })).toHaveAttribute("href", href);
   }
+  await expect(page.getByRole("heading", { name: /Governance/ })).toHaveCount(0);
 });
 
 test("system health is read-only, honest and discloses no configuration values", async ({ context, page }) => {
