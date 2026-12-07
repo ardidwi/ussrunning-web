@@ -19,7 +19,7 @@ function outcome(result: VerificationResult, deliveryId?: string | null): Verifi
  * only when no link from the last TTL exists. Issuing invalidates older links, so this keeps a link the member already
  * received working. The SQL function returns VERIFICATION_RESEND_COOLDOWN in that case.
  */
-export async function issueEmailVerification(accountId: string, { onlyWithoutLiveLink = false } = {}): Promise<VerificationResult> {
+export async function issueEmailVerification(accountId: string, { onlyWithoutLiveLink = false, returnTo }: { onlyWithoutLiveLink?: boolean; returnTo?: string } = {}): Promise<VerificationResult> {
   try {
     const config = getEmailConfig();
     const token = createVerificationProof();
@@ -32,7 +32,7 @@ export async function issueEmailVerification(accountId: string, { onlyWithoutLiv
     if (!row) return outcome({ ok: false, code: "VERIFICATION_UNAVAILABLE" });
     if (row.code !== "VERIFICATION_ISSUED") return outcome({ ok: row.code === "ACCOUNT_ALREADY_ACTIVE", code: row.code, ...(row.retry_after_seconds ? { retryAfterSeconds: row.retry_after_seconds } : {}) });
     if (!row.delivery_id || !row.recipient) return outcome({ ok: false, code: "VERIFICATION_UNAVAILABLE" });
-    const delivery = await sendTransactionalEmail(row.delivery_id, row.recipient, verificationEmail(verificationUrl(config.baseUrl, token), config.ttlSeconds / 60), config.from, createResendProvider(config.apiKey, config.timeoutMs));
+    const delivery = await sendTransactionalEmail(row.delivery_id, row.recipient, verificationEmail(verificationUrl(config.baseUrl, token, returnTo), config.ttlSeconds / 60), config.from, createResendProvider(config.apiKey, config.timeoutMs));
     // retryAfterSeconds = the normal resend cooldown, so the verify screen can show "Resend in Xs" straight away.
     return outcome(delivery.ok ? { ok: true, code: "VERIFICATION_ISSUED", retryAfterSeconds: config.cooldownSeconds } : delivery, row.delivery_id);
   } catch (error) { return outcome({ ok: false, code: error instanceof EmailConfigError ? "EMAIL_NOT_CONFIGURED" : "VERIFICATION_UNAVAILABLE" }); }
