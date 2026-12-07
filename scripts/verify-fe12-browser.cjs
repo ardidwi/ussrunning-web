@@ -12,7 +12,23 @@ async function lifecycle(page,scenario,label,result){await open(page,scenario);a
 for(const width of [320,375,768,1024,1366,1920])for(const flow of ['list','edit','create','preview'])await caseOf(`${flow} at ${width}px`,async()=>{await page.setViewportSize({width,height:768});await open(page,'draft',flow);await noOverflow(page);check(await page.getByRole('heading',{level:1}).count()>0,'heading visible');if(flow==='edit'&&width===320)check(await page.locator('.uss-event-editor button').evaluateAll(nodes=>nodes.every(el=>{const r=el.getBoundingClientRect();return !r.width||r.width>=44&&r.height>=44;})),'44px editing touch targets');if(width===320&&flow==='edit')await page.screenshot({path:path.join(images,'editor-320.png'),fullPage:true,caret:'initial'});if(width===1366&&flow==='list')await page.screenshot({path:path.join(images,'list-1366.png'),fullPage:true,caret:'initial'});});
 await caseOf('short screen and 200% zoom',async()=>{await page.setViewportSize({width:1280,height:480});await open(page);await page.evaluate(()=>document.documentElement.style.zoom='2');await noOverflow(page);await page.getByRole('button',{name:'Save changes',exact:true}).scrollIntoViewIfNeeded();check(await page.getByRole('button',{name:'Save changes',exact:true}).isVisible(),'actions reachable');await page.evaluate(()=>document.documentElement.style.zoom='1');});
 await page.setViewportSize({width:1366,height:900});
-await caseOf('list lifecycle/type filters and bounded cursor',async()=>{await open(page,'pagination','list');check(await page.getByRole('link',{name:'Next page'}).getAttribute('href').then(x=>x.includes('cursor=fictional-cursor')),'opaque cursor');await page.getByLabel('Lifecycle',{exact:true}).selectOption('registration_open');await page.getByLabel('Event type code',{exact:true}).fill('community-run');await page.getByRole('button',{name:'Apply filters'}).click();await page.waitForURL(/module=events.*status=registration_open/);check(page.url().includes('eventType=community-run'),'backend filter query');});
+await caseOf('list lifecycle/type filters and bounded cursor', async () => {
+  await open(page, 'pagination', 'list');
+  const nextPage = await page.getByRole('link', { name: 'Next page' }).getAttribute('href');
+  check(nextPage.includes('cursor=fictional-cursor'), 'opaque cursor');
+  await page.getByLabel('Status', { exact: true }).selectOption('registration_open');
+  await page.getByLabel('Event type', { exact: true }).fill('community-run');
+  const [request] = await Promise.all([
+    page.waitForRequest(request =>
+      request.isNavigationRequest() && request.method() === 'GET' &&
+      new URL(request.url()).pathname === '/admin'),
+    page.getByRole('button', { name: 'Apply filters' }).click(),
+  ]);
+  const query = new URL(request.url()).searchParams;
+  check(query.get('module') === 'events', 'Events filter target');
+  check(query.get('status') === 'registration_open', 'status filter query');
+  check(query.get('eventType') === 'community-run', 'event type filter query');
+});
 for(const scenario of ['empty','forbidden','unavailable','unauthenticated','suspended'])await caseOf(`${scenario} controlled state`,async()=>{await open(page,scenario,'list');check(await page.getByRole('heading').count()>0,'controlled feedback');await noOverflow(page);});
 await caseOf('create empty fields and stable errors',async()=>{await open(page,'draft','create');const before=await page.getByLabel(/^Event title/).evaluate(el=>el.getBoundingClientRect().top+scrollY);await page.getByRole('button',{name:'Create draft',exact:true}).click();check(await page.getByText('Review the highlighted Event details.').isVisible(),'inline validation');const after=await page.getByLabel(/^Event title/).evaluate(el=>el.getBoundingClientRect().top+scrollY);check(Math.abs(before-after)<1,'field position stable');});
 await caseOf('create double-submit protection and server transition',async()=>{await open(page,'draft','create');await page.getByLabel(/^Event title/).fill('Fictional new Event');await page.getByLabel(/^Public URL slug/).fill('new-city-run');await page.getByLabel(/^Start date and time/).fill('2026-11-08T06:00:00+07:00');await page.getByRole('button',{name:'Create draft',exact:true}).evaluate(el=>{el.click();el.click();});await page.getByTestId('event-request-count').filter({hasText:'1'}).waitFor();check(await page.locator('.uss-event-editor button[type=submit]').isDisabled(),'pending control disabled');check(await page.getByTestId('event-request-count').textContent()==='Fictional create requests: 1','one request');await page.waitForURL(/module=events&view=edit/);check(page.url().includes('id='),'server-issued ID route');});
