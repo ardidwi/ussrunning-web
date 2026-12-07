@@ -29,7 +29,7 @@ export function safeReturnPath(value: unknown): string {
 
 /** Only canonical public event detail routes may survive membership setup or email delivery. */
 export function eventReturnPath(value: unknown): string | undefined {
-  if (typeof value !== "string" || value.length > 126) return undefined;
+  if (typeof value !== "string" || value.length > 126 || value.trim() !== value) return undefined;
   return /^\/runs\/[a-z0-9]+(?:-[a-z0-9]+)*$/.test(value) ? value : undefined;
 }
 
