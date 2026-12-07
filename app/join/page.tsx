@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { eventReturnPath } from "@/lib/auth/return-path";
 import JoinForm from "@/components/JoinForm";
 import { getClientAuthPolicy } from "@/lib/auth/policy";
 import type { Metadata } from "next";
@@ -10,7 +11,8 @@ export const metadata: Metadata = pageMetadata({
   description: "Create your free USS ID: one permanent USS Member ID, a personal member barcode and a profile photo for community runs in Jakarta.",
 });
 
-export default function JoinPage() {
+export default async function JoinPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  const returnTo = eventReturnPath((await searchParams).returnTo);
   return (
     <main className="join-shell join-shell-v4">
       <section className="join-intro join-intro-v4">
@@ -60,7 +62,7 @@ export default function JoinPage() {
             <span>MEMBERSHIP / ACCOUNT</span>
           </div>
 
-          <JoinForm policy={getClientAuthPolicy()} />
+          <JoinForm policy={getClientAuthPolicy()} returnTo={returnTo} />
         </div>
       </section>
     </main>
