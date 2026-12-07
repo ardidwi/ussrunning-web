@@ -2,6 +2,7 @@
 
 import { useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
+import { eventReturnPath } from "@/lib/auth/return-path";
 import { useRouter } from "next/navigation";
 import { Button, Checkbox } from "@/components/ui";
 import { profileIssueLabels } from "@/lib/member/contract";
@@ -12,8 +13,9 @@ import { updateOwnMemberProfile } from "@/lib/member/profile-actions";
  * have no privacy acknowledgment, which uss.member_profile_missing now reports as `privacyConsent`. This step
  * records it through the existing audited owner path (member.privacy_consent.accepted); nothing is pre-ticked.
  */
-export function OnboardingPrivacy({ version, update = updateOwnMemberProfile }: {
+export function OnboardingPrivacy({ version, update = updateOwnMemberProfile, completionHref }: {
   version: string;
+  completionHref?: string;
   update?: typeof updateOwnMemberProfile;
 }) {
   const router = useRouter();
@@ -40,7 +42,7 @@ export function OnboardingPrivacy({ version, update = updateOwnMemberProfile }: 
         return;
       }
       if (result.data.completion.missingFields.length) router.refresh();
-      else router.replace("/dashboard/member-card");
+      else router.replace(eventReturnPath(completionHref) ?? "/dashboard/member-card");
     } catch {
       setError("Your acknowledgment could not be saved. Try again.");
     } finally {
