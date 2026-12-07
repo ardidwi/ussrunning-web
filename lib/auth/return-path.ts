@@ -26,3 +26,14 @@ export function safeReturnPath(value: unknown): string {
     return "/dashboard";
   return url.pathname + url.search + url.hash;
 }
+
+/** Only canonical public event detail routes may survive membership setup or email delivery. */
+export function eventReturnPath(value: unknown): string | undefined {
+  if (typeof value !== "string" || value.length > 126) return undefined;
+  return /^\/runs\/[a-z0-9]+(?:-[a-z0-9]+)*$/.test(value) ? value : undefined;
+}
+
+export function onboardingHref(value: unknown): string {
+  const event = eventReturnPath(value);
+  return event ? "/dashboard/onboarding?returnTo=" + encodeURIComponent(event) : "/dashboard/onboarding";
+}
