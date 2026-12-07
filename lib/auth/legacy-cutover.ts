@@ -19,7 +19,7 @@ export function isReservedProviderIdentity(providerUserId: string, reserved: Rea
 export async function assertIdentityCutoverSafe(providerUserId: string, reserved: ReadonlySet<string> = RESERVED_PROVIDER_IDENTITY_HASHES) {
   const existing = await query<{ id: string }>("SELECT id FROM uss.accounts WHERE auth_provider_user_id=$1", [providerUserId]);
   if (existing.length) return;
-  if (isReservedProviderIdentity(providerUserId, reserved)) throw new AccountError("ACCOUNT_NOT_PROVISIONED");
+  if (isReservedProviderIdentity(providerUserId, reserved)) throw new AccountError("MEMBERSHIP_SETUP_PENDING");
   const table = await query<{ present: string | null }>("SELECT to_regclass('public.user_profiles')::text AS present");
   if (table[0]?.present) {
     const legacy = await query<{ found: boolean }>("SELECT EXISTS(SELECT 1 FROM public.user_profiles WHERE auth_user_id::text=$1) AS found", [providerUserId]);

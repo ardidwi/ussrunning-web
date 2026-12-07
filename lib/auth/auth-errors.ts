@@ -4,6 +4,7 @@ export const authMessages = {
     "We couldn't sign you in. Check your email and password and try again.",
   ACCOUNT_NOT_PROVISIONED:
     "This email is linked to an earlier USS account that hasn't been moved yet. Contact USS to restore it.",
+  MEMBERSHIP_SETUP_PENDING: "We're setting up your membership. USS will email you.",
   EMAIL_NOT_VERIFIED: "Verify your email before signing in to USS Running.",
   VERIFICATION_EXPIRED:
     "This verification link or code has expired. Request a new email to continue.",

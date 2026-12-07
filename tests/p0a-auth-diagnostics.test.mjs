@@ -7,7 +7,7 @@ import {loader} from './frontend-loader.mjs';
 const events=[];
 const logger={logEvent:(level,event,context)=>events.push({level,event,context})};
 const mocks={'./server':{},'./cutover-account':{},'./verification-actions':{},'./email-verification':{},'@/lib/observability/logger':logger};
-const {executeAuthFlow}=loader(mocks)('lib/auth/flow-service.ts');
+const {executeAuthFlow,failureDiagnostic}=loader(mocks)('lib/auth/flow-service.ts');
 const {redactLogValue}=loader({})('lib/observability/redact.ts');
 const pending={id:'server-id',email:'member@example.test',status:'pending_verification',emailVerifiedAt:null,memberId:'m',barcodeValue:'b'};
 function deps(extra={}){return {configured:()=>true,login:async()=>({data:{user:{id:'provider'}}}),signup:async()=>({data:{user:{id:'provider'},token:'session'}}),account:async()=>pending,consent:async()=>{},resend:async()=>({ok:true,code:'VERIFICATION_ISSUED'}),verify:async()=>({ok:true,code:'VERIFICATION_SUCCESS'}),forgot:async()=>({data:{status:true}}),reset:async()=>({data:{status:true}}),...extra};}
@@ -75,11 +75,58 @@ test('reserved provider identity is never auto-provisioned; once its account exi
   const reserved=new Set([createHash('sha256').update('reserved-provider').digest('hex')]);
   let accountRows=[];const seen=[];
   const {assertIdentityCutoverSafe,isReservedProviderIdentity,RESERVED_PROVIDER_IDENTITY_HASHES}=loader({'@/lib/db':{query:async text=>{seen.push(text);return text.includes('uss.accounts')?accountRows:text.includes('to_regclass')?[{present:null}]:[];}}})('lib/auth/legacy-cutover.ts');
-  await assert.rejects(assertIdentityCutoverSafe('reserved-provider',reserved),e=>e.code==='ACCOUNT_NOT_PROVISIONED');
+  await assert.rejects(assertIdentityCutoverSafe('reserved-provider',reserved),e=>e.code==='MEMBERSHIP_SETUP_PENDING');
   await assertIdentityCutoverSafe('someone-else',reserved);
   accountRows=[{id:'created-by-maintenance'}];
   await assertIdentityCutoverSafe('reserved-provider',reserved);
   assert.equal(isReservedProviderIdentity('reserved-provider',new Set()),false);
   assert.ok(RESERVED_PROVIDER_IDENTITY_HASHES instanceof Set);
   for(const value of RESERVED_PROVIDER_IDENTITY_HASHES)assert.match(value,/^[0-9a-f]{64}$/);
+});
+
+// P0a hotfix: production UNKNOWN_ERROR lines carried no origin. Every UNKNOWN_ERROR now has a diagnostic (path, raw code
+// shape, HTTP status) that runAuthOperation logs on the same auth.failure line as the requestId.
+test('unmapped provider codes on signup and login yield UNKNOWN_ERROR with the raw code, path and status attached',async()=>{
+  for(const [operation,values,extra,path] of [
+    ['register',registration,{signup:async()=>({error:{code:'PASSWORD_COMPROMISED',status:400,message:'pwned'}})},'provider_signup'],
+    ['register',registration,{signup:async()=>({error:{code:'INVALID_ORIGIN',status:403}})},'provider_signup'],
+    ['login',credentials,{login:async()=>({error:{code:'FAILED_TO_GET_SESSION',status:500}})},'provider_login'],
+  ]){
+    const result=await executeAuthFlow(operation,form(values),undefined,deps(extra));
+    assert.deepEqual(result,{state:'error',code:'UNKNOWN_ERROR'});
+    const d=failureDiagnostic(result);
+    assert.equal(d.path,path);assert.equal(d.rawCodeType,'string');assert.match(d.rawCode,/^[A-Z_]+$/);assert.equal(typeof d.status,'number');
+  }
+});
+test('a non-identifier provider code (message-like, may hold an email) is reduced to kind and length; non-strings to type',async()=>{
+  const text=await executeAuthFlow('register',form(registration),undefined,deps({signup:async()=>({error:{code:'user member@example.test exists',status:422}})}));
+  assert.equal(text.code,'UNKNOWN_ERROR');
+  assert.deepEqual(failureDiagnostic(text),{path:'provider_signup',rawCodeType:'string',rawCode:'non-identifier(len=31)',status:422});
+  const numeric=await executeAuthFlow('login',form(credentials),undefined,deps({login:async()=>({error:{code:1234,status:400}})}));
+  assert.deepEqual(failureDiagnostic(numeric),{path:'provider_login',rawCodeType:'number',rawCode:'1234',status:400});
+  const object=await executeAuthFlow('login',form(credentials),undefined,deps({login:async()=>({error:{code:{nested:true},status:400}})}));
+  assert.deepEqual(failureDiagnostic(object),{path:'provider_login',rawCodeType:'object',status:400});
+});
+test('mapped provider results are unchanged; a missing code is AUTH_UNAVAILABLE with its status; 429 stays RATE_LIMITED',async()=>{
+  const wrong=await executeAuthFlow('login',form(credentials),undefined,deps({login:async()=>({error:{code:'INVALID_EMAIL_OR_PASSWORD',status:401}})}));
+  assert.deepEqual(wrong,{state:'error',code:'INVALID_CREDENTIALS'});
+  const missing=await executeAuthFlow('login',form(credentials),undefined,deps({login:async()=>({error:{status:502}})}));
+  assert.deepEqual(missing,{state:'error',code:'AUTH_UNAVAILABLE'});assert.deepEqual(failureDiagnostic(missing),{path:'provider_login',rawCodeType:'undefined',status:502});
+  const limited=await executeAuthFlow('register',form(registration),undefined,deps({signup:async()=>({error:{code:'X',status:429}})}));
+  assert.equal(limited.code,'RATE_LIMITED');
+});
+test('an unknown thrown code (SQLSTATE) is located by exception path; the reserved identity gets the neutral setup message',async()=>{
+  const result=await executeAuthFlow('register',form(registration),undefined,deps({account:async()=>{throw sqlError();}}));
+  assert.deepEqual(failureDiagnostic(result),{path:'exception:account',rawCodeType:'string',rawCode:'42501'});
+  const pendingSetup=await executeAuthFlow('login',form(credentials),undefined,deps({account:async()=>{throw Object.assign(new Error('MEMBERSHIP_SETUP_PENDING'),{name:'AccountError',code:'MEMBERSHIP_SETUP_PENDING'});}}));
+  assert.deepEqual(pendingSetup,{state:'error',code:'MEMBERSHIP_SETUP_PENDING'});
+  const {authMessages}=loader({})('lib/auth/auth-errors.ts');
+  assert.equal(authMessages.MEMBERSHIP_SETUP_PENDING,"We're setting up your membership. USS will email you.");
+});
+test('auth.failure carries the diagnostic through redaction without PII',async()=>{
+  const result=await executeAuthFlow('register',form(registration),undefined,deps({signup:async()=>({error:{code:'PASSWORD_TOO_SHORT',status:400}})}));
+  const line=JSON.stringify(redactLogValue({operation:'register',code:result.code,diagnostic:failureDiagnostic(result)}));
+  assert.match(line,/"path":"provider_signup"/);assert.match(line,/"rawCode":"PASSWORD_TOO_SHORT"/);assert.match(line,/"status":400/);
+  const source=(await import('node:fs')).readFileSync('lib/auth/flow-actions.ts','utf8');
+  assert.ok(source.includes('failureDiagnostic(result)'));assert.ok(source.includes('diagnostic ? { diagnostic }'));
 });

@@ -1,7 +1,7 @@
 "use server";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { executeAuthFlow } from "./flow-service";
+import { executeAuthFlow, failureDiagnostic } from "./flow-service";
 import { getAuth, isAuthConfigured } from "./server";
 import type { AuthOperation, AuthResult } from "./contract";
 import { logEvent } from "@/lib/observability/logger";
@@ -12,7 +12,9 @@ export async function runAuthOperation(operation: AuthOperation, input: FormData
   const result = await executeAuthFlow(operation, input, returnTo);
   if (result.state === "error" && !quietFailures.has(result.code)) {
     const { requestId } = await currentRequestContext();
-    logEvent(["AUTH_UNAVAILABLE", "UNKNOWN_ERROR"].includes(result.code) ? "error" : "warn", "auth.failure", { operation, code: result.code }, requestId);
+    // P0a hotfix: the failure's origin (path, raw code shape, HTTP status) rides on the same line as the requestId.
+    const diagnostic = failureDiagnostic(result);
+    logEvent(["AUTH_UNAVAILABLE", "UNKNOWN_ERROR"].includes(result.code) ? "error" : "warn", "auth.failure", { operation, code: result.code, ...(diagnostic ? { diagnostic } : {}) }, requestId);
   }
   if (["signed_in","verified","already_verified","password_reset"].includes(result.state)) revalidatePath("/dashboard", "layout");
   return result;

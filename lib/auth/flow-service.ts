@@ -56,12 +56,35 @@ const production: AuthFlowDependencies = {
   },
 };
 const keys: Record<AuthOperation, readonly string[]> = { login: ["email","password"], register: ["email","password","confirmPassword","fullName","consent"], verify: ["token"], resend: [], forgot: ["email"], reset: ["password","confirmPassword","token"] };
-function fail(code: unknown, reset = false): AuthResult {
+/**
+ * P0a hotfix: where a failure came from, attached to the result (not logged here) so runAuthOperation can put it on
+ * the same `auth.failure` line as the requestId. rawCode is kept only when it is identifier-shaped; any other
+ * string (which could be a provider message containing personal data) is reduced to its kind and length.
+ */
+export type FailureDiagnostic = { path: string; rawCodeType: string; rawCode?: string; status?: number };
+const failureDiagnostics = new WeakMap<object, FailureDiagnostic>();
+export function failureDiagnostic(result: AuthResult): FailureDiagnostic | undefined { return failureDiagnostics.get(result); }
+function describeRawCode(code: unknown): Pick<FailureDiagnostic, "rawCodeType" | "rawCode"> {
+  if (typeof code === "string") return /^[A-Za-z][A-Za-z0-9_.:-]{0,63}$/.test(code) || /^[0-9A-Z]{5}$/.test(code) ? { rawCodeType: "string", rawCode: code } : { rawCodeType: "string", rawCode: `non-identifier(len=${code.length})` };
+  if (typeof code === "number" && Number.isFinite(code)) return { rawCodeType: "number", rawCode: String(code) };
+  return { rawCodeType: code === null ? "null" : typeof code };
+}
+function fail(code: unknown, reset = false, path = "internal", status?: unknown): AuthResult {
   const normalized = normalizeAuthCode(code, reset);
   // An unmapped provider code would otherwise surface only as UNKNOWN_ERROR. Log the code name itself (never a
   // message, email or token) when it is a plain constant, so the mapping can be fixed from production logs.
   if (normalized === "UNKNOWN_ERROR" && typeof code === "string" && /^[A-Z][A-Z0-9_]{1,63}$/.test(code)) logEvent("warn", "auth.unmapped_code", { providerCode: code });
-  return { state: "error", code: normalized };
+  const result: AuthResult = { state: "error", code: normalized };
+  if (normalized === "UNKNOWN_ERROR" || path !== "internal")
+    failureDiagnostics.set(result, { path, ...describeRawCode(code), ...(typeof status === "number" && Number.isInteger(status) ? { status } : {}) });
+  return result;
+}
+/** Provider error: the raw code is classified before normalising; a missing code is the provider being unavailable. */
+function providerFail(path: string, error: { code?: unknown; status?: unknown }, reset = false): AuthResult {
+  if (error.status === 429) return fail("RATE_LIMITED", reset, path, error.status);
+  const result = fail(error.code || "AUTH_UNAVAILABLE", reset, path, error.status);
+  if (!error.code) failureDiagnostics.set(result, { path, ...describeRawCode(error.code), ...(typeof error.status === "number" ? { status: error.status } : {}) });
+  return result;
 }
 /** Where an auth flow was when it stopped; logged so production failures can be located without PII. */
 export type AuthFlowStep = "rate_limit" | "provider_signup" | "provider_login" | "account" | "consent" | "verification_send" | "provider_other";
@@ -75,7 +98,7 @@ function flowException(operation: AuthOperation, step: AuthFlowStep, error: unkn
   const raw = hasCode ? (error as { code?: unknown }).code : undefined;
   logEvent("error", "auth.flow_exception", { operation, step, codeType: hasCode ? typeof raw : "none", cause: error instanceof Error ? error : { error: "NonError" } });
   // Public result unchanged from before P0a: an error's own code when it has one, otherwise AUTH_UNAVAILABLE.
-  return fail(hasCode ? raw : "AUTH_UNAVAILABLE");
+  return fail(hasCode ? raw : "AUTH_UNAVAILABLE", false, `exception:${step}`);
 }
 /** P0a: the neutral "sign in to continue" register result is deliberately indistinguishable to the visitor; log why. */
 type RegisterOutcome = "existing_identity" | "post_signup_signin_failed" | "no_session_account";
@@ -92,7 +115,9 @@ function verification(result: VerificationResult, resend: boolean): AuthResult {
   if (result.code === "ACCOUNT_ALREADY_ACTIVE") return { state: "already_verified" };
   if (result.ok && result.code === (resend ? "VERIFICATION_ISSUED" : "VERIFICATION_SUCCESS")) return { state: resend ? "resend_sent" : "verified", retryAfterSeconds: result.retryAfterSeconds };
   if (result.ok) return { state: "error", code: "AUTH_UNAVAILABLE" };
-  return { state: "error", code: normalizeAuthCode(result.code), retryAfterSeconds: result.retryAfterSeconds };
+  const failed: AuthResult = { state: "error", code: normalizeAuthCode(result.code), retryAfterSeconds: result.retryAfterSeconds };
+  if (failed.code === "UNKNOWN_ERROR") failureDiagnostics.set(failed, { path: resend ? "verification_resend" : "verification_verify", ...describeRawCode(result.code) });
+  return failed;
 }
 export async function executeAuthFlow(operation: AuthOperation, form: FormData, returnTo?: string, deps = production): Promise<AuthResult> {
   if (!Object.hasOwn(keys, operation) || !(form instanceof FormData)) return fail("VALIDATION_ERROR");
@@ -130,14 +155,14 @@ export async function executeAuthFlow(operation: AuthOperation, form: FormData, 
       const url = new URL(origin);
       if (url.protocol !== "https:" || url.username || url.password || url.pathname !== "/" || url.search || url.hash) return fail("AUTH_UNAVAILABLE");
       const response = await deps.forgot(input.email!, `${url.origin}/login?flow=reset`);
-      if (response.error && response.error.code !== "USER_NOT_FOUND") return fail(response.error.code || "AUTH_UNAVAILABLE");
+      if (response.error && response.error.code !== "USER_NOT_FOUND") return providerFail("provider_forgot", response.error);
       if (!response.error && (!response.data || typeof response.data !== "object" || !("status" in response.data) || response.data.status !== true)) return fail("AUTH_UNAVAILABLE");
       return { state: "recovery_sent" };
     }
     if (operation === "reset") {
       if (!token || token.length > 512) return fail("RESET_INVALID");
       const response = await deps.reset(input.password!, token);
-      if (response.error) return fail(response.error.code || "AUTH_UNAVAILABLE", true);
+      if (response.error) return providerFail("provider_reset", response.error, true);
       return response.data && typeof response.data === "object" && "status" in response.data && response.data.status === true ? { state: "password_reset" } : fail("AUTH_UNAVAILABLE");
     }
     step = operation === "register" ? "provider_signup" : "provider_login";
@@ -146,7 +171,7 @@ export async function executeAuthFlow(operation: AuthOperation, form: FormData, 
     // public result as a new signup that has no session yet: "sign in to continue verification".
     if (operation === "register" && response.error && ["USER_ALREADY_EXISTS", "USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL"].includes(String(response.error.code)))
       return neutralRegister(input.email, "existing_identity");
-    if (response.error) return fail(response.error.status === 429 ? "RATE_LIMITED" : response.error.code || "AUTH_UNAVAILABLE");
+    if (response.error) return providerFail(operation === "register" ? "provider_signup" : "provider_login", response.error);
     if (!response.data || typeof response.data !== "object" || !("user" in response.data) || !response.data.user) return fail("AUTH_UNAVAILABLE");
     // P0: when the provider does not sign the new identity in, sign in with the credentials just created so the
     // same request can provision, record consent and send the link. The signup response itself is never trusted as
