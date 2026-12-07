@@ -44,7 +44,7 @@ export default function ResendVerification({
         onSubmit={async (event) => {
           event.preventDefault();
           if (pending || remaining > 0) return;
-          const response = await request.submit("resend", { returnTo });
+          const response = await request.submit("resend", returnTo ? { returnTo } : {});
           if (
             response &&
             "retryAfterSeconds" in response &&
