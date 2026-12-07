@@ -32,7 +32,7 @@ import {
   validateAuth,
   emailError,
 } from "@/lib/auth/validation";
-import { safeReturnPath } from "@/lib/auth/return-path";
+import { eventReturnPath, safeReturnPath } from "@/lib/auth/return-path";
 import { authMessages } from "@/lib/auth/auth-errors";
 import { AuthStatus } from "./AuthStatus";
 import ResendVerification from "./ResendVerification";
@@ -73,6 +73,8 @@ function FlowContent({
   const loginHref = returnTo
     ? "/login?returnTo=" + encodeURIComponent(safeReturnPath(returnTo))
     : "/login";
+  const eventPath = eventReturnPath(returnTo);
+  const joinHref = eventPath ? "/join?returnTo=" + encodeURIComponent(eventPath) : "/join";
   const request = useAuthRequest(adapter);
   const [proof, setProof] = useState(token);
   const [proofReady, setProofReady] = useState(Boolean(token) || (flow !== "verify" && flow !== "reset"));
@@ -211,6 +213,7 @@ function FlowContent({
         policy={policy}
         adapter={adapter}
         initialEmail={result.email ?? values.email}
+        returnTo={returnTo}
       />
     );
   if (verificationRequired) {
@@ -272,6 +275,7 @@ function FlowContent({
               email={pendingEmail}
               adapter={adapter}
               policy={policy}
+              returnTo={eventPath}
               initialRetryAfterSeconds={
                 result && "retryAfterSeconds" in result
                   ? result.retryAfterSeconds
@@ -562,6 +566,7 @@ function FlowContent({
             email={initialEmail}
             adapter={adapter}
             policy={policy}
+            returnTo={eventPath}
           />
         ) : (
           // Resend only works for the signed-in account, so a signed-out visitor gets one action instead.
@@ -571,7 +576,7 @@ function FlowContent({
         ))}
       {flow !== "login" && <Link href={loginHref}>Back to sign in</Link>}
       {flow === "login" && (
-        <Link href="/join">New to USS? Create an account</Link>
+        <Link href={joinHref}>New to USS? Create an account</Link>
       )}
     </div>
   );
