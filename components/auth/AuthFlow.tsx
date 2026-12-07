@@ -158,8 +158,10 @@ function FlowContent({
       response?.state === "password_reset"
     ) {
       // Remove consumed bearer material from the address bar; never persist it.
-      if (response.state !== "verification_required")
-        window.history.replaceState(null, "", "/login?flow=" + flow);
+      if (response.state !== "verification_required") {
+        const query = new URLSearchParams({ flow, returnTo: safeReturnPath(returnTo) });
+        window.history.replaceState(null, "", "/login?" + query.toString());
+      }
       if (response.state !== "verification_required") setProof(undefined);
       setValues((current) => ({
         ...current,
@@ -309,7 +311,7 @@ function FlowContent({
           loginHref={loginHref}
           result={{ state: "error", code: "RESET_INVALID" }}
         />
-        <Link href="/login?flow=forgot">Request a password reset link</Link>
+        <Link href={"/login?flow=forgot&returnTo=" + encodeURIComponent(safeReturnPath(returnTo))}>Request a password reset link</Link>
       </div>
     );
   if (
@@ -320,7 +322,7 @@ function FlowContent({
     return (
       <div className="uss-auth-flow">
         <AuthStatus loginHref={loginHref} result={result} />
-        <Link href="/login?flow=forgot">Request a new reset link</Link>
+        <Link href={"/login?flow=forgot&returnTo=" + encodeURIComponent(safeReturnPath(returnTo))}>Request a new reset link</Link>
         <Link href={loginHref}>Back to sign in</Link>
       </div>
     );
@@ -563,7 +565,7 @@ function FlowContent({
           />
         ) : (
           // Resend only works for the signed-in account, so a signed-out visitor gets one action instead.
-          <LinkButton href="/login" variant="secondary">
+          <LinkButton href={loginHref} variant="secondary">
             Sign in to send the link
           </LinkButton>
         ))}
