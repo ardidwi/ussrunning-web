@@ -54,7 +54,8 @@ test("preload re-checks at request time and only touches the reserved .invalid h
   const original = globalThis.fetch;
   const seen = [];
   globalThis.fetch = async input => { seen.push(String(input)); return new Response("{}"); };
-  Object.assign(process.env, { USS_E2E_HARNESS: "1", NODE_ENV: "development", USS_E2E_HARNESS_ORIGIN: "http://127.0.0.1:3141" });
+  Object.assign(process.env, { USS_E2E_HARNESS: "1", NODE_ENV: "development", USS_E2E_HARNESS_ORIGIN: "http://127.0.0.1:3141", DATABASE_URL: "postgresql://e2e:e2e@db.uss-e2e-harness.invalid/uss" });
+  for (const name of ["USS_RUNTIME_DATABASE_URL", "DATABASE_URL_UNPOOLED", "POSTGRES_URL", "POSTGRES_URL_NON_POOLING", "POSTGRES_PRISMA_URL", "PGHOST", "PGHOST_UNPOOLED"]) delete process.env[name];
   try {
     await import(pathToFileURL("e2e/harness/preload.mjs").href + "?t=" + Date.now());
     await fetch("https://api.uss-e2e-harness.invalid/sql", { method: "POST" });
@@ -79,4 +80,49 @@ test("no production source references the harness", () => {
   for (const root of roots) { try { walk(root); } catch { /* optional root */ } }
   for (const file of files) assert.doesNotMatch(readFileSync(file, "utf8"), /uss-e2e-harness|e2e\/harness|USS_E2E_HARNESS/, file);
   assert.doesNotMatch(readFileSync("playwright.config.ts", "utf8"), /USS_E2E_HARNESS|harness/, "public E2E config stays harness-free");
+});
+
+// QA-03: the harness must never reach a real database, whichever variable carries it.
+import { databaseRefusal, isForbiddenHarnessHost, HARNESS_DATABASE_VARIABLES } from "../e2e/harness/guard.mjs";
+const HARNESS_DB = "postgresql://e2e:e2e@db.uss-e2e-harness.invalid/uss";
+const DUMMY_REAL = "postgresql://uss_app:dummy-not-a-password@ep-dummy-123456.ap-southeast-1.aws.neon.tech/neondb?sslmode=require";
+
+test("QA-03: database refusal accepts only the reserved harness host and never echoes values", () => {
+  assert.equal(databaseRefusal({ DATABASE_URL: HARNESS_DB }), null);
+  assert.equal(databaseRefusal({ DATABASE_URL: HARNESS_DB, USS_RUNTIME_DATABASE_URL: "", DATABASE_URL_UNPOOLED: "  " }), null);
+  for (const name of HARNESS_DATABASE_VARIABLES) {
+    const env = { DATABASE_URL: HARNESS_DB, [name]: name.startsWith("PGHOST") ? "ep-dummy-123456.aws.neon.tech" : DUMMY_REAL };
+    if (name === "DATABASE_URL") env.DATABASE_URL = DUMMY_REAL;
+    const refusal = databaseRefusal(env);
+    assert.ok(refusal, name);
+    assert.match(refusal, new RegExp(name));
+    assert.doesNotMatch(refusal, /dummy|neon\.tech|password|uss_app/);
+  }
+  assert.ok(databaseRefusal({}), "missing harness DATABASE_URL");
+  assert.ok(databaseRefusal({ DATABASE_URL: "postgresql://x@localhost/uss" }), "loopback real postgres is not the harness");
+  assert.ok(databaseRefusal({ DATABASE_URL: HARNESS_DB, USS_RUNTIME_DATABASE_URL: "not a url ::" }), "unparseable value is refused");
+  assert.ok(databaseRefusal({ DATABASE_URL: "postgresql://e2e@db.uss-e2e-harness.invalid.attacker.test/uss" }), "suffix must be the end of the host");
+});
+
+test("QA-03: real Neon and storage hosts are forbidden at request time", () => {
+  for (const host of ["ep-dummy-123456.ap-southeast-1.aws.neon.tech", "console.neon.tech", "x.neon.build", "abc.public.blob.vercel-storage.com"])
+    assert.equal(isForbiddenHarnessHost(host), true, host);
+  for (const host of ["127.0.0.1", "localhost", "db.uss-e2e-harness.invalid", "notneon.tech.example"])
+    assert.equal(isForbiddenHarnessHost(host), false, host);
+});
+
+test("QA-03: preload refuses to start when a real runtime database URL is present", () => {
+  const result = runWith("e2e/harness/preload.mjs", { USS_E2E_HARNESS: "1", NODE_ENV: "development", USS_E2E_HARNESS_ORIGIN: "http://127.0.0.1:3141", DATABASE_URL: HARNESS_DB, USS_RUNTIME_DATABASE_URL: DUMMY_REAL });
+  assert.notEqual(result.status, 0);
+  assert.match(result.stderr, /USS_RUNTIME_DATABASE_URL points at a non-harness database host/);
+  assert.doesNotMatch(result.stderr, /dummy-not-a-password|ep-dummy/);
+});
+
+test("QA-03: both Playwright configs blank every database variable the app can prefer", () => {
+  const harness = readFileSync("playwright.harness.config.ts", "utf8");
+  const blanked = (source, name) => source.split(/\r?\n/).some(line => line.trim() === `${name}: "",`);
+  for (const name of HARNESS_DATABASE_VARIABLES.filter(n => n !== "DATABASE_URL")) assert.ok(blanked(harness, name), name);
+  assert.match(harness, /DATABASE_URL: "postgresql:\/\/e2e:e2e@db\.uss-e2e-harness\.invalid\/uss"/);
+  const pub = readFileSync("playwright.config.ts", "utf8");
+  for (const name of ["DATABASE_URL", "USS_RUNTIME_DATABASE_URL", "DATABASE_URL_UNPOOLED"]) assert.ok(blanked(pub, name), name);
 });

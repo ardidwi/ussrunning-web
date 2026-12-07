@@ -54,6 +54,15 @@ export default defineConfig({
         USS_E2E_HARNESS_ORIGIN: harnessOrigin,
         NODE_OPTIONS: "--import=" + pathToFileURL(resolve("e2e/harness/preload.mjs")).href,
         DATABASE_URL: "postgresql://e2e:e2e@db.uss-e2e-harness.invalid/uss",
+        // QA-03: lib/db/client.ts prefers USS_RUNTIME_DATABASE_URL; blank every other database variable so neither
+        // the parent shell nor a .env* file (next dev keeps keys already present, even empty) can win.
+        USS_RUNTIME_DATABASE_URL: "",
+        DATABASE_URL_UNPOOLED: "",
+        POSTGRES_URL: "",
+        POSTGRES_URL_NON_POOLING: "",
+        POSTGRES_PRISMA_URL: "",
+        PGHOST: "",
+        PGHOST_UNPOOLED: "",
         NEON_AUTH_BASE_URL: harnessOrigin + "/auth",
         // Test-only literal; never a real secret.
         NEON_AUTH_COOKIE_SECRET: "e2e-harness-cookie-secret-not-real-0000000000",

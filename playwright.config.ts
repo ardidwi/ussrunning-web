@@ -27,7 +27,13 @@ export default defineConfig({
     reuseExistingServer: false,
     env: {
       NEXT_TELEMETRY_DISABLED: "1",
+      // QA-03: the app prefers USS_RUNTIME_DATABASE_URL; public e2e must never reach any real database.
       DATABASE_URL: "",
+      USS_RUNTIME_DATABASE_URL: "",
+      DATABASE_URL_UNPOOLED: "",
+      POSTGRES_URL: "",
+      POSTGRES_URL_NON_POOLING: "",
+      PGHOST: "",
       NEON_AUTH_BASE_URL: "",
       NEON_AUTH_COOKIE_SECRET: "",
       RESEND_API_KEY: "",
