@@ -49,8 +49,8 @@ function SettingsShell({ view, children }: { view: View; children: React.ReactNo
         <h1 id="settings-heading">{view === "health" ? "SYSTEM HEALTH." : "SYSTEM SETTINGS."}</h1>
         <p>
           {view === "health"
-            ? "Separate, honest states for configuration, database, sign-in, email, storage and the scheduler."
-            : "Member email copy, contact and social links. Security content, links, tokens and provider credentials stay in code and cannot be changed here. Every change is recorded in the audit log."}
+            ? "Check the status of sign-in, email, storage and other app services."
+            : "Edit member emails, contact details and social links."}
         </p>
       </header>
       <nav aria-label="Settings sections" className="uss-settings-tabs">

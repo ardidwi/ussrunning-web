@@ -1,6 +1,9 @@
 import type { EventContent, EventDTO } from "@/lib/events/event-types";
 import { EVENT_TRANSITIONS, PUBLIC_EVENT_STATES } from "@/lib/events/event-policy";
 export { EVENT_STATUSES, EVENT_POLICY } from "@/lib/events/event-policy";
+export function eventStatusLabel(status: EventDTO["status"]) {
+  return status.charAt(0).toUpperCase() + status.slice(1).replaceAll("_", " ");
+}
 export type EventDraft = Omit<EventContent, "description" | "capacity"> & { body: string; capacity: string };
 export const transitionLabels = { draft: "Return to draft", published: "Publish", registration_open: "Open registration", registration_closed: "Close registration", completed: "Complete Event", cancelled: "Cancel Event", archived: "Archive Event" } as const;
 export function eventHref(values: Record<string, string> = {}) { return `/admin?${new URLSearchParams({ module: "events", ...values })}`; }

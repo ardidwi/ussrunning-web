@@ -90,7 +90,11 @@ export function ContactSettingsEditor({ initial, save = saveContactSettings }: {
         <div className="uss-settings-actions">
           <Button type="submit" loading={busy} loadingLabel="Saving…" disabled={busy || invalid || initial.draftPending}>Save and publish links</Button>
         </div>
-        <p role="status" aria-live="polite" className={notice ? `uss-settings-notice uss-settings-${notice.tone}` : "uss-settings-notice"}>{notice?.text}</p>
+        {notice && (
+          <p role={notice.tone === "error" ? "alert" : "status"} className={`uss-settings-notice uss-settings-${notice.tone}`}>
+            {notice.text}
+          </p>
+        )}
       </form>
     </section>
   );

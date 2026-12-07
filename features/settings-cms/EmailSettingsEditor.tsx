@@ -8,6 +8,7 @@ import {
   type EditableEmailTemplate, type EmailCopy, type EmailCopyField,
 } from "@/lib/notifications/email-copy-rules";
 import { previewEmailSettings, publishEmailSettings } from "./settings-actions";
+import "./settings-cms.css";
 
 type Template = { key: EditableEmailTemplate; version: number; copy: EmailCopy; updatedAt: string | null };
 type Defaults = Record<EditableEmailTemplate, Required<EmailCopy>>;
@@ -15,11 +16,11 @@ type Adapters = { preview: typeof previewEmailSettings; publish: typeof publishE
 type TemplateChoice = EditableEmailTemplate | "verification";
 
 export const TEMPLATE_LABELS: Record<TemplateChoice, string> = {
-  verification: "T1 · Verify your email (code-owned)",
-  member_welcome: "T2 · Welcome to the crew",
-  registration_confirmed: "T4 · Run confirmed",
-  registration_waitlisted: "T5 · Waitlist",
-  registration_cancelled: "T6 · Registration cancelled",
+  verification: "Verify your email",
+  member_welcome: "Welcome to the crew",
+  registration_confirmed: "Run confirmed",
+  registration_waitlisted: "Waitlist",
+  registration_cancelled: "Registration cancelled",
 };
 const FIELD_LABELS: Record<EmailCopyField, string> = {
   headline: "Headline",
@@ -153,9 +154,11 @@ function TemplateEditor({ initial, defaults, adapters }: { initial: Template; de
           Publish copy
         </Button>
       </div>
-      <p role="status" aria-live="polite" className={notice ? `uss-settings-notice uss-settings-${notice.tone}` : "uss-settings-notice"}>
-        {notice?.text}
-      </p>
+      {notice && (
+        <p role={notice.tone === "error" ? "alert" : "status"} className={`uss-settings-notice uss-settings-${notice.tone}`}>
+          {notice.text}
+        </p>
+      )}
       {preview && <EmailPreview content={preview} width={width} onWidth={setWidth} />}
     </form>
   );
@@ -177,12 +180,12 @@ function VerificationPreview({ adapters }: { adapters: Adapters }) {
   return (
     <div className="uss-settings-form">
       <p className="uss-settings-meta">
-        The verification email carries a one-time security link. Its copy and link are owned by code and cannot be edited here.
+        Preview the verification email. Its text and one-time link are managed by USS.
       </p>
       <div className="uss-settings-actions">
         <Button variant="secondary" loading={state === "loading"} loadingLabel="Rendering…" onClick={() => void load()}>Preview email</Button>
       </div>
-      <p role="status" aria-live="polite" className="uss-settings-notice">{state === "error" ? "Preview is unavailable. Try again." : ""}</p>
+      {state === "error" && <p role="alert" className="uss-settings-notice">Preview is unavailable. Try again.</p>}
       {preview && <EmailPreview content={preview} width={width} onWidth={setWidth} />}
     </div>
   );

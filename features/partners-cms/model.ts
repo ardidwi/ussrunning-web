@@ -1,6 +1,9 @@
 import type { ManagedPartner, ManagedSponsorship, PartnerContent, PartnerStatus, PartnerType, Placement, RelationContent } from "@/lib/partners/partner-types";
 export const PARTNER_STATUSES = ["draft", "active", "inactive", "archived"] as const satisfies readonly PartnerStatus[];
 export const PARTNER_TYPES = ["partner", "sponsor", "collaborator"] as const satisfies readonly PartnerType[];
+export function partnerLabel(value: string) {
+  return value.charAt(0).toUpperCase() + value.slice(1).replaceAll("_", " ");
+}
 export const PARTNER_PLACEMENTS = ["event_page", "event_pass", "sponsor_section"] as const satisfies readonly Placement[];
 export const partnerHref = (fields: Record<string,string> = {}) => `/admin?${new URLSearchParams({module:"partners",...fields})}`;
 export function partnerDraft(p:ManagedPartner|null):PartnerContent { return { name:p?.name??"",description:p?.description??null,websiteUrl:p?.websiteUrl??null,logoMediaId:p?.logoMediaId??null,type:p?.type??"partner",tier:p?.tier??null,visibility:p?.visibility??"private",isGlobal:p?.isGlobal??false,activeFrom:p?.activeFrom??null,activeUntil:p?.activeUntil??null }; }
