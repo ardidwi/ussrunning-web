@@ -1,7 +1,7 @@
 "use client";
 import { AuthStatus } from "@/components/auth/AuthStatus";
 import { Button, EmptyState, LinkButton } from "@/components/ui";
-import { safeReturnPath } from "@/lib/auth/return-path";
+import { onboardingHref, safeReturnPath } from "@/lib/auth/return-path";
 export function ServiceFeedback({
   code,
   returnTo = "/dashboard",
@@ -61,7 +61,7 @@ export function ServiceFeedback({
       <section className="uss-member-panel" role="status">
         <h1>Complete your profile.</h1>
         <p>Add your profile photo and contact details to continue.</p>
-        <LinkButton href="/dashboard/onboarding">Continue setup</LinkButton>
+        <LinkButton href={onboardingHref(returnTo)}>Continue setup</LinkButton>
       </section>
     );
   const forbidden = code === "INSUFFICIENT_PERMISSION",
