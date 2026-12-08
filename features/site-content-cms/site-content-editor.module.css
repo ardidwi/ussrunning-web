@@ -36,10 +36,6 @@
   grid-column: 1 / -1;
 }
 
-.visibility :global(.uss-field-error:empty) {
-  display: none;
-}
-
 .preview {
   margin-top: var(--space-6);
   padding: var(--space-4);

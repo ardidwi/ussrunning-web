@@ -68,6 +68,3 @@
   .uss-partner-actions > .uss-button { flex: 1 1 180px; }
 }
 
-:is(.uss-partner-editor, .uss-partner-grid, .uss-partner-relations) .uss-field-error:empty {
-  display: none;
-}

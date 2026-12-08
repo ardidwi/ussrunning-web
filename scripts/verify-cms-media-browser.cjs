@@ -108,7 +108,7 @@ async function caseOf(label, fn) { await fn(); report.cases.push(label); }
       check(await page.getByText("Only JPEG, PNG and WebP images can be uploaded.").isVisible(), "svg rejected client side");
       await page.getByRole("button", { name: "Upload 1 image" }).click();
       check(await page.getByText("Alt text is required. Describe what the image shows.").isVisible(), "alt required");
-      await page.getByLabel("Alt text for crew.png").fill("Crew at the start line");
+      await page.getByLabel("Description of crew.png").fill("Crew at the start line");
       await page.getByRole("button", { name: "Upload 1 image" }).click(); await page.getByText("1 image uploaded.").waitFor();
       check(await page.getByRole("button", { name: /Open details for Freshly uploaded fictional image/ }).isVisible(), "new tile in grid");
       await page.getByRole("button", { name: /Open details for Fictional crew photo 1 / }).click();
@@ -118,7 +118,7 @@ async function caseOf(label, fn) { await fn(); report.cases.push(label); }
       await d.getByRole("button", { name: "Close" }).click();
       await open(page, "media", "upload-fail", "library");
       await page.locator("input[type=file]").setInputFiles([{ name: "fake.png", mimeType: "image/png", buffer: Buffer.from("<html>") }]);
-      await page.getByLabel("Alt text for fake.png").fill("Fake"); await page.getByRole("button", { name: "Upload 1 image" }).click();
+      await page.getByLabel("Description of fake.png").fill("Fake"); await page.getByRole("button", { name: "Upload 1 image" }).click();
       await page.getByText(/not a valid image of the stated type/).waitFor({ timeout: 10000 }); report.assertions++;
       await open(page, "media", "empty", "library"); check(await page.getByText("No media yet.").isVisible(), "empty state");
       await open(page, "media", "error", "library"); check(await page.getByText("The media library is temporarily unavailable.").isVisible(), "error state");

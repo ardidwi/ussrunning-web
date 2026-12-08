@@ -67,7 +67,7 @@ export function MediaLibrary({ page, query, error, operations }: { page: MediaLi
   async function uploadAll() {
     let ok = 0, failed = 0;
     for (const item of queue.filter((q) => q.state === "ready")) { if (await uploadOne(item)) ok++; else failed++; }
-    setNotice(failed ? { tone: "alert", text: `${ok} uploaded, ${failed} need attention.` } : { tone: "status", text: `${ok} image${ok === 1 ? "" : "s"} uploaded.` });
+    setNotice(failed ? { tone: "alert", text: `${ok} uploaded. ${failed} could not be uploaded - see the message under each photo.` } : { tone: "status", text: `${ok} image${ok === 1 ? "" : "s"} uploaded.` });
     if (ok) router.refresh();
   }
   function drop(event: DragEvent) { event.preventDefault(); setDragging(false); if (event.dataTransfer.files.length) add(event.dataTransfer.files); }
@@ -75,20 +75,20 @@ export function MediaLibrary({ page, query, error, operations }: { page: MediaLi
   return <div className="uss-media-library">
     <div className="uss-story-toolbar"><div><p className="uss-member-kicker">USS CMS / MEDIA</p><h1>MEDIA LIBRARY.</h1><p>Every image used across Stories, Gallery, Events, Partners and the website. Alt text is required.</p></div></div>
     <section className={`uss-media-drop${dragging ? " is-dragging" : ""}`} aria-label="Upload images" onDragOver={(e) => { e.preventDefault(); setDragging(true); }} onDragLeave={() => setDragging(false)} onDrop={drop}>
-      <p><strong>Drag images here</strong> or choose files. JPEG, PNG or WebP. Files upload directly to storage and are checked by the server before they appear.</p>
+      <p><strong>Drag photos here</strong> or choose them from your device. Use JPEG, PNG or WebP photos. Each photo appears in the library when its upload has finished.</p>
       <input ref={input} type="file" accept={LIBRARY_MIMES.join(",")} multiple hidden onChange={(e) => { if (e.target.files) add(e.target.files); e.target.value = ""; }} />
-      <Button variant="secondary" onClick={() => input.current?.click()} disabled={uploading}>Choose images</Button>
+      <Button variant="secondary" onClick={() => input.current?.click()} disabled={uploading}>Choose photos</Button>
     </section>
     {queue.length > 0 && <section className="uss-media-queue" aria-label="Upload queue">
-      <ul>{queue.map((item, i) => <li key={item.key} className={`uss-media-queue-item is-${item.state}`}>
+      <ul>{queue.map((item) => <li key={item.key} className={`uss-media-queue-item is-${item.state}`}>
         <div className="uss-media-queue-thumb">{item.preview ? <img src={item.preview} alt="" /> : <span>✕</span>}</div>
         <div className="uss-media-queue-fields">
           <p className="uss-media-queue-name">{item.file.name} · {formatBytes(item.file.size)}</p>
           {item.state !== "done" && item.preview && <>
-            <Field label={`Alt text for ${item.file.name}`} required hint="Describe what the image shows."><Input value={item.alt} maxLength={513} onChange={(e) => patch(item.key, { alt: e.target.value, message: "" })} disabled={item.state === "uploading"} /></Field>
+            <Field label={`Description of ${item.file.name}`} required hint="Describe what the photo shows, for people who cannot see it."><Input value={item.alt} maxLength={513} onChange={(e) => patch(item.key, { alt: e.target.value, message: "" })} disabled={item.state === "uploading"} /></Field>
             <div className="uss-story-fields-two">
-              <Field label={`Caption for upload ${i + 1}`}><Input value={item.caption} maxLength={2000} onChange={(e) => patch(item.key, { caption: e.target.value })} disabled={item.state === "uploading"} /></Field>
-              <Field label={`Visibility for upload ${i + 1}`} hint="Public images can appear on public pages."><Select value={item.visibility} onChange={(e) => patch(item.key, { visibility: e.target.value as Queued["visibility"] })} disabled={item.state === "uploading"}><option value="public">Public</option><option value="private">Private</option></Select></Field>
+              <Field label={`Caption for ${item.file.name} (optional)`}><Input value={item.caption} maxLength={2000} onChange={(e) => patch(item.key, { caption: e.target.value })} disabled={item.state === "uploading"} /></Field>
+              <Field label={`Who can see ${item.file.name}`} hint="Public photos can be used on the public website. Private photos stay in the admin."><Select value={item.visibility} onChange={(e) => patch(item.key, { visibility: e.target.value as Queued["visibility"] })} disabled={item.state === "uploading"}><option value="public">Public</option><option value="private">Private</option></Select></Field>
             </div></>}
           {item.message && <p role={item.state === "error" || (item.state === "ready" && item.message) ? "alert" : "status"} className={item.state === "done" ? "uss-media-ok" : "uss-story-field-error"}>{item.message}</p>}
         </div>

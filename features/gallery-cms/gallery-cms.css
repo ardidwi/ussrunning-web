@@ -20,7 +20,6 @@
 .uss-gallery-status{margin:var(--space-4) 0;display:flex;align-items:center;gap:var(--space-4);flex-wrap:wrap}
 .uss-gallery-editor-grid{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(15rem,.65fr);gap:var(--space-8);align-items:start;min-width:0}
 .uss-gallery-editor-grid form,.uss-gallery-rail{min-width:0}
-.uss-gallery-editor .uss-field-error:empty { display: none; }
 .uss-gallery-fields-two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--space-4)}
 .uss-gallery-cover-field{margin:var(--space-4) 0}
 .uss-gallery-cover-preview{width:min(100%,20rem);aspect-ratio:16/10;margin:var(--space-4) 0}

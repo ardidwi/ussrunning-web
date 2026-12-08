@@ -20,7 +20,6 @@
 .uss-story-status{margin:var(--space-4) 0;display:flex;align-items:center;gap:var(--space-4);flex-wrap:wrap}
 .uss-story-editor-grid{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(15rem,.65fr);gap:var(--space-8);align-items:start;min-width:0}
 .uss-story-editor-grid form,.uss-story-editor-rail{min-width:0}
-:is(.uss-story-editor, .uss-taxonomy) .uss-field-error:empty { display: none; }
 .uss-story-editor-grid .uss-form-section{margin-bottom:var(--space-8)}
 .uss-story-fields-two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--space-4)}
 .uss-story-cover-field{margin:var(--space-4) 0}

@@ -58,16 +58,16 @@ function TextField({ label, value, onChange, helper, multiline = false, rows = 4
   );
 }
 
-type VisibilityProps = { label: string; checked: boolean; onChange: (value: boolean) => void };
+type VisibilityProps = { label: string; checked: boolean; onChange: (value: boolean) => void; hint?: string };
 
-function VisibilityField({ label, checked, onChange }: VisibilityProps) {
+function VisibilityField({ label, checked, onChange, hint = "Show this section on the homepage." }: VisibilityProps) {
   return (
     <Checkbox
       className={styles.visibility}
       label={label}
       checked={checked}
       onChange={(event) => onChange(event.target.checked)}
-      hint="Show this section on the public site."
+      hint={hint}
     />
   );
 }
@@ -121,14 +121,14 @@ function SlotFields({ slotKey, payload, setField, openPicker, media, preview = f
   };
   const ctaFields = () => (
     <>
-      <Input label="Button text" value={typeof cta.label === "string" ? cta.label : ""} onChange={(value) => setCta("label", value)} helper="Leave both button fields blank where a button is optional." />
-      <Input label="Button link" value={typeof cta.href === "string" ? cta.href : ""} onChange={(value) => setCta("href", value)} helper="Use a USS page path or a full HTTPS link." />
+      <Input label="Button text" value={typeof cta.label === "string" ? cta.label : ""} onChange={(value) => setCta("label", value)} helper="The words on the button. Leave both button fields empty to show no button." />
+      <Input label="Button link" value={typeof cta.href === "string" ? cta.href : ""} onChange={(value) => setCta("href", value)} helper="A page on this site like /runs, or a full https:// link." />
     </>
   );
 
   switch (slotKey) {
     case "homepage.hero":
-      return <><Toggle label="Hero visibility" checked={bool("enabled")} onChange={(v) => setField("enabled", v)} /><Input label="Eyebrow" value={text("eyebrow")} onChange={(v) => setField("eyebrow", v)} /><Input label="Established" value={text("established")} onChange={(v) => setField("established", v)} /><Input label="Headline" value={text("headline")} onChange={(v) => setField("headline", v)} multiline /><Input label="Description" value={text("description")} onChange={(v) => setField("description", v)} multiline />{ctaFields()}{mediaButton("desktopMediaId", "Desktop media")}{mediaButton("mobileMediaId", "Mobile media")}<Input label="Image focus" type="number" value={String(number("focus"))} onChange={(v) => setField("focus", Number(v))} helper="0–100" /><Input label="Overlay" type="number" value={String(number("overlay", 55))} onChange={(v) => setField("overlay", Number(v))} helper="0–100" /></>;
+      return <><Toggle label="Hero visibility" checked={bool("enabled")} onChange={(v) => setField("enabled", v)} /><Input label="Eyebrow" value={text("eyebrow")} onChange={(v) => setField("eyebrow", v)} /><Input label="Established" value={text("established")} onChange={(v) => setField("established", v)} /><Input label="Headline" value={text("headline")} onChange={(v) => setField("headline", v)} multiline /><Input label="Description" value={text("description")} onChange={(v) => setField("description", v)} multiline />{ctaFields()}{mediaButton("desktopMediaId", "Desktop media")}{mediaButton("mobileMediaId", "Mobile media")}<Input label="Image focus" type="number" value={String(number("focus"))} onChange={(v) => setField("focus", Number(v))} helper="Which part of the image stays in view when it is cropped, from 0 to 100. 50 is the centre." /><Input label="Overlay" type="number" value={String(number("overlay", 55))} onChange={(v) => setField("overlay", Number(v))} helper="How dark the shade over the image is, from 0 (none) to 100." /></>;
     case "homepage.membership":
       return <><Toggle label="Section visibility" checked={bool("enabled")} onChange={(v) => setField("enabled", v)} /><Input label="Kicker" value={text("kicker")} onChange={(v) => setField("kicker", v)} /><Input label="Headline" value={text("headline")} onChange={(v) => setField("headline", v)} multiline /><Input label="Description" value={text("description")} onChange={(v) => setField("description", v)} multiline />{ctaFields()}{mediaButton("imageMediaId", "Section image")}</>;
     case "homepage.manifesto":
@@ -136,18 +136,29 @@ function SlotFields({ slotKey, payload, setField, openPicker, media, preview = f
     case "homepage.marquee":
       return <><Toggle label="Marquee visibility" checked={bool("enabled")} onChange={(v) => setField("enabled", v)} /><Input label="Marquee text" value={text("text")} onChange={(v) => setField("text", v)} /></>;
     case "homepage.featured":
-      return <><Toggle label="Featured content" checked={bool("enabled")} onChange={(v) => setField("enabled", v)} /><Input label="Story IDs" value={joinLines(list("storyIds"))} onChange={(v) => setField("storyIds", splitLines(v))} multiline helper="One canonical UUID per line." /><Input label="Gallery IDs" value={joinLines(list("galleryIds"))} onChange={(v) => setField("galleryIds", splitLines(v))} multiline helper="One canonical UUID per line." /><Input label="Partner IDs" value={joinLines(list("partnerIds"))} onChange={(v) => setField("partnerIds", splitLines(v))} multiline helper="One canonical UUID per line." /><Input label="Event IDs" value={joinLines(list("eventIds"))} onChange={(v) => setField("eventIds", splitLines(v))} multiline helper="One canonical UUID per line." /></>;
+      return <><Toggle label="Featured content" checked={bool("enabled")} onChange={(v) => setField("enabled", v)} /><Input label="Story IDs" value={joinLines(list("storyIds"))} onChange={(v) => setField("storyIds", splitLines(v))} multiline helper="One ID per line. Copy it from the item's page in the admin." /><Input label="Gallery IDs" value={joinLines(list("galleryIds"))} onChange={(v) => setField("galleryIds", splitLines(v))} multiline helper="One ID per line. Copy it from the item's page in the admin." /><Input label="Partner IDs" value={joinLines(list("partnerIds"))} onChange={(v) => setField("partnerIds", splitLines(v))} multiline helper="One ID per line. Copy it from the item's page in the admin." /><Input label="Event IDs" value={joinLines(list("eventIds"))} onChange={(v) => setField("eventIds", splitLines(v))} multiline helper="One ID per line. Copy it from the item's page in the admin." /></>;
     case "homepage.sections":
-      return <Input label="Section order" value={joinLines(list("order"))} onChange={(v) => setField("order", splitLines(v))} multiline rows={SECTION_IDS.length} helper={`Use every section exactly once: ${SECTION_IDS.join(", ")}.`} />;
+      return <Input label="Section order" value={joinLines(list("order"))} onChange={(v) => setField("order", splitLines(v))} multiline rows={SECTION_IDS.length} helper={`One section per line, each used once: ${SECTION_IDS.join(", ")}.`} />;
     case "login.visual":
-      return <><Toggle label="Visual visibility" checked={bool("enabled")} onChange={(v) => setField("enabled", v)} /><Input label="Kicker" value={text("kicker")} onChange={(v) => setField("kicker", v)} /><Input label="Headline" value={text("headline")} onChange={(v) => setField("headline", v)} multiline /><Input label="Description" value={text("description")} onChange={(v) => setField("description", v)} multiline />{mediaButton("desktopMediaId", "Desktop media")}{mediaButton("mobileMediaId", "Mobile media")}<Input label="Image focus" type="number" value={String(number("focus"))} onChange={(v) => setField("focus", Number(v))} helper="0–100" /><Input label="Overlay" type="number" value={String(number("overlay", 55))} onChange={(v) => setField("overlay", Number(v))} helper="0–100" /></>;
+      return <><Toggle label="Visual visibility" checked={bool("enabled")} onChange={(v) => setField("enabled", v)} hint="Show this image and text beside the sign-in form." /><Input label="Kicker" value={text("kicker")} onChange={(v) => setField("kicker", v)} /><Input label="Headline" value={text("headline")} onChange={(v) => setField("headline", v)} multiline /><Input label="Description" value={text("description")} onChange={(v) => setField("description", v)} multiline />{mediaButton("desktopMediaId", "Desktop media")}{mediaButton("mobileMediaId", "Mobile media")}<Input label="Image focus" type="number" value={String(number("focus"))} onChange={(v) => setField("focus", Number(v))} helper="Which part of the image stays in view when it is cropped, from 0 to 100. 50 is the centre." /><Input label="Overlay" type="number" value={String(number("overlay", 55))} onChange={(v) => setField("overlay", Number(v))} helper="How dark the shade over the image is, from 0 (none) to 100." /></>;
     case "auth.login":
       return <><Input label="Eyebrow" value={text("eyebrow")} onChange={(v) => setField("eyebrow", v)} /><Input label="Heading" value={text("heading")} onChange={(v) => setField("heading", v)} multiline /><Input label="Description" value={text("description")} onChange={(v) => setField("description", v)} multiline /></>;
     case "auth.register":
-      return <><Toggle label="Registration presentation" checked={bool("enabled")} onChange={(v) => setField("enabled", v)} /><Input label="Eyebrow" value={text("eyebrow")} onChange={(v) => setField("eyebrow", v)} /><Input label="Headline" value={text("headline")} onChange={(v) => setField("headline", v)} multiline /><Input label="Description" value={text("description")} onChange={(v) => setField("description", v)} multiline /><Input label="Form kicker" value={text("formKicker")} onChange={(v) => setField("formKicker", v)} /><Input label="Form description" value={text("formDescription")} onChange={(v) => setField("formDescription", v)} multiline />{mediaButton("backgroundMediaId", "Background media")}</>;
+      return <><Toggle label="Join page content" checked={bool("enabled")} onChange={(v) => setField("enabled", v)} hint="Show this text and background on the Join page." /><Input label="Eyebrow" value={text("eyebrow")} onChange={(v) => setField("eyebrow", v)} /><Input label="Headline" value={text("headline")} onChange={(v) => setField("headline", v)} multiline /><Input label="Description" value={text("description")} onChange={(v) => setField("description", v)} multiline /><Input label="Form kicker" value={text("formKicker")} onChange={(v) => setField("formKicker", v)} /><Input label="Form description" value={text("formDescription")} onChange={(v) => setField("formDescription", v)} multiline />{mediaButton("backgroundMediaId", "Background media")}</>;
     case "footer.global":
-      return <><Input label="Tagline" value={text("tagline")} onChange={(v) => setField("tagline", v)} /><Input label="Newsletter kicker" value={text("newsletterKicker")} onChange={(v) => setField("newsletterKicker", v)} /><Input label="Newsletter title" value={text("newsletterTitle")} onChange={(v) => setField("newsletterTitle", v)} /><Input label="Newsletter description" value={text("newsletterDescription")} onChange={(v) => setField("newsletterDescription", v)} multiline /><Input label="Copyright" value={text("copyright")} onChange={(v) => setField("copyright", v)} /><Input label="Instagram" type="url" value={text("instagram")} onChange={(v) => setField("instagram", v)} helper="HTTPS URL only." /><Input label="Strava" type="url" value={text("strava")} onChange={(v) => setField("strava", v)} helper="HTTPS URL only." /><Input label="Contact email" type="email" value={text("contactEmail")} onChange={(v) => setField("contactEmail", v)} /></>;
+      return <><Input label="Tagline" value={text("tagline")} onChange={(v) => setField("tagline", v)} /><Input label="Newsletter kicker" value={text("newsletterKicker")} onChange={(v) => setField("newsletterKicker", v)} /><Input label="Newsletter title" value={text("newsletterTitle")} onChange={(v) => setField("newsletterTitle", v)} /><Input label="Newsletter description" value={text("newsletterDescription")} onChange={(v) => setField("newsletterDescription", v)} multiline /><Input label="Copyright" value={text("copyright")} onChange={(v) => setField("copyright", v)} /><Input label="Instagram" type="url" value={text("instagram")} onChange={(v) => setField("instagram", v)} helper="A full https:// link." /><Input label="Strava" type="url" value={text("strava")} onChange={(v) => setField("strava", v)} helper="A full https:// link." /><Input label="Contact email" type="email" value={text("contactEmail")} onChange={(v) => setField("contactEmail", v)} /></>;
   }
+}
+
+/** Plain-language state of a slot. The public site shows only published content; otherwise the default text. */
+function statusLabel(slot: ManagedSlot | null | undefined) {
+  if (!slot) return "Not saved yet";
+  if (slot.status === "published") return "Published";
+  return slot.status === "archived" ? "Archived" : "Draft";
+}
+function statusDetail(slot: ManagedSlot | null | undefined) {
+  if (slot?.status === "published") return slot.hasUnpublishedChanges ? "You have changes that are not published yet." : "The site shows this content.";
+  return "The site shows the default text.";
 }
 
 function EditorCard({ item }: { item: Item }) {
@@ -195,9 +206,8 @@ function EditorCard({ item }: { item: Item }) {
           <p>{item.label.description}</p>
         </div>
         <div className={styles.status}>
-          <Badge tone={published ? "success" : "info"}>{published ? "Published" : "Not published yet"}</Badge>
-          {published && slot.hasUnpublishedChanges && <p>Unpublished changes</p>}
-          {slot?.status === "archived" && <p>Archived</p>}
+          <Badge tone={published ? "success" : "info"}>{statusLabel(slot)}</Badge>
+          <p>{statusDetail(slot)}</p>
         </div>
       </header>
       <div className="uss-form-grid">

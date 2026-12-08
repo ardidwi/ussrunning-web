@@ -7,7 +7,6 @@
 .uss-event-feedback { padding:var(--space-4) 0; overflow-wrap:anywhere; display:flex; gap:var(--space-4); align-items:center; flex-wrap:wrap; }
 .uss-event-editor-grid { display:grid; grid-template-columns:minmax(0,1fr) 280px; gap:var(--space-6); align-items:start; }
 .uss-event-editor-grid > *, .uss-event-field-grid > * { min-width:0; }
-:is(.uss-event-editor, .uss-event-filters) .uss-field-error:empty { display: none; }
 .uss-event-editor-grid .uss-form-section { margin-bottom:var(--space-6); }
 .uss-event-field-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:var(--space-6); }
 .uss-event-rail { border:1px solid var(--uss-border); padding:var(--space-6); background:var(--uss-surface); }

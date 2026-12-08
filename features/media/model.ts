@@ -38,7 +38,7 @@ export function safeFilename(name: string) {
   return base.replace(/[<>\x00-\x1f]/g, "-").replace(/\.{2,}/g, ".").slice(-255) || "image";
 }
 export function altProblem(alt: string) {
-  if (!alt.trim()) return "Alt text is required. Describe what the image shows.";
+  if (!alt.trim()) return "Add a short description of what the photo shows.";
   if (alt.length > 512 || /[<>]/.test(alt)) return "Use up to 512 plain-text characters.";
   return null;
 }
@@ -52,10 +52,10 @@ export function usageHref(u: MediaUsage) {
 export function mediaMessage(code: string): string {
   const m: Record<string, string> = {
     MEDIA_UNSUPPORTED_TYPE: "Only JPEG, PNG and WebP images are supported.",
-    MEDIA_TOO_LARGE: "The file is larger than the upload limit.",
-    MEDIA_INVALID_CONTENT: "The uploaded file is not a valid image of the stated type. It was discarded.",
-    MEDIA_INVALID_DIMENSIONS: "The image dimensions are outside the allowed range. It was discarded.",
-    MEDIA_ALT_REQUIRED: "Alt text is required.",
+    MEDIA_TOO_LARGE: "This file is larger than the upload limit. Choose a smaller photo.",
+    MEDIA_INVALID_CONTENT: "This file is not a working JPEG, PNG or WebP photo, so it was not saved.",
+    MEDIA_INVALID_DIMENSIONS: "This photo is too large or too small in pixels, so it was not saved.",
+    MEDIA_ALT_REQUIRED: "Add a short description of what the photo shows.",
     MEDIA_VALIDATION_ERROR: "Review the details and try again.",
     MEDIA_NOT_FOUND: "This media item is no longer available.",
     MEDIA_FORBIDDEN: "You do not have permission to manage media.",
@@ -64,9 +64,9 @@ export function mediaMessage(code: string): string {
     MEDIA_IN_USE: "This image is still used (or appears in content history), so it cannot be archived.",
     MEDIA_UPLOAD_FAILED: "The upload did not complete. Try again.",
     MEDIA_UPLOAD_EXPIRED: "The upload link expired. Start the upload again.",
-    MEDIA_UPLOAD_INCOMPLETE: "The file has not reached storage yet. Try again in a moment.",
+    MEDIA_UPLOAD_INCOMPLETE: "The upload has not finished yet. Try again in a moment.",
     MEDIA_RATE_LIMITED: "Too many uploads in a short time. Wait a minute and try again.",
-    MEDIA_NOT_CONFIGURED: "Media settings are misconfigured. Contact an administrator.",
+    MEDIA_NOT_CONFIGURED: "Photo uploads are not set up correctly. Contact an administrator.",
     MEDIA_UNAVAILABLE: "The media library is temporarily unavailable.",
     UNAUTHENTICATED: "Sign in again to continue.", EMAIL_NOT_VERIFIED: "Verify your account before managing media.",
     ACCOUNT_SUSPENDED: "Your account is currently suspended.", ACCOUNT_DEACTIVATED: "Your account is no longer active.",

@@ -30,7 +30,7 @@ export async function SiteContentWorkspace() {
       <header className="uss-member-intro">
         <p className="uss-member-kicker">USS CMS / WEBSITE</p>
         <h1>WEBSITE CONTENT.</h1>
-        <p>Edit the text and images on the public site. Changes go live when you publish.</p>
+        <p>Edit the text, links and images shown on the public website.</p>
       </header>
       <SiteContentEditor items={items} />
     </>

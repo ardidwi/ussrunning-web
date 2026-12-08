@@ -120,8 +120,12 @@
   letter-spacing: normal;
   overflow-wrap: anywhere;
 }
+/* Reserve space only while a message exists. The empty region keeps zero height (not display:none) so it stays
+   in the accessibility tree and a message added later is still announced by aria-live. */
 .uss-field-error:empty {
-  visibility: hidden;
+  height: 0;
+  flex-basis: 0;
+  overflow: hidden;
 }
 .uss-field-success {
   color: var(--uss-success);

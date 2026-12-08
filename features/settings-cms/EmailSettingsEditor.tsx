@@ -8,7 +8,6 @@ import {
   type EditableEmailTemplate, type EmailCopy, type EmailCopyField,
 } from "@/lib/notifications/email-copy-rules";
 import { previewEmailSettings, publishEmailSettings } from "./settings-actions";
-import "./settings-cms.css";
 
 type Template = { key: EditableEmailTemplate; version: number; copy: EmailCopy; updatedAt: string | null };
 type Defaults = Record<EditableEmailTemplate, Required<EmailCopy>>;

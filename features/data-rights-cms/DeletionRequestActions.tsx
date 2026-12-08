@@ -5,7 +5,6 @@ import { Button, Field, Input, Textarea } from "@/components/ui";
 import { decideDeletionRequest, executeDeletionRequest } from "@/lib/data-rights/data-rights-actions";
 import { dataRightsMessage, REASON_MAX } from "@/lib/data-rights/data-rights-presentation";
 import type { AdminDeletionRequestDTO, DataRightsResult, DeletionRequestDTO, ExecutionResult } from "@/lib/data-rights/data-rights-types";
-import "./data-rights-cms.css";
 
 export interface QueueAdapters {
   decide: (input: { id: string; expectedVersion: number; decision: "approve" | "reject"; reason: string }) => Promise<DataRightsResult<DeletionRequestDTO>>;
