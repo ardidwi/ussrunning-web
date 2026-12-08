@@ -1,8 +1,8 @@
 # Investigation: permanent USS Member Card for run check-in
 
-**Date:** 2026-12-08 WIB  
-**Source:** `ardidwi/ussrunning-web`, remote `main` observed at `34bcbecaaf4ae010370625e7180f77630b8cbbae`  
-**Requested local branch/worktree:** `local/scanner-member-card`, `..\uss-scanner`  
+**Date:** 2026-12-08 WIB\
+**Source:** `ardidwi/ussrunning-web`, remote `main` observed at `34bcbecaaf4ae010370625e7180f77630b8cbbae`\
+**Requested local branch/worktree:** `local/scanner-member-card`, `..\uss-scanner`\
 **Status:** Read-only investigation complete; implementation and local commit blocked by workspace access. No tests, builds, dev servers, browsers, remote writes, or production changes performed.
 
 ## 1. Decision
