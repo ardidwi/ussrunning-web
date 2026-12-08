@@ -1,4 +1,5 @@
 import { loadCmsPermissions } from "@/features/permissions/server";
+import { redirectWhenSessionEnded } from "@/lib/auth/signed-in";
 import { PermissionsProvider } from "@/features/permissions/Permissions";
 import { permissionView } from "@/features/permissions/model";
 import { CmsShell } from "@/features/cms/CmsShell";
@@ -42,6 +43,8 @@ export default async function AdminPage({
 }: {
   searchParams: Promise<Query>;
 }) {
+  // P0b: an expired session goes to sign-in (and back here) instead of the admin shell around an error.
+  await redirectWhenSessionEnded();
   const [context, query] = await Promise.all([
     loadCmsPermissions(),
     searchParams,

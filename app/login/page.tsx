@@ -1,10 +1,10 @@
+import { redirect } from "next/navigation";
 import LoginForm from "@/components/LoginForm";
 import AuthFlow from "@/components/auth/AuthFlow";
 import type { AuthFlow as Flow } from "@/lib/auth/contract";
 import { getClientAuthPolicy } from "@/lib/auth/policy";
 import { safeReturnPath } from "@/lib/auth/return-path";
 import { hasActiveSession } from "@/lib/auth/signed-in";
-import { redirect } from "next/navigation";
 import AuthShell from "@/components/auth/AuthShell";
 import type { Metadata } from "next";
 import { pageMetadata } from "@/features/seo/metadata";
@@ -29,9 +29,13 @@ export default async function LoginPage({
     requested === "forgot" || requested === "reset" || requested === "verify"
       ? requested
       : "login";
-  // P0b: a signed-in member who opens the sign-in form (e.g. via an old MY USS link) goes where they were headed,
-  // instead of seeing a form that suggests they were signed out.
-  if (flow === "login" && (await hasActiveSession())) redirect(safeReturnPath(params.returnTo));
+  const returnTo = safeReturnPath(params.returnTo);
+  // P0b: an ordinary sign-in link must not make a signed-in member sign in again; they go where they were headed.
+  // Explicit recovery and expired-session flows stay reachable. Destination guards still decide account status,
+  // onboarding and permissions; this grants no access.
+  if (flow === "login" && params.reason !== "session-expired" && await hasActiveSession()) {
+    redirect(returnTo);
+  }
   const copy = {
     login: [
       "WELCOME BACK",
@@ -60,7 +64,7 @@ export default async function LoginPage({
       {flow === "login" ? (
         <LoginForm
           policy={getClientAuthPolicy()}
-          returnTo={safeReturnPath(params.returnTo)}
+          returnTo={returnTo}
           sessionExpired={params.reason === "session-expired"}
         />
       ) : (
@@ -68,7 +72,7 @@ export default async function LoginPage({
           key={flow}
           flow={flow}
           policy={getClientAuthPolicy()}
-          returnTo={safeReturnPath(params.returnTo)}
+          returnTo={returnTo}
           sessionExpired={params.reason === "session-expired"}
           signedIn={flow === "verify" ? await hasActiveSession() : false}
         />

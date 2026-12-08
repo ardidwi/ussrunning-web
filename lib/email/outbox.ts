@@ -87,7 +87,8 @@ export async function systemRefreshCount(accountId: string, windowSeconds: numbe
   return rows[0]?.n ?? 0;
 }
 
-export interface DrainDelivery { provider: EmailProvider; from: string; baseUrl: string; ttlSeconds: number }
+/** intentPath (P0b): the account's selected run, so a link regenerated here still leads back to it. */
+export interface DrainDelivery { provider: EmailProvider; from: string; baseUrl: string; ttlSeconds: number; intentPath?: (accountId: string) => Promise<string | undefined> }
 export interface DrainReport { scanned: number; sent: number; deferred: number; failed: number; skipped: number; quotaStop: boolean }
 /**
  * Sends waiting verification emails. The link is made at send time: right before the send, the account's live
@@ -120,7 +121,7 @@ export async function drainVerificationEmails(delivery: DrainDelivery, limit: nu
     }
     let result: ProviderResult;
     try {
-      result = await delivery.provider.send({ ...verificationEmail(verificationUrl(delivery.baseUrl, token), delivery.ttlSeconds / 60),
+      result = await delivery.provider.send({ ...verificationEmail(verificationUrl(delivery.baseUrl, token, await delivery.intentPath?.(claimed.account_id)), delivery.ttlSeconds / 60),
         to: claimed.recipient, from: delivery.from, idempotencyKey: `${claimed.idempotency_key}/attempt-${claimed.attempt_count}` });
     } catch { result = { ok: false, code: "EMAIL_DELIVERY_FAILED", retryable: true }; }
     if (result.ok && /^[A-Za-z0-9_-]{1,200}$/.test(result.messageId)) {

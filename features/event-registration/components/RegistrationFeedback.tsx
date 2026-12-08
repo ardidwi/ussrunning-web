@@ -1,7 +1,7 @@
 "use client";
 import { Button, LinkButton } from "@/components/ui";
 import { ServiceFeedback } from "@/features/shared/ServiceFeedback";
-import { safeReturnPath } from "@/lib/auth/return-path";
+import { eventReturnPath } from "@/lib/auth/return-path";
 import { registrationMessages } from "../model";
 export function RegistrationFeedback({
   code,
@@ -12,18 +12,16 @@ export function RegistrationFeedback({
   retry?: () => void;
   returnTo?: string;
 }) {
-  // P0b: on a public run page a visitor without a session is asked to sign in (and comes back to this run),
-  // not told their session expired. The registration API stays the authority on who may register.
-  if (code === "UNAUTHENTICATED" && returnTo.startsWith("/runs/")) {
-    const back = encodeURIComponent(safeReturnPath(returnTo));
+  const eventPath = eventReturnPath(returnTo);
+  if (code === "UNAUTHENTICATED" && eventPath) {
+    const intent = encodeURIComponent(eventPath);
     return (
-      <div className="uss-registration-feedback" role="status">
-        <p>Sign in to your USS account to register for this run.</p>
-        <LinkButton href={`/login?returnTo=${back}`}>Sign in to register</LinkButton>
-        <LinkButton href={`/join?returnTo=${back}`} variant="text">
-          New to USS? Create your USS ID
-        </LinkButton>
-      </div>
+      <section className="uss-registration-panel" aria-label="Join this run">
+        <h2>Join this run</h2>
+        <p>Sign in with your USS ID or create a free membership to register.</p>
+        <LinkButton href={`/login?returnTo=${intent}`}>Sign in</LinkButton>
+        <LinkButton href={`/join?returnTo=${intent}`} variant="secondary">Create a USS ID</LinkButton>
+      </section>
     );
   }
   const message = registrationMessages[code];

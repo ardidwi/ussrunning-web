@@ -11,6 +11,7 @@ import { hasActivePass } from './notification-repository';
 import type { NotificationRecord } from './notification-types';
 import { logEvent } from '@/lib/observability/logger';
 import { verificationTtlSeconds } from '@/lib/email/config';
+import { verificationIntentPath } from '@/lib/auth/verification-intent';
 import { type Budget, budgetAllows, deferDelivery, deferSeconds, drainVerificationEmails, priorityRank, readBudget } from '@/lib/email/outbox';
 
 export interface JobDelivery { provider: EmailProvider; from: string; baseUrl: string }
@@ -87,7 +88,7 @@ export async function runNotificationJob(delivery?: JobDelivery, now: () => numb
     // 1. Verification emails first: they gate a member's account. The drain makes each link at send time.
     let ttlSeconds = 1800;
     try { ttlSeconds = verificationTtlSeconds(); } catch { /* invalid override: keep the 30-minute default */ }
-    const verification = await drainVerificationEmails({ ...d, ttlSeconds }, policy.batchSize);
+    const verification = await drainVerificationEmails({ ...d, ttlSeconds, intentPath: verificationIntentPath }, policy.batchSize);
     report.verificationSent = verification.sent; report.verificationDeferred = verification.deferred;
     budget.remaining = Math.max(0, budget.remaining - verification.sent);
     if (verification.quotaStop) { report.quotaStop = true; return report; }

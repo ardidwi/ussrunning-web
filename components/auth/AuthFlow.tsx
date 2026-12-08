@@ -32,7 +32,7 @@ import {
   validateAuth,
   emailError,
 } from "@/lib/auth/validation";
-import { safeReturnPath } from "@/lib/auth/return-path";
+import { eventReturnPath, safeReturnPath } from "@/lib/auth/return-path";
 import { authMessages } from "@/lib/auth/auth-errors";
 import { AuthStatus } from "./AuthStatus";
 import ResendVerification from "./ResendVerification";
@@ -74,6 +74,8 @@ function FlowContent({
   const loginHref = returnTo
     ? "/login?returnTo=" + encodeURIComponent(safeReturnPath(returnTo))
     : "/login";
+  const eventPath = eventReturnPath(returnTo);
+  const joinHref = eventPath ? "/join?returnTo=" + encodeURIComponent(eventPath) : "/join";
   const request = useAuthRequest(adapter);
   const [proof, setProof] = useState(token);
   const [proofReady, setProofReady] = useState(Boolean(token) || (flow !== "verify" && flow !== "reset"));
@@ -159,8 +161,10 @@ function FlowContent({
       response?.state === "password_reset"
     ) {
       // Remove consumed bearer material from the address bar; never persist it.
-      if (response.state !== "verification_required")
-        window.history.replaceState(null, "", "/login?flow=" + flow);
+      if (response.state !== "verification_required") {
+        const query = new URLSearchParams({ flow, returnTo: safeReturnPath(returnTo) });
+        window.history.replaceState(null, "", "/login?" + query.toString());
+      }
       if (response.state !== "verification_required") setProof(undefined);
       setValues((current) => ({
         ...current,
@@ -210,6 +214,7 @@ function FlowContent({
         policy={policy}
         adapter={adapter}
         initialEmail={result.email ?? values.email}
+        returnTo={returnTo}
       />
     );
   if (verificationRequired) {
@@ -278,6 +283,7 @@ function FlowContent({
               email={pendingEmail}
               adapter={adapter}
               policy={policy}
+              returnTo={eventPath}
               initialRetryAfterSeconds={
                 result && "retryAfterSeconds" in result
                   ? result.retryAfterSeconds
@@ -318,7 +324,7 @@ function FlowContent({
           loginHref={loginHref}
           result={{ state: "error", code: "RESET_INVALID" }}
         />
-        <Link href="/login?flow=forgot">Request a password reset link</Link>
+        <Link href={"/login?flow=forgot&returnTo=" + encodeURIComponent(safeReturnPath(returnTo))}>Request a password reset link</Link>
       </div>
     );
   if (
@@ -329,7 +335,7 @@ function FlowContent({
     return (
       <div className="uss-auth-flow">
         <AuthStatus loginHref={loginHref} result={result} />
-        <Link href="/login?flow=forgot">Request a new reset link</Link>
+        <Link href={"/login?flow=forgot&returnTo=" + encodeURIComponent(safeReturnPath(returnTo))}>Request a new reset link</Link>
         <Link href={loginHref}>Back to sign in</Link>
       </div>
     );
@@ -569,16 +575,17 @@ function FlowContent({
             email={initialEmail}
             adapter={adapter}
             policy={policy}
+            returnTo={eventPath}
           />
         ) : (
           // Resend only works for the signed-in account, so a signed-out visitor gets one action instead.
-          <LinkButton href="/login" variant="secondary">
+          <LinkButton href={loginHref} variant="secondary">
             Sign in to send the link
           </LinkButton>
         ))}
       {flow !== "login" && <Link href={loginHref}>Back to sign in</Link>}
       {flow === "login" && (
-        <Link href="/join">New to USS? Create an account</Link>
+        <Link href={joinHref}>New to USS? Create an account</Link>
       )}
     </div>
   );

@@ -9,7 +9,7 @@ import { logEvent } from "@/lib/observability/logger";
 import { normalizeAuthCode } from "./auth-errors";
 import { getClientAuthPolicy } from "./policy";
 import { validateAuth } from "./validation";
-import { safeReturnPath } from "./return-path";
+import { eventReturnPath, safeReturnPath } from "./return-path";
 import type { AuthInput, AuthOperation, AuthResult } from "./contract";
 import type { CurrentAccount } from "./types";
 import type { VerificationResult } from "@/lib/email/types";
@@ -23,9 +23,9 @@ export type AuthFlowDependencies = {
   signup(email: string, password: string, name: string): Promise<Reply>;
   account(): Promise<CurrentAccount | null>;
   consent(account: CurrentAccount): Promise<void>;
-  resend(): Promise<VerificationResult>;
+  resend(returnTo?: string): Promise<VerificationResult>;
   /** Automatic send on sign-in of a pending account: only when no unexpired link exists. Optional for older test doubles. */
-  autoVerify?(account: CurrentAccount): Promise<VerificationResult>;
+  autoVerify?(account: CurrentAccount, returnTo?: string): Promise<VerificationResult>;
   verify(token: string): Promise<VerificationResult>;
   forgot(email: string, redirectTo: string): Promise<Reply>;
   reset(password: string, token: string): Promise<Reply>;
@@ -51,7 +51,7 @@ const production: AuthFlowDependencies = {
   signup: (email, password, name) => getAuth().signUp.email({ email, password, name }),
   account: getCutoverAccount, consent: recordSignupPrivacy,
   resend: requestOwnEmailVerification, verify: verifyEmailProof,
-  autoVerify: account => issueEmailVerification(account.id, { onlyWithoutLiveLink: true }),
+  autoVerify: (account, returnTo) => issueEmailVerification(account.id, { onlyWithoutLiveLink: true, returnTo }),
   outboxHolding: () => outboxIsHolding(),
   forgot: (email, redirectTo) => getAuth().requestPasswordReset({ email, redirectTo }),
   reset: (newPassword, token) => getAuth().resetPassword({ newPassword, token }),
@@ -180,7 +180,7 @@ export async function executeAuthFlow(operation: AuthOperation, form: FormData, 
       if (account.status === "suspended") return fail("ACCOUNT_SUSPENDED");
       if (account.status === "deactivated") return fail("ACCOUNT_DEACTIVATED");
       step = "verification_send";
-      return verification(await deps.resend(), true);
+      return verification(await deps.resend(eventReturnPath(returnTo)), true);
     }
     step = "provider_other";
     if (operation === "forgot") {
@@ -229,7 +229,7 @@ export async function executeAuthFlow(operation: AuthOperation, form: FormData, 
       // Register sends now (normal resend cooldown). Sign-in of a pending account sends automatically only when no
       // unexpired link exists; "a live link already exists" is not an error for the member.
       step = "verification_send";
-      const delivery = operation === "register" ? await deps.resend() : deps.autoVerify ? await autoVerifySafely(deps.autoVerify, account) : undefined;
+      const delivery = operation === "register" ? await deps.resend(eventReturnPath(returnTo)) : deps.autoVerify ? await autoVerifySafely(deps.autoVerify, account, eventReturnPath(returnTo)) : undefined;
       if (delivery?.code === "ACCOUNT_ALREADY_ACTIVE") { const latest = await deps.account(); return { state: "already_verified", accountStatus: latest?.status ?? "unknown" }; }
       const liveLinkExists = operation === "login" && delivery?.code === "VERIFICATION_RESEND_COOLDOWN";
       const emailStatus = emailStatusOf(delivery);
@@ -247,8 +247,8 @@ export async function executeAuthFlow(operation: AuthOperation, form: FormData, 
  * P0a: a failed automatic send on sign-in must not turn a successful sign-in into UNKNOWN_ERROR. Like the register
  * send (requestOwnEmailVerification), a thrown error becomes VERIFICATION_UNAVAILABLE and the member stays pending.
  */
-async function autoVerifySafely(send: NonNullable<AuthFlowDependencies["autoVerify"]>, account: CurrentAccount): Promise<VerificationResult> {
-  try { return await send(account); }
+async function autoVerifySafely(send: NonNullable<AuthFlowDependencies["autoVerify"]>, account: CurrentAccount, returnTo?: string): Promise<VerificationResult> {
+  try { return await send(account, returnTo); }
   catch (error) {
     logEvent("error", "auth.flow_exception", { operation: "login", step: "verification_send", codeType: "caught", cause: error instanceof Error ? error : { error: "NonError" } });
     return { ok: false, code: "VERIFICATION_UNAVAILABLE" };

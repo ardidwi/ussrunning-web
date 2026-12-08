@@ -3,6 +3,8 @@ import { NEON_AUTH_SESSION_COOKIE_NAME } from "@neondatabase/auth/server";
 
 /** Kept in sync with lib/observability/request-context.ts (the proxy stays dependency-light). */
 const REQUEST_ID_HEADER = "x-uss-request-id";
+/** Kept in sync with lib/auth/signed-in.ts: the requested path, so a private shell can send an ended session to sign-in and back. */
+const REQUEST_PATH_HEADER = "x-uss-path";
 const RESPONSE_REQUEST_ID_HEADER = "x-request-id";
 const PROTECTED = /^\/(?:dashboard|admin)(?:\/|$)/;
 
@@ -29,6 +31,7 @@ export function proxy(request: NextRequest) {
   }
   const headers = new Headers(request.headers);
   headers.set(REQUEST_ID_HEADER, requestId);
+  headers.set(REQUEST_PATH_HEADER, `${pathname}${search}`);
   const response = NextResponse.next({ request: { headers } });
   response.headers.set(RESPONSE_REQUEST_ID_HEADER, requestId);
   return response;

@@ -50,6 +50,8 @@ test("every mandatory admin slot is registered, not just imported", () => {
 function route(context) {
   const imports = {
     "@/features/permissions/server": { loadCmsPermissions: async () => context },
+    // Session routing (P0b) is covered by tests/public-account-navigation.test.mjs and the signed-in e2e.
+    "@/lib/auth/signed-in": { redirectWhenSessionEnded: async () => {} },
     "@/features/permissions/Permissions": { PermissionsProvider: "permissions-provider" },
     "@/features/permissions/model": permissionModel,
     "@/features/cms/CmsShell": { CmsShell: "cms-shell" },

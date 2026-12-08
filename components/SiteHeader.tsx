@@ -6,6 +6,10 @@ import { useState } from "react";
 import { Button, LinkButton } from "@/components/ui/Button";
 import { Modal } from "@/components/ui/Modal";
 
+// Let the protected dashboard resolve the current session on the server.
+// Guests are redirected to sign-in by proxy.ts; members keep their session.
+const accountHref = "/dashboard";
+
 const navItems = [
   ["RUNS", "/runs"],
   ["ABOUT", "/about"],
@@ -44,7 +48,7 @@ export default function SiteHeader() {
             ))}
           </nav>
           <LinkButton
-            href="/dashboard"
+            href={accountHref}
             variant="navigation"
             className="uss-public-account"
           >
@@ -73,7 +77,7 @@ export default function SiteHeader() {
         }
       >
         <nav aria-label="Mobile navigation">
-          {[...navItems, ["MY USS", "/dashboard"]].map(([label, href]) => (
+          {[...navItems, ["MY USS", accountHref]].map(([label, href]) => (
             <Link
               key={href}
               href={href}

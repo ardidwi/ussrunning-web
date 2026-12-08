@@ -226,3 +226,37 @@ test('24-hour links (EMAIL_VERIFICATION_TTL_MINUTES=1440): proof expiry, email w
   assert.match(resend.calls.at(-1).message.text,/expires in 24 hours/);
  }finally{delete process.env.EMAIL_VERIFICATION_TTL_MINUTES;}
 });
+
+test('P0b: the selected run survives activation, including a link the outbox regenerates later; it never reserves a place',async()=>{
+ const intent=load('lib/auth/verification-intent.ts');
+ const slug='p0b-intent-'+randomUUID().slice(0,8),path='/runs/'+slug;
+ const [event]=await query(`INSERT INTO uss.events(slug,title,starts_at,ends_at,status,capacity,venue_name,timezone,checkin_enabled)
+  VALUES($1,'Intent Run',now()+interval '9 days',now()+interval '9 days 3 hours','registration_open',NULL,'Synthetic venue','Asia/Jakarta',false) RETURNING id`,[slug]);
+ const linkOf=call=>new URL(call.message.text.match(/Verify email: (.+)/)[1]);
+ // Signup from the run while the daily quota is used up: the email waits in the outbox.
+ const a=await pending();resend.next='quota';
+ assert.equal((await verification.issueEmailVerification(a.id,{returnTo:path})).code,'VERIFICATION_QUEUED');
+ const audit=await query("SELECT change_summary FROM uss.audit_logs WHERE entity_id=$1 AND action='account.verification_intent'",[a.id]);
+ assert.deepEqual(audit.map(r=>r.change_summary),[{eventId:event.id}],'only the event id is stored');
+ // Hours later the cron regenerates the link at send time: it still leads back to the run.
+ resend.calls.length=0;resend.next='ok';await makeDue();
+ const report=await job.runNotificationJob(fakeDelivery());
+ assert.equal(report.verificationSent,1);
+ const link=linkOf(resend.calls[0]);
+ assert.equal(link.search,'','no proof or intent in the HTTP query');
+ assert.equal(new URLSearchParams(link.hash.slice(1)).get('returnTo'),path);
+ assert.equal((await verification.verifyEmailProof(new URLSearchParams(link.hash.slice(1)).get('token'))).code,'VERIFICATION_SUCCESS');
+ // A request without a run keeps the recorded one; repeating the same run records nothing new.
+ assert.equal(await intent.verificationIntentPath(a.id),path);
+ await intent.recordVerificationIntent(a.id,path);
+ assert.equal((await query("SELECT count(*)::int n FROM uss.audit_logs WHERE entity_id=$1 AND action='account.verification_intent'",[a.id]))[0].n,1);
+ // Unsafe, unknown or non-public destinations are never stored or linked.
+ const b=await pending();
+ for(const unsafe of ['/admin','https://evil.example','/runs/'+slug+'?x=1','/runs/does-not-exist-'+randomUUID().slice(0,8)])await intent.recordVerificationIntent(b.id,unsafe);
+ assert.equal(await intent.verificationIntentPath(b.id),undefined);
+ await query("UPDATE uss.events SET visibility='members_only' WHERE id=$1",[event.id]);
+ assert.equal(await intent.verificationIntentPath(a.id),undefined,'a run that is no longer public is dropped');
+ await query("UPDATE uss.events SET visibility='public' WHERE id=$1",[event.id]);
+ // Navigation intent only: activation never registers the member for the run.
+ assert.equal((await query("SELECT count(*)::int n FROM uss.event_registrations WHERE account_id=$1",[a.id]))[0].n,0);
+});

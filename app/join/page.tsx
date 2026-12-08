@@ -1,11 +1,11 @@
 import Link from "next/link";
+import { eventReturnPath, safeReturnPath } from "@/lib/auth/return-path";
 import JoinForm from "@/components/JoinForm";
 import { getClientAuthPolicy } from "@/lib/auth/policy";
 import type { Metadata } from "next";
 import { pageMetadata } from "@/features/seo/metadata";
 import { redirect } from "next/navigation";
 import { hasActiveSession } from "@/lib/auth/signed-in";
-import { safeReturnPath } from "@/lib/auth/return-path";
 
 export const metadata: Metadata = pageMetadata({
   path: "/join",
@@ -15,13 +15,11 @@ export const metadata: Metadata = pageMetadata({
 
 export const dynamic = "force-dynamic";
 
-export default async function JoinPage({
-  searchParams,
-}: {
-  searchParams: Promise<Record<string, string | string[] | undefined>>;
-}) {
+export default async function JoinPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  const params = await searchParams;
   // P0b: members who are already signed in have nothing to join; send them to MY USS or where they were headed.
-  if (await hasActiveSession()) redirect(safeReturnPath((await searchParams).returnTo));
+  if (await hasActiveSession()) redirect(safeReturnPath(params.returnTo));
+  const returnTo = eventReturnPath(params.returnTo);
   return (
     <main className="join-shell join-shell-v4">
       <section className="join-intro join-intro-v4">
@@ -71,7 +69,7 @@ export default async function JoinPage({
             <span>MEMBERSHIP / ACCOUNT</span>
           </div>
 
-          <JoinForm policy={getClientAuthPolicy()} />
+          <JoinForm policy={getClientAuthPolicy()} returnTo={returnTo} />
         </div>
       </section>
     </main>

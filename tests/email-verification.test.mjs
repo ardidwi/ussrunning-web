@@ -178,3 +178,45 @@ test('actual pinned Resend SDK does not log provider responses with embedded sec
  try{const result=await new Resend('fake-key').emails.send({from:'no-reply@example.com',to:'test@example.com',subject:'Test',html:'Test'});assert.ok(result.error);assert.equal(logs,0);}
  finally{globalThis.fetch=originalFetch;console.error=originalError;}
 });
+
+
+test('event intent survives verification without becoming an external redirect or HTTP proof parameter',async()=>{
+ const event='/runs/sunday-community-run';
+ const a=await account();
+ assert.equal((await service.issueEmailVerification(a.id,{returnTo:event})).code,'VERIFICATION_ISSUED');
+ const link=new URL(sent.at(-1).message.text.match(/Verify email: (.+)/)[1]);
+ const fragment=new URLSearchParams(link.hash.slice(1));
+ const token=fragment.get('token');
+ assert.equal(link.search,'');
+ assert.equal(fragment.get('returnTo'),event);
+ assert.match(token,/^[A-Za-z0-9_-]{43}$/);
+ const response=await route.GET();
+ const script=(await response.text()).match(/<script nonce="[^"]+">([\s\S]*?)<\/script>/)[1];
+ const invalid=['https://evil.example.com','//evil.example.com','/admin','/runs/../admin','/runs/run?token=abc','/runs/run\n'];
+ for(const intent of [event,...invalid]){
+  let destination,cleared=false;
+  const location={hash:'#'+new URLSearchParams({token,returnTo:intent}).toString(),pathname:'/api/account/verify-email',replace(value){destination=value;}};
+  vm.runInNewContext(script,{URLSearchParams,location,history:{replaceState(){cleared=true;}},document:{getElementById(){return {};}}});
+  assert.ok(cleared);
+  const next=new URL(destination,'https://uss.example.com');
+  assert.equal(next.origin,'https://uss.example.com');
+  assert.equal(next.pathname,'/login');
+  assert.equal(next.searchParams.get('flow'),'verify');
+  assert.equal(next.searchParams.get('returnTo'),intent===event?event:null);
+  assert.equal(next.searchParams.has('token'),false);
+  assert.equal(new URLSearchParams(next.hash.slice(1)).get('token'),token);
+  assert.equal(new URLSearchParams(new URL(proofs.verificationUrl('https://uss.example.com',token,intent)).hash.slice(1)).get('returnTo'),intent===event?event:null);
+ }
+ assert.equal((await row('accounts',a.id)).status,'pending_verification');
+});
+
+
+test('membership completion accepts canonical event routes only',()=>{
+ const {eventReturnPath,onboardingHref}=load('lib/auth/return-path.ts');
+ assert.equal(eventReturnPath('/runs/sunday-run'),'/runs/sunday-run');
+ assert.equal(onboardingHref('/runs/sunday-run'),'/dashboard/onboarding?returnTo=%2Fruns%2Fsunday-run');
+ for(const value of [undefined,null,{},['/runs/run'],'/runs/','/runs/RUN','/runs/run\n','/runs/run?next=/admin','/runs/run#proof','/runs/%2e%2e','/admin','//evil.example.com','https://evil.example.com']){
+  assert.equal(eventReturnPath(value),undefined);
+  assert.equal(onboardingHref(value),'/dashboard/onboarding');
+ }
+});
