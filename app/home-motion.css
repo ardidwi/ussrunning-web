@@ -330,3 +330,39 @@ html:has(.uss-motion-story) {
 @media(prefers-reduced-motion:reduce) {
   .uss-motion-copy,.uss-motion-scrubber { transition:none; transform:none; }
 }
+
+/* Immediate homepage route: outside the animated copy and beneath the fixed header.
+   Reserve space in the first chapter without changing particle timing or the CMS CTA. */
+.uss-home-quick-actions {
+  position:absolute;
+  z-index:7;
+  inset-block-start:calc(var(--header-height) + 12px);
+  inset-inline-start:var(--page-gutter);
+  max-width:calc(100% - 2 * var(--page-gutter));
+}
+.uss-home-explore-runs {
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  gap:var(--space-2);
+  min-height:var(--control-height);
+  padding:var(--space-2) var(--space-4);
+  background:var(--red);
+  color:var(--black);
+  font-size:var(--uss-type-label);
+  font-weight:800;
+  text-transform:uppercase;
+  letter-spacing:.06em;
+  text-decoration:none;
+}
+.uss-home-explore-runs:hover {
+  background:var(--off);
+  color:var(--black);
+}
+.uss-home-explore-runs:focus-visible {
+  outline:3px solid var(--off);
+  outline-offset:4px;
+}
+.uss-motion-chapter:first-child {
+  padding-block-start:max(132px,calc(var(--header-height) + 80px));
+}

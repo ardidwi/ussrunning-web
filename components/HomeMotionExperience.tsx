@@ -163,6 +163,14 @@ export default function HomeMotionExperience({
     <section ref={sectionRef} className={`uss-motion-story is-chapter-${activeChapter + 1}`} data-chapter={activeChapter + 1} aria-label="USS Running introduction">
       <SiteHeader />
 
+      {/* Always reachable on the first viewport, independent of particle/scroll state.
+          Preserve the CMS-owned chapter CTA and the editorial animation below. */}
+      <div className="uss-home-quick-actions">
+        <Link href="/runs" className="uss-home-explore-runs">
+          Explore runs <span aria-hidden="true">↗</span>
+        </Link>
+      </div>
+
       <div className="uss-motion-stage">
         {imageUrl ? <div className="uss-motion-background" aria-hidden="true"><img src={imageUrl} alt="" /></div> : null}
         <div className="uss-motion-scrim" aria-hidden="true" />
