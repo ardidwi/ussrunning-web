@@ -780,3 +780,100 @@
 @media (max-width: 539px) {
   .uss-control-room-stats { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* Super-admin member dossier (Admin > Members > detail). */
+.uss-member-dossier {
+  display: grid;
+  gap: var(--space-6);
+  grid-template-columns: minmax(0, 1fr);
+  margin-top: var(--space-6);
+}
+.uss-member-dossier h2 {
+  margin: 0 0 var(--space-4);
+}
+.uss-dossier-profile-body {
+  display: grid;
+  gap: var(--space-6);
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+}
+.uss-dossier-photo {
+  margin: 0;
+  width: min(100%, 12rem);
+  aspect-ratio: 1;
+  border: 1px solid var(--uss-border);
+  overflow: hidden;
+}
+.uss-dossier-photo img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.uss-dossier-photo-empty {
+  display: grid;
+  place-items: center;
+  height: 100%;
+  padding: var(--space-4);
+  color: var(--uss-muted);
+  text-align: center;
+}
+.uss-dossier-card {
+  display: grid;
+  gap: var(--space-2);
+  max-width: 24rem;
+  padding: var(--space-5);
+  border: 1px solid var(--uss-border);
+  background: var(--uss-surface);
+}
+.uss-dossier-card-brand,
+.uss-dossier-card-note {
+  color: var(--uss-muted);
+  font-size: var(--uss-type-label);
+  letter-spacing: 0.08em;
+}
+.uss-dossier-card-name {
+  font-size: 1.25rem;
+  overflow-wrap: anywhere;
+}
+.uss-dossier-card-id {
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.06em;
+}
+.uss-contact-reveal {
+  display: grid;
+  gap: var(--space-4);
+  justify-items: start;
+}
+.uss-contact-reveal .uss-admin-facts {
+  width: 100%;
+}
+.uss-dossier-events {
+  display: grid;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.uss-dossier-events li {
+  display: grid;
+  gap: var(--space-1) var(--space-4);
+  grid-template-columns: minmax(0, 1fr);
+  padding: var(--space-3) 0;
+  border-top: 1px solid var(--uss-border);
+}
+.uss-dossier-events li strong {
+  overflow-wrap: anywhere;
+}
+.uss-dossier-events li span {
+  color: var(--uss-muted);
+}
+@media (min-width: 768px) {
+  .uss-dossier-profile-body {
+    grid-template-columns: 12rem minmax(0, 1fr);
+  }
+  .uss-dossier-events li {
+    grid-template-columns: minmax(0, 2fr) repeat(3, minmax(0, 1fr));
+    align-items: baseline;
+  }
+}

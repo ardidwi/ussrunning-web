@@ -1,5 +1,5 @@
 import { LinkButton } from "@/components/ui";
-import { getMemberDirectoryEntry, listMemberDirectory } from "@/lib/admin-users/user-actions";
+import { getMemberDirectoryEntry, getMemberDossier, listMemberDirectory } from "@/lib/admin-users/user-actions";
 import { text, type Query } from "@/features/history/query";
 import { ServiceFeedback } from "@/features/shared/ServiceFeedback";
 import { MemberDetailView, MemberDirectoryView } from "./MemberViews";
@@ -30,7 +30,10 @@ export async function MembersWorkspace({ query, canManageUsers = false, canManag
         return <Unavailable title="Member unavailable." body="The account could not be loaded. No changes were made." />;
       return <ServiceFeedback code={result.code === "USER_FORBIDDEN" ? "INSUFFICIENT_PERMISSION" : result.code} returnTo="/admin?module=members" />;
     }
-    return <MemberDetailView detail={result.data} canManageUsers={canManageUsers} canManageRoles={canManageRoles} />;
+    // Super admins (users.manage) also get the dossier; the server re-checks the permission. Restricted admins never request it.
+    const dossier = canManageUsers && result.data.member.view === "full" ? await getMemberDossier({ id: input.member }) : null;
+    return <MemberDetailView detail={result.data} canManageUsers={canManageUsers} canManageRoles={canManageRoles}
+      dossier={dossier?.ok ? dossier.data : null} dossierUnavailable={dossier !== null && !dossier.ok} />;
   }
   const result = await listMemberDirectory({
     limit: MEMBER_PAGE_SIZE,

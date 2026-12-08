@@ -3,6 +3,9 @@ import type { MemberDirectoryDetail, MemberDirectoryEntry, MemberDirectoryPage }
 import type { AccountStatus } from "@/lib/db/types";
 import type { SystemRole } from "@/lib/authz/permissions";
 import { AccountActions, type AccountActionAdapters } from "./AccountActions";
+import { MemberDossier } from "./MemberDossier";
+import type { ContactRevealAdapter } from "./ContactReveal";
+import type { MemberDossierDTO } from "@/lib/admin-users/member-dossier-service";
 import { MEMBER_STATUSES, MEMBER_ROLES, ROLE_LABELS, STATUS_LABELS, formatDate, membersHref, statusTone } from "./model";
 
 const nameOf = (member: MemberDirectoryEntry) => member.profile.fullName || member.displayName || "USS member";
@@ -98,8 +101,9 @@ export function MemberDirectoryView({ page, status, search, cursor, role }: {
   );
 }
 
-export function MemberDetailView({ detail, canManageUsers, canManageRoles, adapters }: {
+export function MemberDetailView({ detail, canManageUsers, canManageRoles, adapters, dossier = null, dossierUnavailable = false, reveal }: {
   detail: MemberDirectoryDetail; canManageUsers: boolean; canManageRoles: boolean; adapters?: AccountActionAdapters;
+  dossier?: MemberDossierDTO | null; dossierUnavailable?: boolean; reveal?: ContactRevealAdapter;
 }) {
   const { member, isSelf } = detail;
   const rows: [string, string][] = [
@@ -133,6 +137,10 @@ export function MemberDetailView({ detail, canManageUsers, canManageRoles, adapt
           <p className="uss-member-panel uss-admin-muted">Read-only view. Status and role changes are made by super admins.</p>
         )}
       </div>
+      {member.view === "full" && dossier && <MemberDossier dossier={dossier} reveal={reveal} />}
+      {member.view === "full" && dossierUnavailable && (
+        <p className="uss-member-panel uss-admin-muted" role="status">The full profile could not be loaded. Account details above are current.</p>
+      )}
     </section>
   );
 }
