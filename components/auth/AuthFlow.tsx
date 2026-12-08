@@ -103,6 +103,15 @@ function FlowContent({
     request.state.phase === "settled" ? request.state.result : undefined;
   const pending = request.state.phase === "submitting";
   const heading = useRef<HTMLHeadingElement>(null);
+  // Fields are disabled while a request is pending, so a server-side field error can only move focus once the
+  // form is enabled again; the field to focus waits here until then.
+  const focusAfterSubmit = useRef<{ form: HTMLFormElement; field: AuthField } | null>(null);
+  useEffect(() => {
+    if (pending || !focusAfterSubmit.current) return;
+    const { form, field } = focusAfterSubmit.current;
+    focusAfterSubmit.current = null;
+    (form.elements.namedItem(field) as HTMLElement | null)?.focus();
+  }, [pending]);
   const verificationRequired =
     result?.state === "verification_required" ||
     (result?.state === "error" && result.code === "EMAIL_NOT_VERIFIED");
@@ -152,12 +161,12 @@ function FlowContent({
     // P0a hotfix: a provider-rejected password belongs on the password field, which then takes focus.
     if (response?.state === "error" && response.code === "PASSWORD_REJECTED") {
       setErrors((current) => ({ ...current, password: authMessages.PASSWORD_REJECTED }));
-      (form.elements.namedItem("password") as HTMLElement | null)?.focus();
+      focusAfterSubmit.current = { form, field: "password" };
     }
     // A disposable address belongs on the email field, which then takes focus.
     if (response?.state === "error" && response.code === "DISPOSABLE_EMAIL") {
       setErrors((current) => ({ ...current, email: authMessages.DISPOSABLE_EMAIL }));
-      (form.elements.namedItem("email") as HTMLElement | null)?.focus();
+      focusAfterSubmit.current = { form, field: "email" };
     }
     if (
       response?.state === "verification_required" ||

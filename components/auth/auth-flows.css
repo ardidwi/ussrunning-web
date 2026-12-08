@@ -75,7 +75,10 @@
 .login-auth-card .uss-auth-form {
   gap: var(--space-5);
 }
-.login-auth-card .uss-field-error {
+/* Auth forms size field errors to their content: a long server message (for example DISPOSABLE_EMAIL at 320px)
+   must never be clipped into a 3-line scroll box. */
+.login-auth-card .uss-field-error,
+.join-form-stage .uss-field-error {
   height: auto;
   min-height: 0;
   flex: 0 0 auto;
