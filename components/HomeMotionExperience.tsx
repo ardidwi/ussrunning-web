@@ -163,14 +163,6 @@ export default function HomeMotionExperience({
     <section ref={sectionRef} className={`uss-motion-story is-chapter-${activeChapter + 1}`} data-chapter={activeChapter + 1} aria-label="USS Running introduction">
       <SiteHeader />
 
-      {/* Always reachable on the first viewport, independent of particle/scroll state.
-          Preserve the CMS-owned chapter CTA and the editorial animation below. */}
-      <div className="uss-home-quick-actions">
-        <Link href="/runs" className="uss-home-explore-runs">
-          Explore runs <span aria-hidden="true">↗</span>
-        </Link>
-      </div>
-
       <div className="uss-motion-stage">
         {imageUrl ? <div className="uss-motion-background" aria-hidden="true"><img src={imageUrl} alt="" /></div> : null}
         <div className="uss-motion-scrim" aria-hidden="true" />
@@ -191,7 +183,11 @@ export default function HomeMotionExperience({
                 ? <h1>{chapter.headline}</h1>
                 : <h2>{chapter.headline}</h2>}
               <p>{chapter.description}</p>
-              <Link href={chapter.href}>{chapter.action} ↗</Link>
+              {/* The first chapter link is the homepage's primary route to runs: server-rendered, visible on the
+                  first screen at every width (see home-motion.css) and independent of the particle animation. */}
+              <Link href={chapter.href} className={index === 0 ? "uss-motion-primary-cta" : undefined}>
+                {chapter.action} <span aria-hidden="true">↗</span>
+              </Link>
             </div>
           </article>
         ))}
