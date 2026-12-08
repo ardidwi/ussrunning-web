@@ -118,4 +118,3 @@ export function revealMemberContact(actor: string, target: string, requestId: st
         (SELECT jsonb_build_object('phone',phone,'emergencyContactName',emergency_name,'emergencyContactPhone',emergency_phone) FROM found)
       END AS data`, [target, requestId, networkDigest]);
 }
-
