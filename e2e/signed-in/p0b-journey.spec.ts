@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
 import { signIn, type Persona } from "./session";
 
@@ -60,7 +60,7 @@ test("member: MY USS → Your Runs → Find a run → register → back to MY US
   const panel = page.getByRole("region", { name: "Event registration" });
   await panel.getByRole("button", { name: "Register for this run" }).click();
   await expect(panel.getByText("Confirmed").first()).toBeVisible();
-  await expect(page.getByText("Sign in to register")).toHaveCount(0);
+  await expect(page.getByRole("region", { name: "Join this run" })).toHaveCount(0);
   const [row] = await sql(request,
     "SELECT r.status FROM uss.event_registrations r JOIN uss.events e ON e.id=r.event_id JOIN uss.accounts a ON a.id=r.account_id WHERE e.slug=$1 AND a.email='member@e2e.example.test'",
     [slug]);
@@ -96,10 +96,11 @@ test("anonymous visitor: Register leads to sign-in and back to the same run", as
   await expect(page).toHaveURL(/\/runs$/);
   await page.goto(runPath);
   await expect(page.getByRole("heading", { name: title }).first()).toBeVisible();
-  const signInLink = page.getByRole("link", { name: "Sign in to register" });
+  const join = page.getByRole("region", { name: "Join this run" });
+  const signInLink = join.getByRole("link", { name: "Sign in" });
   await expect(signInLink).toBeVisible();
   await expect(signInLink).toHaveAttribute("href", `/login?returnTo=${encodeURIComponent(runPath)}`);
-  await expect(page.getByRole("link", { name: "New to USS? Create your USS ID" })).toHaveAttribute("href", `/join?returnTo=${encodeURIComponent(runPath)}`);
+  await expect(join.getByRole("link", { name: "Create a USS ID" })).toHaveAttribute("href", `/join?returnTo=${encodeURIComponent(runPath)}`);
   await expect(page.getByText("Your session has expired")).toHaveCount(0);
   await signInLink.click();
   await expect(page).toHaveURL(/\/login\?returnTo=/);
@@ -123,10 +124,11 @@ test("unsafe returnTo values fall back to MY USS", async ({ context, page }) => 
 test("expired session: private pages ask for login, public pages stay public", async ({ context, page }) => {
   await context.addCookies([{ name: "__Secure-neon-auth.session_token", value: "e2e-expired-" + randomUUID(), domain: "localhost", path: "/", secure: true, httpOnly: true, sameSite: "Lax" }]);
   await page.goto("/dashboard");
-  await expect(page).toHaveURL(/\/login\?returnTo=%2Fdashboard/);
+  await expect(page).toHaveURL(/\/login\?returnTo=%2Fdashboard&reason=session-expired$/);
+  await expect(page.getByText("Your session has expired.")).toBeVisible();
   await expect(page.getByText("WELCOME BACK")).toBeVisible();
   await page.goto(runPath);
-  await expect(page.getByRole("link", { name: "Sign in to register" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Join this run" }).getByRole("link", { name: "Sign in" })).toBeVisible();
 });
 
 test("incomplete profile: MY USS goes to onboarding, the run page stays public", async ({ context, page }) => {
@@ -154,5 +156,66 @@ for (const persona of ["unverified", "suspended", "deactivated"] as Persona[]) {
       "SELECT count(*)::text n FROM uss.event_registrations r JOIN uss.events e ON e.id=r.event_id JOIN uss.accounts a ON a.id=r.account_id WHERE e.slug=$1 AND a.email=$2",
       [slug, `${persona}@e2e.example.test`]);
     expect(row.n).toBe("0");
+  });
+}
+
+test("new member: run → sign up → verify → onboarding → back to the same run, no place reserved", async ({ context, page, request }) => {
+  test.setTimeout(180_000);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(runPath);
+  await page.getByRole("region", { name: "Join this run" }).getByRole("link", { name: "Create a USS ID" }).click();
+  await expect(page).toHaveURL(new RegExp("/join\\?returnTo=" + encodeURIComponent(runPath).replace(/[%-]/g, "\\$&") + "$"));
+
+  // Sign-up outcome (harness: the provider account already exists as pending_verification). The app records the
+  // selected run for this account and issues a single-use link; the link the email carries holds only the run path.
+  const [joiner] = await sql(request, "SELECT id FROM uss.accounts WHERE email='joiner@e2e.example.test'");
+  await sql(request,
+    `INSERT INTO uss.audit_logs(actor_account_id,action,entity_type,entity_id,change_summary)
+     SELECT $1::uuid,'account.verification_intent','account',$1::uuid,jsonb_build_object('eventId',e.id) FROM uss.events e WHERE e.slug=$2`,
+    [joiner.id, slug]);
+  const token = randomBytes(32).toString("base64url");
+  const [issued] = await sql(request, "SELECT code FROM uss.issue_email_verification($1::uuid,$2,86400,600,86400,3)",
+    [joiner.id, createHash("sha256").update(token, "utf8").digest("hex")]);
+  expect(issued.code).toBe("VERIFICATION_ISSUED");
+  await signIn(context, "joiner");
+
+  // Verify: the link page forwards the run to the verify screen; after verification, Sign in leads to the run.
+  await page.goto("/api/account/verify-email#" + new URLSearchParams({ token, returnTo: runPath }).toString());
+  await expect(page).toHaveURL(new RegExp("/login\\?flow=verify&returnTo=" + encodeURIComponent(runPath).replace(/[%-]/g, "\\$&")));
+  await page.getByRole("button", { name: "Verify email" }).click();
+  await expect(page.getByText("EMAIL VERIFIED.")).toBeVisible();
+  const [account] = await sql(request, "SELECT status FROM uss.accounts WHERE id=$1", [joiner.id]);
+  expect(account.status).toBe("active");
+  await page.getByRole("link", { name: "Sign in", exact: true }).first().click();
+  await expect(page).toHaveURL(new RegExp(runPath.replace(/[/-]/g, "\\$&") + "$"));
+
+  // Register asks for the missing setup step; onboarding returns to the same run and reserves nothing.
+  const panel = page.getByRole("region", { name: "Event registration" });
+  await panel.getByRole("button", { name: "Register for this run" }).click();
+  await page.getByRole("link", { name: "Continue setup" }).click();
+  await expect(page).toHaveURL(/\/dashboard\/onboarding\?returnTo=/);
+  await expect(page.getByText("Your place is not reserved yet.")).toBeVisible();
+  const countRegistrations = async () => (await sql(request,
+    "SELECT count(*)::text n FROM uss.event_registrations r JOIN uss.events e ON e.id=r.event_id WHERE e.slug=$1 AND r.account_id=$2",
+    [slug, joiner.id]))[0].n;
+  expect(await countRegistrations()).toBe("0");
+  await page.getByRole("checkbox", { name: /I acknowledge the Privacy Policy/ }).check();
+  await page.getByRole("button", { name: "Acknowledge and continue" }).click();
+  await expect(page).toHaveURL(new RegExp(runPath.replace(/[/-]/g, "\\$&") + "$"));
+  await expect(panel.getByRole("button", { name: "Register for this run" })).toBeVisible();
+  expect(await countRegistrations()).toBe("0");
+});
+
+for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 }]) {
+  test(`signed in at ${viewport.width}px: public page → MY USS → dashboard`, async ({ context, page }) => {
+    await page.setViewportSize(viewport);
+    await signIn(context, "member");
+    await page.goto(runPath);
+    await expect(page.getByRole("heading", { name: title }).first()).toBeVisible();
+    const header = page.locator("header");
+    const direct = header.getByRole("link", { name: /MY USS/i });
+    if (!(await direct.first().isVisible())) await header.getByRole("button", { name: /menu/i }).first().click();
+    await page.getByRole("link", { name: /MY USS/i }).filter({ visible: true }).first().click();
+    await expectSignedInDashboard(page);
   });
 }

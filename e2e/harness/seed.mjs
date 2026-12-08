@@ -13,6 +13,8 @@ export const PERSONAS = Object.freeze({
   // signed up outside /join. And a second complete runner who lands on the waitlist.
   consent: { providerId: "e2e-provider-consent", email: "consent@e2e.example.test", name: "Citra Consent", status: "active", role: "member", complete: true, privacy: false },
   waitlister: { providerId: "e2e-provider-waitlister", email: "waitlister@e2e.example.test", name: "Wawan Waitlist", status: "active", role: "member", complete: true },
+  // P0b journey: just signed up from a run page (pending, profile filled in), privacy still to acknowledge.
+  joiner: { providerId: "e2e-provider-joiner", email: "joiner@e2e.example.test", name: "Joko Join", status: "pending_verification", role: "member", complete: true, privacy: false },
 });
 
 async function complete(query, accountId, name) {
