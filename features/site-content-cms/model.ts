@@ -1,16 +1,16 @@
 import type { SiteKey, SlotPayloads } from "@/lib/site-content/site-types";
 
 export const SITE_CONTENT_LABELS: Record<SiteKey, { title: string; description: string }> = {
-  "homepage.hero": { title: "Homepage hero", description: "Primary homepage headline, CTA and hero media." },
-  "homepage.membership": { title: "Membership section", description: "Membership copy, CTA and supporting image." },
-  "homepage.manifesto": { title: "Movement manifesto", description: "Mission copy and homepage manifesto CTA." },
+  "homepage.hero": { title: "Homepage hero", description: "Edit the headline, text, button and images at the top of the homepage." },
+  "homepage.membership": { title: "Membership section", description: "Invite visitors to join the crew." },
+  "homepage.manifesto": { title: "Movement manifesto", description: "Tell visitors what brings the crew together." },
   "homepage.marquee": { title: "Homepage marquee", description: "Moving community message below the hero." },
-  "homepage.featured": { title: "Featured content", description: "Curated Stories, Gallery, Partners and Event IDs." },
-  "homepage.sections": { title: "Homepage section order", description: "Exact homepage section ordering." },
+  "homepage.featured": { title: "Featured content", description: "Choose stories, albums, partners and runs to feature." },
+  "homepage.sections": { title: "Homepage section order", description: "Choose the order in which sections appear on the homepage." },
   "login.visual": { title: "Login visual", description: "Editorial visual and copy shown beside the login form." },
-  "auth.login": { title: "Login copy", description: "Presentation copy only; authentication policy remains server-owned." },
-  "auth.register": { title: "Registration copy", description: "Presentation copy only; account lifecycle remains server-owned." },
-  "footer.global": { title: "Global footer", description: "Footer, newsletter, social and contact presentation." },
+  "auth.login": { title: "Login copy", description: "Edit the heading and text above the sign-in form." },
+  "auth.register": { title: "Registration copy", description: "Edit the heading, text and background on the Join page." },
+  "footer.global": { title: "Global footer", description: "Edit footer text, newsletter copy and contact links." },
 };
 
 export function clonePayload<K extends SiteKey>(payload: SlotPayloads[K]): SlotPayloads[K] {

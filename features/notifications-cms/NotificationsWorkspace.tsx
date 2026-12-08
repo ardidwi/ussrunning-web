@@ -17,6 +17,10 @@ export async function NotificationsWorkspace({ query, module = NOTIFICATIONS_MOD
   return <NotificationsView result={result} status={status} type={type} cursor={cursor} module={module} />;
 }
 
+function sentenceCase(label: string) {
+  return label.charAt(0).toUpperCase() + label.slice(1);
+}
+
 /** Presentational queue (also used by the dev-only design-system reference with fictional data). */
 export function NotificationsView({ result, status, type, cursor, module = NOTIFICATIONS_MODULE }: { result: { ok: true; data: { items: NotificationDto[]; nextCursor: string | null } } | { ok: false; code: string }; status: string; type: string; cursor: string; module?: string }) {
   const base = { ...(status ? { status } : {}), ...(type ? { type } : {}) };
@@ -24,11 +28,11 @@ export function NotificationsView({ result, status, type, cursor, module = NOTIF
     <header className="uss-event-heading"><div>
       <p className="uss-member-kicker">USS CMS / NOTIFICATIONS</p>
       <h1 id="notifications-heading">NOTIFICATIONS.</h1>
-      <p>RSVP emails are sent automatically every 5 minutes. Failed sends retry up to 3 attempts, then stay here as a final failure.</p>
+      <p>Review queued emails and follow up on failed sends.</p>
     </div></header>
     <form noValidate action="/admin" method="get" className="uss-event-filters">
       <input type="hidden" name="module" value={module} />
-      <Field label="Delivery status"><Select name="status" defaultValue={status}><option value="">All statuses</option>{NOTIFICATION_STATUSES.map(s => <option key={s} value={s}>{s}</option>)}</Select></Field>
+      <Field label="Delivery status"><Select name="status" defaultValue={status}><option value="">All statuses</option>{NOTIFICATION_STATUSES.map(s => <option key={s} value={s}>{sentenceCase(s)}</option>)}</Select></Field>
       <Field label="Email type"><Select name="type" defaultValue={type}><option value="">All types</option>{NOTIFICATION_TYPES.map(t => <option key={t} value={t}>{TYPE_LABELS[t]}</option>)}</Select></Field>
       <Button type="submit" variant="secondary">Apply filters</Button>
       {(status || type) && <LinkButton href={notificationsHref({}, module)} variant="text">Clear</LinkButton>}
@@ -38,7 +42,7 @@ export function NotificationsView({ result, status, type, cursor, module = NOTIF
       : <ul className="uss-ops-list" aria-label="Notifications">
         {result.data.items.map(n => <li key={n.id}><article>
           <div>
-            <div className="uss-event-status-line"><Badge tone={statusTone(n)}>{statusLabel(n)}</Badge><span>{n.channel}</span></div>
+            <div className="uss-event-status-line"><Badge tone={statusTone(n)}>{sentenceCase(statusLabel(n))}</Badge><span>{sentenceCase(n.channel)}</span></div>
             <h2>{TYPE_LABELS[n.type]}</h2>
             <dl className="uss-ops-facts">
               <div><dt>Queued</dt><dd>{queueTime(n.queuedAt)}</dd></div>

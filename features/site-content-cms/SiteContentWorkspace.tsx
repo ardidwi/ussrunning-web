@@ -12,7 +12,7 @@ export async function SiteContentWorkspace() {
       <div className="uss-member-panel" role="alert">
         <h2>WEBSITE CONTENT UNAVAILABLE.</h2>
         <p>{siteContentMessage(result.code)}</p>
-        <LinkButton href="/admin" variant="secondary">Back to overview ↗</LinkButton>
+        <LinkButton href="/admin" variant="secondary">Back to overview</LinkButton>
       </div>
     );
   }
@@ -30,10 +30,7 @@ export async function SiteContentWorkspace() {
       <header className="uss-member-intro">
         <p className="uss-member-kicker">USS CMS / WEBSITE</p>
         <h1>WEBSITE CONTENT.</h1>
-        <p>
-          Edit approved presentation content without changing authentication policy,
-          runtime configuration, permissions, or other operational rules.
-        </p>
+        <p>Edit the text and images on the public site. Changes go live when you publish.</p>
       </header>
       <SiteContentEditor items={items} />
     </>

@@ -28,8 +28,8 @@ export function NotificationControls({ id, version, resend, cancel, label }: { i
   return <div className="uss-ops-actions">
     {resend && <Button variant="secondary" onClick={() => run("resend")} loading={pending && busy === "resend"} loadingLabel="Sending…" disabled={pending} aria-label={`Send now: ${label}`}>Send now</Button>}
     {cancel && <Button variant="ghost" onClick={() => setConfirm(true)} disabled={pending} aria-label={`Cancel: ${label}`}>Cancel</Button>}
-    <p role={failed ? "alert" : "status"} className="uss-ops-muted">{message}</p>
-    <Modal open={confirm} onClose={() => !pending && setConfirm(false)} title="Cancel this notification?" description="It will not be sent by the scheduler or staff. The record and its history are kept."
+    {message && <p role={failed ? "alert" : "status"} className="uss-ops-muted">{message}</p>}
+    <Modal open={confirm} onClose={() => !pending && setConfirm(false)} title="Cancel this notification?" description="Stop this email from being sent. Its history stays available."
       actions={<><Button variant="secondary" onClick={() => setConfirm(false)} disabled={pending}>Keep it</Button><Button variant="danger" onClick={() => run("cancel")} loading={pending && busy === "cancel"} loadingLabel="Cancelling…">Cancel notification</Button></>} />
   </div>;
 }

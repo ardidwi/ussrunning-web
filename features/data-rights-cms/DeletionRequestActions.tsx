@@ -5,6 +5,7 @@ import { Button, Field, Input, Textarea } from "@/components/ui";
 import { decideDeletionRequest, executeDeletionRequest } from "@/lib/data-rights/data-rights-actions";
 import { dataRightsMessage, REASON_MAX } from "@/lib/data-rights/data-rights-presentation";
 import type { AdminDeletionRequestDTO, DataRightsResult, DeletionRequestDTO, ExecutionResult } from "@/lib/data-rights/data-rights-types";
+import "./data-rights-cms.css";
 
 export interface QueueAdapters {
   decide: (input: { id: string; expectedVersion: number; decision: "approve" | "reject"; reason: string }) => Promise<DataRightsResult<DeletionRequestDTO>>;
@@ -37,7 +38,7 @@ export function DeletionRequestActions({ request, adapters = serverAdapters }: {
     await guarded(async () => {
       const result = await adapters.decide({ id: request.id, expectedVersion: request.version, decision: mode, reason: reason.trim() });
       if (result.ok) {
-        setNotice({ tone: "success", text: result.data.status === "approved" ? "Request approved. It can now be executed." : "Request declined. The member can see your reason." });
+        setNotice({ tone: "success", text: result.data.status === "approved" ? "Request approved. You can now erase the account data." : "Request declined. The member can see your reason." });
         setMode("idle"); setReason(""); refresh();
       } else setNotice({ tone: "error", text: dataRightsMessage(result.code) });
     });
@@ -68,7 +69,7 @@ export function DeletionRequestActions({ request, adapters = serverAdapters }: {
             <Button variant="secondary" onClick={() => setMode("approve")}>Approve</Button>
             <Button variant="text" onClick={() => setMode("reject")}>Decline</Button>
           </>}
-          {request.status === "approved" && <Button variant="danger" onClick={() => setMode("execute")}>Execute erasure</Button>}
+          {request.status === "approved" && <Button variant="danger" onClick={() => setMode("execute")}>Erase account data</Button>}
           {request.status === "executed" && pendingObjects > 0 && (
             <Button variant="secondary" onClick={() => setMode("execute")}>Retry pending file deletion</Button>
           )}
@@ -104,9 +105,11 @@ export function DeletionRequestActions({ request, adapters = serverAdapters }: {
           </div>
         </form>
       )}
-      <p className={`uss-data-rights-notice ${notice ? `uss-tone-${notice.tone}` : ""}`} role={notice?.tone === "error" ? "alert" : "status"} aria-live="polite">
-        {notice?.text}
-      </p>
+      {notice && (
+        <p className={`uss-data-rights-notice uss-tone-${notice.tone}`} role={notice.tone === "error" ? "alert" : "status"}>
+          {notice.text}
+        </p>
+      )}
     </div>
   );
 }

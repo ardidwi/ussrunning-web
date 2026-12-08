@@ -17,9 +17,10 @@
 .uss-story-identity{border-block:1px solid var(--uss-border);padding:var(--space-4) 0;margin-bottom:var(--space-4)}
 .uss-story-url{overflow-wrap:anywhere}
 .uss-story-notice,.uss-story-status,.uss-story-failure{padding:var(--space-4);border:1px solid var(--uss-border);background:var(--uss-surface);overflow-wrap:anywhere}
-.uss-story-status{min-height:3.5rem;margin:var(--space-4) 0;display:flex;align-items:center;gap:var(--space-4);flex-wrap:wrap}
+.uss-story-status{margin:var(--space-4) 0;display:flex;align-items:center;gap:var(--space-4);flex-wrap:wrap}
 .uss-story-editor-grid{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(15rem,.65fr);gap:var(--space-8);align-items:start;min-width:0}
 .uss-story-editor-grid form,.uss-story-editor-rail{min-width:0}
+:is(.uss-story-editor, .uss-taxonomy) .uss-field-error:empty { display: none; }
 .uss-story-editor-grid .uss-form-section{margin-bottom:var(--space-8)}
 .uss-story-fields-two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--space-4)}
 .uss-story-cover-field{margin:var(--space-4) 0}
@@ -52,7 +53,7 @@
 .uss-media-choice span{min-width:0;overflow-wrap:anywhere}
 .uss-media-choice small{display:block;color:var(--uss-muted);margin-top:var(--space-2)}
 .uss-story-schedule-review{overflow-wrap:anywhere}
-@media(max-width:900px){.uss-story-editor-grid{grid-template-columns:1fr}.uss-story-editor-rail{order:-1}.uss-story-rail-actions{flex-direction:row}}
+@media(max-width:900px){.uss-story-editor-grid{grid-template-columns:1fr}.uss-story-rail-actions{flex-direction:row}}
 @media(max-width:600px){.uss-story-toolbar,.uss-story-editor-header{align-items:stretch;flex-direction:column}.uss-story-row{grid-template-columns:5.5rem minmax(0,1fr)}.uss-story-row>.uss-button{grid-column:1/-1;justify-self:stretch}.uss-story-fields-two{grid-template-columns:1fr}.uss-story-editor-rail{padding:var(--space-4)}}
 @media(max-width:360px){.uss-story-row{grid-template-columns:1fr}.uss-story-thumb{width:100%;max-height:11rem}.uss-story-filters .uss-button{flex:1 1 7rem}.uss-media-choice{grid-template-columns:3.5rem minmax(0,1fr)}.uss-media-choice img{width:3.5rem;height:3.5rem}}
 @media(prefers-reduced-motion:reduce){.uss-story-editor *,.uss-media-picker *{scroll-behavior:auto!important;animation-duration:.01ms!important;transition-duration:.01ms!important}}
@@ -80,8 +81,8 @@
 .uss-story-tag{display:inline-flex;align-items:center;gap:var(--space-2);min-height:44px;padding:0 var(--space-3);border:1px solid var(--uss-border);cursor:pointer;font-size:var(--uss-type-small)}
 .uss-story-tag.is-on{border-color:var(--uss-red)}
 .uss-story-tag input:focus-visible{outline:3px solid var(--uss-red);outline-offset:2px}
-/* Tablet: editor rail stacks above the form between 768 and 1100px so the block column keeps its width */
-@media(max-width:1100px){.uss-story-editor-grid{grid-template-columns:1fr}.uss-story-editor-rail{order:-1}}
+/* Stack the publication panel below the form when the editor needs the full width. */
+@media(max-width:1100px){.uss-story-editor-grid{grid-template-columns:1fr}}
 @media(max-width:600px){.uss-block-row,.uss-block-media{grid-template-columns:1fr}.uss-block-thumb{max-width:9rem}.uss-block-add .uss-button{flex:1 1 8rem}}
 /* D3.5 taxonomy */
 .uss-taxonomy-section{border-top:1px solid var(--uss-border);padding:var(--space-6) 0;min-width:0}
