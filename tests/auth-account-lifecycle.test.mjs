@@ -87,6 +87,21 @@ test('repeat and parallel provisioning return the same account with one profile 
   assert.equal((await repository.provisionAuthenticatedIdentity(u)).id,a.id);
   for(const table of ['accounts','member_profiles','account_roles'])assert.equal(await count(table,a.id),1);
 });
+test('repeat provisioning of an existing identity does not use member numbers',async()=>{
+  const counter=async()=>BigInt((await query('SELECT last_value FROM uss.member_number_sequence'))[0].last_value);
+  const accounts=async()=>(await query('SELECT count(*)::int AS n FROM uss.accounts'))[0].n;
+  const first=await repository.provisionAuthenticatedIdentity(user('numbers-repeat'));
+  const [startCounter,startAccounts]=[await counter(),await accounts()];
+  for(let i=0;i<5;i++) assert.equal((await repository.provisionAuthenticatedIdentity(user('numbers-repeat'))).id,first.id);
+  await Promise.all([repository.provisionAuthenticatedIdentity(user('numbers-repeat')),repository.provisionAuthenticatedIdentity(user('numbers-repeat'))]);
+  assert.equal(await counter(),startCounter);assert.equal(await accounts(),startAccounts);
+  // A new identity takes the next number; existing numbers never change.
+  const before=(await query('SELECT member_number FROM uss.accounts WHERE id=$1',[first.id]))[0].member_number;
+  const next=await repository.provisionAuthenticatedIdentity(user('numbers-next'));
+  const [{member_number:nextNumber}]=await query('SELECT member_number FROM uss.accounts WHERE id=$1',[next.id]);
+  assert.equal(BigInt(nextNumber),startCounter+1n);
+  assert.equal((await query('SELECT member_number FROM uss.accounts WHERE id=$1',[first.id]))[0].member_number,before);
+});
 test('independent opaque identities are unique, permanent and contain no PII',async()=>{
   const [a,b]=await Promise.all([repository.provisionAuthenticatedIdentity(user('ids-one')),repository.provisionAuthenticatedIdentity(user('ids-two'))]);
   const format=/^USS-[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12}$/;

@@ -14,7 +14,12 @@ export function provisioningStatements(user: AuthenticatedUser): SqlStatement[] 
   return [
     { text: "SELECT set_config('lock_timeout','15s',true)", params: [] },
     { text: "SELECT pg_advisory_xact_lock(hashtextextended($1,817502))", params: [user.providerUserId] },
-    { text: `INSERT INTO uss.accounts(auth_provider_user_id,email,display_name) VALUES($1,$2,$3)
+    // Member numbers: an existing identity produces no row here, so the member_number default (nextval) is never
+    // evaluated and repeat sign-ins stop leaving gaps. ON CONFLICT stays as the final guard; genuine failed inserts
+    // (duplicate email, rollback) can still use a number, which is accepted.
+    { text: `INSERT INTO uss.accounts(auth_provider_user_id,email,display_name)
+        SELECT $1::text,$2::citext,$3::text
+        WHERE NOT EXISTS (SELECT 1 FROM uss.accounts WHERE auth_provider_user_id=$1::text)
         ON CONFLICT(auth_provider_user_id) DO NOTHING`, params },
     { text: `INSERT INTO uss.member_profiles(account_id,full_name)
         SELECT id,$3 FROM uss.accounts WHERE auth_provider_user_id=$1 AND email=$2
