@@ -36,6 +36,19 @@
   grid-column: 1 / -1;
 }
 
+/* Keep the 44px touch row, but put the hint directly under the label text. */
+.visibility > :global(.uss-field-hint) {
+  margin-top: calc(-1 * (var(--space-3) + var(--space-2)));
+  padding-inline-start: calc(20px + var(--space-3));
+}
+
+.list {
+  display: grid;
+  gap: var(--space-6);
+  min-width: 0;
+  margin-top: var(--space-6);
+}
+
 .preview {
   margin-top: var(--space-6);
   padding: var(--space-4);
@@ -67,4 +80,10 @@
   .header {
     flex-direction: column;
   }
+}
+
+.mediaActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
 }

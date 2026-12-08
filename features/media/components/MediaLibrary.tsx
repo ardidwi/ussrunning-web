@@ -73,7 +73,7 @@ export function MediaLibrary({ page, query, error, operations }: { page: MediaLi
   function drop(event: DragEvent) { event.preventDefault(); setDragging(false); if (event.dataTransfer.files.length) add(event.dataTransfer.files); }
   const ready = queue.filter((q) => q.state === "ready").length;
   return <div className="uss-media-library">
-    <div className="uss-story-toolbar"><div><p className="uss-member-kicker">USS CMS / MEDIA</p><h1>MEDIA LIBRARY.</h1><p>Every image used across Stories, Gallery, Events, Partners and the website. Alt text is required.</p></div></div>
+    <div className="uss-story-toolbar"><div><p className="uss-member-kicker">USS CMS / MEDIA</p><h1>MEDIA LIBRARY.</h1><p>All photos used on the website and in stories, galleries, events and partner pages. Every photo needs a short description.</p></div></div>
     <section className={`uss-media-drop${dragging ? " is-dragging" : ""}`} aria-label="Upload images" onDragOver={(e) => { e.preventDefault(); setDragging(true); }} onDragLeave={() => setDragging(false)} onDrop={drop}>
       <p><strong>Drag photos here</strong> or choose them from your device. Use JPEG, PNG or WebP photos. Each photo appears in the library when its upload has finished.</p>
       <input ref={input} type="file" accept={LIBRARY_MIMES.join(",")} multiple hidden onChange={(e) => { if (e.target.files) add(e.target.files); e.target.value = ""; }} />
@@ -99,14 +99,14 @@ export function MediaLibrary({ page, query, error, operations }: { page: MediaLi
     {notice && <p className="uss-story-notice" role={notice.tone}>{notice.text}</p>}
     <form className="uss-media-filters" role="search" method="get" action="/admin">
       <input type="hidden" name="module" value="media" />
-      <Field label="Search"><Input name="q" defaultValue={query.q} maxLength={120} placeholder="Alt text, caption or file name" /></Field>
+      <Field label="Search"><Input name="q" defaultValue={query.q} maxLength={120} placeholder="Description, caption or file name" /></Field>
       <Field label="Type"><Select name="mime" defaultValue={query.mime}><option value="">All types</option><option value="image/jpeg">JPEG</option><option value="image/png">PNG</option><option value="image/webp">WebP</option></Select></Field>
       <Field label="Visibility"><Select name="visibility" defaultValue={query.visibility}><option value="">Any</option><option value="public">Public</option><option value="private">Private</option></Select></Field>
       <Field label="Status"><Select name="status" defaultValue={query.status}><option value="active">Active</option><option value="archived">Archived</option></Select></Field>
       <div className="uss-media-filter-actions"><Button type="submit" variant="secondary">Apply</Button>{(query.q || query.mime || query.visibility || query.status !== "active") && <LinkButton href={mediaHref()} variant="text">Reset</LinkButton>}</div>
     </form>
     {error ? <div className="uss-story-failure" role="alert"><p>{error}</p><LinkButton href={mediaHref()} variant="secondary">Reload library</LinkButton></div>
-      : items.length === 0 ? <EmptyState title={query.q || query.mime || query.visibility ? "No media matches these filters." : query.status === "archived" ? "No archived media." : "No media yet."} description="Upload images above, or change the filters." />
+      : items.length === 0 ? <EmptyState title={query.q || query.mime || query.visibility ? "No media matches these filters." : query.status === "archived" ? "No archived media." : "No media yet."} description="Upload photos above, or change the filters." />
       : <ul className="uss-media-grid" aria-label="Media items">{items.map((item) => <li key={item.id}>
         <button type="button" className="uss-media-tile" onClick={() => setSelected(item)} aria-label={`Open details for ${item.altText || "untitled image"}`}>
           <span className="uss-media-tile-img"><Preview asset={item} /></span>
@@ -164,7 +164,7 @@ function MediaDetail({ item, onClose, ops, onChanged }: { item: MediaLibraryItem
       <div className="uss-media-detail-img"><Preview asset={item} /></div>
       <form onSubmit={save} noValidate className="uss-media-detail-form">
         <div className="uss-story-row-meta"><Badge tone={archived ? "error" : "success"}>{item.status}</Badge><span>{item.visibility}</span><span>v{item.version}</span></div>
-        <Field label="Alt text" required error={alt ? altError ?? undefined : "Alt text is required."}><Textarea className="resize-none" rows={3} value={alt} maxLength={513} onChange={(e) => setAlt(e.target.value)} disabled={busy || archived} /></Field>
+        <Field label="Description" required hint="What the photo shows, for people who cannot see it." error={alt ? altError ?? undefined : "Add a short description of what the photo shows."}><Textarea className="resize-none" rows={3} value={alt} maxLength={513} onChange={(e) => setAlt(e.target.value)} disabled={busy || archived} /></Field>
         <Field label="Caption"><Input value={caption} maxLength={2000} onChange={(e) => setCaption(e.target.value)} disabled={busy || archived} /></Field>
         <Field label="Visibility" hint="Public Stories and pages can only use public images."><Select value={visibility} onChange={(e) => setVisibility(e.target.value as "public" | "private")} disabled={busy || archived}><option value="public">Public</option><option value="private">Private</option></Select></Field>
         {message && <p className="uss-story-notice" role={message.tone}>{message.text}</p>}
