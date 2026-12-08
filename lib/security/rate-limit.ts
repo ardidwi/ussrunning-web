@@ -1,6 +1,7 @@
 import "server-only";
 import { query } from "@/lib/db";
 import { logEvent } from "@/lib/observability/logger";
+import { recordSecurityDenial, type SecurityDenial } from "./security-audit";
 import { subjectHash, type ClientKey } from "./client-key";
 
 /**
@@ -31,7 +32,13 @@ export const RATE_LIMIT_POLICIES = {
   // revealing whether it exists (the same limit applies to unknown emails).
   "auth.login.network": { limit: 30, coarseLimit: 600, windowSeconds: 600, failure: "closed" },
   "auth.login.account": { limit: 10, windowSeconds: 900, failure: "closed" },
-  "auth.register.network": { limit: 10, coarseLimit: 200, windowSeconds: 3600, failure: "closed" },
+  // Security hardening Phase 2: sign-up is limited per network, per email domain and per address. Shared
+  // mailbox providers get a wider domain bucket than any other domain (a burst on one small or throwaway domain
+  // is the abuse signal); the per-address bucket also slows repeated attempts on one email.
+  "auth.register.network": { limit: 5, coarseLimit: 100, windowSeconds: 3600, failure: "closed" },
+  "auth.register.domain": { limit: 5, windowSeconds: 3600, failure: "closed" },
+  "auth.register.domain.common": { limit: 60, windowSeconds: 3600, failure: "closed" },
+  "auth.register.account": { limit: 3, windowSeconds: 86400, failure: "closed" },
   "auth.forgot.network": { limit: 10, coarseLimit: 200, windowSeconds: 900, failure: "closed" },
   "auth.forgot.account": { limit: 3, windowSeconds: 3600, failure: "closed" },
   "auth.reset.network": { limit: 10, coarseLimit: 200, windowSeconds: 900, failure: "closed" },
@@ -69,7 +76,8 @@ export function identitySubject(scope: RateLimitScope, value: string) {
  * Consumes each check in order and stops at the first denial. Never throws. Returns a generic
  * decision only: callers map it to an existing public code and must not reveal which bucket fired.
  */
-export async function enforceRateLimits(checks: readonly RateLimitCheck[], requestId?: string | null, store: RateLimitStore = databaseRateLimitStore): Promise<RateLimitDecision> {
+export async function enforceRateLimits(checks: readonly RateLimitCheck[], requestId?: string | null, store: RateLimitStore = databaseRateLimitStore,
+  audit: (denial: SecurityDenial) => Promise<unknown> = recordSecurityDenial): Promise<RateLimitDecision> {
   for (const check of checks) {
     const policy: RateLimitPolicy = RATE_LIMIT_POLICIES[check.scope];
     if (!policy) return { allowed: false, reason: "unavailable", scope: check.scope, retryAfterSeconds: 60 };
@@ -81,6 +89,7 @@ export async function enforceRateLimits(checks: readonly RateLimitCheck[], reque
       if (!result.allowed) {
         const retryAfterSeconds = Math.min(86400, Math.max(1, Math.ceil(result.retryAfterSeconds)));
         logEvent("warn", "security.rate_limited", { scope: check.scope, subjectKind: "client" in check ? check.client.kind : "identity", retryAfterSeconds }, requestId);
+        await audit({ kind: "rate_limited", status: 429, scope: check.scope, code: "RATE_LIMITED", ...(requestId ? { requestId } : {}) });
         return { allowed: false, reason: "limited", scope: check.scope, retryAfterSeconds };
       }
     } catch (error) {

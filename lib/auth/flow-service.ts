@@ -7,7 +7,7 @@ import { outboxIsHolding } from "@/lib/email/outbox";
 import type { EmailStatus } from "./contract";
 import { logEvent } from "@/lib/observability/logger";
 import { normalizeAuthCode } from "./auth-errors";
-import { isDisposableEmail } from "./disposable-email";
+import { isDisposableEmail, registerDomainCheck } from "./disposable-email";
 import { getClientAuthPolicy } from "./policy";
 import { validateAuth } from "./validation";
 import { eventReturnPath, safeReturnPath } from "./return-path";
@@ -39,7 +39,14 @@ export type AuthFlowDependencies = {
 export function authRateLimitChecks(operation: AuthOperation, client: ClientKey, email?: string): RateLimitCheck[] {
   switch (operation) {
     case "login": return [{ scope: "auth.login.network", client }, ...(email ? [{ scope: "auth.login.account" as const, identity: email }] : [])];
-    case "register": return [{ scope: "auth.register.network", client }];
+    case "register": {
+      const domain = email ? registerDomainCheck(email) : null;
+      return [
+        { scope: "auth.register.network", client },
+        ...(domain ? [domain] : []),
+        ...(email ? [{ scope: "auth.register.account" as const, identity: email }] : []),
+      ];
+    }
     case "forgot": return [{ scope: "auth.forgot.network", client }, ...(email ? [{ scope: "auth.forgot.account" as const, identity: email }] : [])];
     case "reset": return [{ scope: "auth.reset.network", client }];
     case "resend": return [{ scope: "auth.resend.network", client }];

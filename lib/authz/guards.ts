@@ -4,6 +4,13 @@ import { requireActiveAccount, assertActiveAccount } from "@/lib/auth/guards";
 import { AccountError } from "@/lib/auth/errors";
 import type { CurrentAccount } from "@/lib/auth/types";
 import { AuthorizationError, authorizationOperation } from "./errors";
+import { recordSecurityDenial } from "@/lib/security/security-audit";
+
+/** A signed-in account asked for something its roles do not allow: audited (no PII), then denied. */
+async function deny(context: AuthorizedAccount, scope: string): Promise<never> {
+    await recordSecurityDenial({ kind: "access_denied", status: 403, scope, code: "INSUFFICIENT_PERMISSION", actorId: context.account.id });
+    throw new AuthorizationError("INSUFFICIENT_PERMISSION");
+}
 import { hasPermission, isPermission, isSystemRole, PERMISSIONS } from "./permissions";
 import type { Permission, SystemRole } from "./permissions";
 export interface AuthorizedAccount {
@@ -34,7 +41,7 @@ export async function requirePermission(permission: Permission): Promise<Authori
         throw new AuthorizationError("INSUFFICIENT_PERMISSION");
     const context = await getAuthorization();
     if (!hasPermission(context.roles, permission))
-        throw new AuthorizationError("INSUFFICIENT_PERMISSION");
+        return deny(context, "permission:" + permission);
     return context;
 }
 export async function requireAnyPermission(permissions: readonly Permission[]): Promise<AuthorizedAccount> {
@@ -42,7 +49,7 @@ export async function requireAnyPermission(permissions: readonly Permission[]): 
         throw new AuthorizationError("INSUFFICIENT_PERMISSION");
     const context = await getAuthorization();
     if (!permissions.some(permission => hasPermission(context.roles, permission)))
-        throw new AuthorizationError("INSUFFICIENT_PERMISSION");
+        return deny(context, "permission:" + [...permissions].sort().join("|"));
     return context;
 }
 /** Reserved backend workflows only; business services prefer requirePermission. No role writes. */
@@ -51,6 +58,6 @@ export async function requireRole(role: SystemRole): Promise<AuthorizedAccount> 
         throw new AuthorizationError("INSUFFICIENT_PERMISSION");
     const context = await getAuthorization();
     if (!context.roles.includes(role))
-        throw new AuthorizationError("INSUFFICIENT_PERMISSION");
+        return deny(context, "role:" + role);
     return context;
 }

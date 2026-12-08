@@ -228,7 +228,13 @@ test("auth flow: limits map to generic codes and never disclose account existenc
   const key = { kind: "network", hash: hex("6") };
   assert.deepEqual(flow.authRateLimitChecks("login", key, "e").map(c => c.scope), ["auth.login.network", "auth.login.account"]);
   assert.deepEqual(flow.authRateLimitChecks("forgot", key, "e").map(c => c.scope), ["auth.forgot.network", "auth.forgot.account"]);
-  assert.deepEqual(flow.authRateLimitChecks("register", key, "e").map(c => c.scope), ["auth.register.network"]);
+  // Sign-up: per network, per email domain (shared mailbox providers get the wide bucket), per address.
+  assert.deepEqual(flow.authRateLimitChecks("register", key, "e").map(c => c.scope), ["auth.register.network", "auth.register.account"]);
+  assert.deepEqual(flow.authRateLimitChecks("register", key, "a@burst-domain.example").map(c => [c.scope, c.identity ?? null]),
+    [["auth.register.network", null], ["auth.register.domain", "burst-domain.example"], ["auth.register.account", "a@burst-domain.example"]]);
+  assert.deepEqual(flow.authRateLimitChecks("register", key, "A@Gmail.com.").map(c => [c.scope, c.identity ?? null]),
+    [["auth.register.network", null], ["auth.register.domain.common", "gmail.com"], ["auth.register.account", "A@Gmail.com."]]);
+  assert.deepEqual(flow.authRateLimitChecks("register", key).map(c => c.scope), ["auth.register.network"]);
   assert.deepEqual(flow.authRateLimitChecks("reset", key).map(c => c.scope), ["auth.reset.network"]);
   assert.deepEqual(flow.authRateLimitChecks("resend", key).map(c => c.scope), ["auth.resend.network"]);
   assert.deepEqual(flow.authRateLimitChecks("verify", key), []);

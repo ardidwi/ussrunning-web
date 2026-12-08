@@ -41,3 +41,19 @@ export function isDisposableEmail(email: string, domains: ReadonlySet<string> = 
   for (let i = 0; i < labels.length - 1; i++) if (domains.has(labels.slice(i).join("."))) return true;
   return false;
 }
+
+/**
+ * Large shared mailbox providers: many unrelated people sign up from them, so their per-domain sign-up bucket is
+ * wider. Every other domain gets the tight bucket, which is what stops a burst from one throwaway domain.
+ */
+export const COMMON_MAILBOX_PROVIDERS: ReadonlySet<string> = new Set([
+  "gmail.com", "googlemail.com", "yahoo.com", "yahoo.co.id", "ymail.com", "outlook.com", "hotmail.com",
+  "live.com", "msn.com", "icloud.com", "me.com", "mac.com", "proton.me", "protonmail.com", "aol.com", "gmx.com",
+]);
+
+/** The per-domain sign-up rate-limit check for an address, or null when it has no usable domain. */
+export function registerDomainCheck(email: string): { scope: "auth.register.domain" | "auth.register.domain.common"; identity: string } | null {
+  const domain = emailDomain(email);
+  if (!domain) return null;
+  return { scope: COMMON_MAILBOX_PROVIDERS.has(domain) ? "auth.register.domain.common" : "auth.register.domain", identity: domain };
+}

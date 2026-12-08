@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { headers as nextHeaders } from "next/headers";
-import { resolveClientKey, type ClientKey } from "@/lib/security/client-key";
+import { auditNetworkDigest, resolveClientKey, type ClientKey } from "@/lib/security/client-key";
 
 /**
  * Request correlation (D5.3). proxy.ts stamps every request it matches with a fresh UUID in
@@ -25,10 +25,11 @@ export function requestIdFrom(source: HeaderSource): string {
   return "gen:" + randomUUID();
 }
 
-export type RequestContext = Readonly<{ requestId: string; clientKey: ClientKey; headers: HeaderSource }>;
+/** networkDigest: keyed, namespaced audit digest of the trusted client address (n1:<hex>), or null; never a raw IP. */
+export type RequestContext = Readonly<{ requestId: string; clientKey: ClientKey; networkDigest: string | null; headers: HeaderSource }>;
 
 export function contextFromHeaders(source: HeaderSource, env: Readonly<Record<string, string | undefined>> = process.env): RequestContext {
-  return { requestId: requestIdFrom(source), clientKey: resolveClientKey(source, env), headers: source };
+  return { requestId: requestIdFrom(source), clientKey: resolveClientKey(source, env), networkDigest: auditNetworkDigest(source, env), headers: source };
 }
 
 /**
