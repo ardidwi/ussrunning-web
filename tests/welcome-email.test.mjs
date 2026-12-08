@@ -102,6 +102,26 @@ test("successful verification captures exactly one welcome intent in the same tr
   assert.ok(!mail.text.includes(accountRow.barcode_value) && !mail.html.includes(accountRow.barcode_value));
   assert.equal((await welcomes(account))[0].status, "sent");
 });
+
+test("031: the welcome greets by profile name, then account display name, then neutrally", async () => {
+  await drain();
+  const profiled = await pending("USS Member");
+  await query("INSERT INTO uss.member_profiles(account_id,full_name) VALUES($1,$2)", [profiled.id, "  Sari Pelari  "]);
+  const nameless = await pending("  Budi Lari  ");
+  await query("INSERT INTO uss.member_profiles(account_id,full_name) VALUES($1,NULL)", [nameless.id]);
+  const blank = await pending("   ");
+  for (const account of [profiled, nameless, blank]) assert.equal(await consume(await issue(account)), "VERIFICATION_SUCCESS");
+  const name = async account => (await welcomes(account))[0].payload.displayName;
+  assert.equal(await name(profiled), "Sari Pelari", "profile name wins over the provider display name");
+  assert.equal(await name(nameless), "Budi Lari", "trimmed display name when the profile has no name");
+  assert.equal(await name(blank), null, "no usable name is saved as null");
+  for (const account of [profiled, nameless, blank]) assert.deepEqual(Object.keys((await welcomes(account))[0].payload).sort(), ["displayName", "memberId", "presentation"]);
+  await job.runNotificationJob(delivery);
+  assert.equal(sentTo(profiled)[0].subject, "Welcome to the crew, Sari.");
+  assert.equal(sentTo(nameless)[0].subject, "Welcome to the crew, Budi.");
+  assert.equal(sentTo(blank)[0].subject, "Welcome to the crew.");
+  assert.ok(!sentTo(profiled)[0].text.includes("USS Member"), "the provider name is not used when a profile name exists");
+});
 
 test("a failed verification transaction rolls back the welcome intent with the activation", async () => {
   await drain();

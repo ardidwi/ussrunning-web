@@ -13,7 +13,7 @@ test("010-030 apply in order over 001-009 data; privacy completion matches exist
   const runner = { query, transaction: s => pg.transaction(async tx => { for (const q of s) await tx.query(q.text, q.params); }) };
   try {
     const all = await loadMigrations(new URL("../database/migrations/", import.meta.url));
-    assert.equal(all.at(-1).version, "030");
+    assert.ok(all.some(m => m.version === "030"), "030 is in the migration set");
     await migrate(runner, all.filter(m => m.version <= "009"));
     const joined = (await query("INSERT INTO uss.accounts(auth_provider_user_id,email,status,email_verified_at) VALUES('join','join@example.test','active',now()) RETURNING id"))[0].id;
     const legacy = (await query("INSERT INTO uss.accounts(auth_provider_user_id,email,status,email_verified_at) VALUES('legacy','legacy@example.test','active',now()) RETURNING id"))[0].id;
