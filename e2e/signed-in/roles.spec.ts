@@ -169,6 +169,6 @@ test("super admin edits email copy: inline validation, preview, publish, conflic
   await page.getByRole("button", { name: "Publish copy" }).click();
   await expect(page.getByText(/Published version 1\./).first()).toBeVisible();
   await page.getByLabel("Email template").selectOption("verification");
-  await expect(page.getByText(/owned by code and cannot be edited here/)).toBeVisible();
+  await expect(page.getByText(/one-time link are managed by USS/)).toBeVisible();
   await expect(page.getByLabel("Headline")).toHaveCount(0);
 });

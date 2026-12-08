@@ -67,4 +67,3 @@
   .uss-partner-grid, .uss-partner-row { grid-template-columns: minmax(0, 1fr); }
   .uss-partner-actions > .uss-button { flex: 1 1 180px; }
 }
-

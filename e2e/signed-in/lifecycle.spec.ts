@@ -62,7 +62,7 @@ test("community run: create, onboard, RSVP + waitlist, pass, check-in, duplicate
   // settled render before starting the next transition.
   await expect(admin).toHaveURL(/view=edit/);
   const editorUrl = admin.url();
-  for (const [step, status] of [["Publish", "published"], ["Open registration", "registration open"]]) {
+  for (const [step, status] of [["Publish", "Published"], ["Open registration", "Registration open"]]) {
     await admin.goto(editorUrl);
     await admin.waitForLoadState("networkidle");
     await expect(admin.locator(".uss-event-lifecycle").getByRole("button", { name: step })).toBeEnabled();
@@ -74,7 +74,7 @@ test("community run: create, onboard, RSVP + waitlist, pass, check-in, duplicate
     await expect(admin.locator(".uss-event-rail h3").first()).toHaveText(status);
   }
   await admin.goto(editorUrl);
-  await expect(admin.locator(".uss-event-rail h3").first()).toHaveText("registration open");
+  await expect(admin.locator(".uss-event-rail h3").first()).toHaveText("Registration open");
   const [event] = await sql(request, "SELECT id,checkin_enabled::text enabled,capacity::text capacity FROM uss.events WHERE slug=$1", [slug]);
   expect(event).toMatchObject({ enabled: "true", capacity: "2" });
 
