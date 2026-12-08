@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { eventReturnPath, safeReturnPath } from "@/lib/auth/return-path";
 import JoinForm from "@/components/JoinForm";
-import { getClientAuthPolicy } from "@/lib/auth/policy";
+import { getAuthFormPolicy } from "@/lib/auth/form-policy";
 import type { Metadata } from "next";
 import { pageMetadata } from "@/features/seo/metadata";
 import { redirect } from "next/navigation";
@@ -69,7 +69,7 @@ export default async function JoinPage({ searchParams }: { searchParams: Promise
             <span>MEMBERSHIP / ACCOUNT</span>
           </div>
 
-          <JoinForm policy={getClientAuthPolicy()} returnTo={returnTo} />
+          <JoinForm policy={getAuthFormPolicy()} returnTo={returnTo} />
         </div>
       </section>
     </main>

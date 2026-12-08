@@ -19,6 +19,8 @@ export type LogEvent =
   | "security.rate_limited"
   | "security.rate_limit_unavailable"
   | "security.bot_rejected"
+  | "security.bot_unavailable"
+  | "security.turnstile_misconfigured"
   | "security.disposable_signup_blocked"
   | "security.denial_audit_unavailable"
   | "email.verification"

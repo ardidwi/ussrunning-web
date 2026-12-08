@@ -103,9 +103,34 @@ Local signals on the newsletter form:
 Bot rejections end silently with the normal success shape and are logged as `security.bot_rejected`.
 If a provider reports `unavailable` or throws, the check fails **open**. Only `fail` rejects.
 
-**Owner decision:** choose a provider, for example Vercel BotID, Cloudflare Turnstile or hCaptcha.
-Wire it by returning it from `configuredBotVerifier()` and adding the widget token as `botToken`.
-For signup and login, the strict field allowlist in `executeAuthFlow` must also accept the token.
+The newsletter keeps this fail-open seam with no provider.
+
+### Turnstile (auth forms)
+
+Cloudflare Turnstile protects sign-up, sign-in, forgot password and reset password (`lib/security/turnstile.ts`,
+`lib/auth/challenge.ts`). It is **off** until the owner sets all three variables in Vercel (Production and Preview):
+
+| Variable | Value |
+|---|---|
+| `USS_TURNSTILE_ENABLED` | `true` (anything else is off) |
+| `TURNSTILE_SITE_KEY` | the widget's site key (public) |
+| `TURNSTILE_SECRET_KEY` | the widget's secret key (server only, never logged or sent to the browser) |
+
+The widget's allowed hostnames in Cloudflare must include `www.ussrunning.com` and `ussrunning.com`. The pages read
+the variables per request, but Vercel applies changed variables only to a new deployment, so redeploy after setting them.
+
+- **When:** sign-up always. Sign-in and forgot: after 3 attempts for one email or 10 from one network in 15 minutes;
+  reset: after 10 from one network. These counters count attempts, not failures: the runtime role can consume a
+  bucket but cannot read one, and a read-only function would need a migration. They are the same for known and
+  unknown emails, so the challenge never reveals whether an account exists. Un-challenged sign-ins never call Cloudflare.
+- **Server checks:** `success`, hostname (ours; preview hosts only in preview), action equals the form, challenge
+  no older than 300 s, 3 s timeout. Cloudflare enforces single use.
+- **Outage:** a required check fails **closed** (`CHALLENGE_FAILED`, "try the check again in a moment"). Logged as
+  `security.bot_unavailable` without the token. Failed checks write a `security.challenge_failed` audit row (403).
+- **Misconfigured** (enabled, key missing): Settings & health shows failing, each request logs
+  `security.turnstile_misconfigured`, and the forms run without the check.
+- **CSP:** the candidate (report-only) policy allows `https://challenges.cloudflare.com` for scripts and frames.
+- **Privacy:** before switching on, add a line to the privacy notice that Cloudflare processes the check.
 
 ## 2. Structured logging (D5.3)
 

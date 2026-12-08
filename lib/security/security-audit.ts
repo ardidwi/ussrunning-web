@@ -15,7 +15,7 @@ import { subjectHash } from "./client-key";
  * AUDIT_BURST rows in an hour the rest are counted in logs only. It never throws and never changes the denial.
  */
 export type SecurityDenial = Readonly<{
-  kind: "rate_limited" | "access_denied";
+  kind: "rate_limited" | "access_denied" | "challenge_failed";
   status: 403 | 429;
   scope: string;
   code: string;
@@ -49,7 +49,7 @@ const databaseThrottle: DenialThrottle = async (subject) => {
 
 /** Validates every field to its expected shape; anything else becomes null (or the denial is not recorded). */
 export function denialRow(denial: SecurityDenial) {
-  if ((denial.kind !== "rate_limited" && denial.kind !== "access_denied") || (denial.status !== 403 && denial.status !== 429)) return null;
+  if (!["rate_limited", "access_denied", "challenge_failed"].includes(denial.kind) || (denial.status !== 403 && denial.status !== 429)) return null;
   if (!SCOPE.test(denial.scope) || !CODE.test(denial.code)) return null;
   return {
     action: "security." + denial.kind,

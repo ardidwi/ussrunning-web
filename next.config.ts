@@ -7,14 +7,15 @@ const baselineCsp = "base-uri 'self'; object-src 'none'; frame-ancestors 'none'"
 // blob workers, signed object-storage uploads, and Next.js inline bootstrap compatible.
 const candidateCsp = [
   "default-src 'self'",
-  "script-src 'self' 'unsafe-inline'",
+  // Cloudflare Turnstile (auth forms, only while the owner switch is on).
+  "script-src 'self' 'unsafe-inline' https://challenges.cloudflare.com",
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob: https:",
   "font-src 'self' data: https:",
   "connect-src 'self' https: wss:",
   "media-src 'self' blob: https:",
   "worker-src 'self' blob:",
-  "frame-src 'self' https:",
+  "frame-src 'self' https://challenges.cloudflare.com https:",
   "form-action 'self'",
   baselineCsp,
 ].join("; ");

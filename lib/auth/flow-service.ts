@@ -17,6 +17,8 @@ import type { VerificationResult } from "@/lib/email/types";
 import { currentRequestContext } from "@/lib/observability/request-context";
 import { enforceRateLimits, type RateLimitCheck, type RateLimitDecision } from "@/lib/security/rate-limit";
 import type { ClientKey } from "@/lib/security/client-key";
+import { assessAuthChallenge, type ChallengeOutcome } from "./challenge";
+import { recordSecurityDenial } from "@/lib/security/security-audit";
 type Reply = { data?: unknown; error?: { code?: string; status?: number } | null };
 export type AuthFlowDependencies = {
   configured(): boolean;
@@ -34,6 +36,8 @@ export type AuthFlowDependencies = {
   rateLimit?(operation: AuthOperation, email: string | undefined): Promise<RateLimitDecision>;
   /** Outbox is holding verification emails (quota): the neutral signup result matches what a new signup sees. */
   outboxHolding?(): Promise<boolean>;
+  /** Turnstile (off unless the owner turns it on). Optional only for unit-test doubles; production always supplies it. */
+  challenge?(operation: AuthOperation, email: string | undefined, token: string | null): Promise<ChallengeOutcome>;
 };
 /** Which durable buckets each public operation consumes (verify is a 256-bit single-use proof: none). */
 export function authRateLimitChecks(operation: AuthOperation, client: ClientKey, email?: string): RateLimitCheck[] {
@@ -67,8 +71,14 @@ const production: AuthFlowDependencies = {
     const context = await currentRequestContext();
     return enforceRateLimits(authRateLimitChecks(operation, context.clientKey, email), context.requestId);
   },
+  async challenge(operation, email, token) {
+    const context = await currentRequestContext();
+    const outcome = await assessAuthChallenge(operation, { email, token, client: context.clientKey });
+    if (outcome === "failed") await recordSecurityDenial({ kind: "challenge_failed", status: 403, scope: "auth." + operation, code: "CHALLENGE_FAILED", requestId: context.requestId, networkDigest: context.networkDigest });
+    return outcome;
+  },
 };
-const keys: Record<AuthOperation, readonly string[]> = { login: ["email","password"], register: ["email","password","confirmPassword","fullName","consent"], verify: ["token"], resend: [], forgot: ["email"], reset: ["password","confirmPassword","token"] };
+const keys: Record<AuthOperation, readonly string[]> = { login: ["email","password","challengeToken"], register: ["email","password","confirmPassword","fullName","consent","challengeToken"], verify: ["token"], resend: [], forgot: ["email","challengeToken"], reset: ["password","confirmPassword","token","challengeToken"] };
 /**
  * P0a hotfix: where a failure came from, attached to the result (not logged here) so runAuthOperation can put it on
  * the same `auth.failure` line as the requestId. rawCode is kept only when it is identifier-shaped; any other
@@ -116,7 +126,7 @@ function providerFail(path: string, error: ProviderError, reset = false): AuthRe
   return result;
 }
 /** Where an auth flow was when it stopped; logged so production failures can be located without PII. */
-export type AuthFlowStep = "rate_limit" | "provider_signup" | "provider_login" | "account" | "consent" | "verification_send" | "provider_other";
+export type AuthFlowStep = "rate_limit" | "challenge" | "provider_signup" | "provider_login" | "account" | "consent" | "verification_send" | "provider_other";
 /**
  * P0a: a thrown error used to become UNKNOWN_ERROR with nothing logged (a SQLSTATE such as 42501 is not a
  * provider constant). Log the step, the error class and a code-shaped code only (the redaction layer drops
@@ -181,6 +191,14 @@ export async function executeAuthFlow(operation: AuthOperation, form: FormData, 
       // Same generic outcome for known and unknown emails; never says which bucket fired.
       const decision = await deps.rateLimit(operation, input.email || undefined);
       if (!decision.allowed) return decision.reason === "limited" ? { state: "error", code: "RATE_LIMITED", retryAfterSeconds: decision.retryAfterSeconds } : fail("AUTH_UNAVAILABLE");
+    }
+    // Turnstile, before any other check that could tell an automated client something (disposable list, provider).
+    if (deps.challenge && operation !== "resend") {
+      step = "challenge";
+      const raw = form.get("challengeToken");
+      const outcome = await deps.challenge(operation, input.email || undefined, typeof raw === "string" && raw.length ? raw : null);
+      if (outcome === "required") return fail("CHALLENGE_REQUIRED");
+      if (outcome === "failed") return fail("CHALLENGE_FAILED");
     }
     // Phase 1 hardening: new sign-ups with a disposable address stop here, before any provider identity,
     // member number, consent record or email exists. Existing accounts are unaffected (register only).

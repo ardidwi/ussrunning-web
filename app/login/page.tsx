@@ -2,7 +2,7 @@ import { redirect } from "next/navigation";
 import LoginForm from "@/components/LoginForm";
 import AuthFlow from "@/components/auth/AuthFlow";
 import type { AuthFlow as Flow } from "@/lib/auth/contract";
-import { getClientAuthPolicy } from "@/lib/auth/policy";
+import { getAuthFormPolicy } from "@/lib/auth/form-policy";
 import { safeReturnPath } from "@/lib/auth/return-path";
 import { hasActiveSession } from "@/lib/auth/signed-in";
 import AuthShell from "@/components/auth/AuthShell";
@@ -63,7 +63,7 @@ export default async function LoginPage({
     <AuthShell eyebrow={copy[0]} heading={copy[1]} description={copy[2]}>
       {flow === "login" ? (
         <LoginForm
-          policy={getClientAuthPolicy()}
+          policy={getAuthFormPolicy()}
           returnTo={returnTo}
           sessionExpired={params.reason === "session-expired"}
         />
@@ -71,7 +71,7 @@ export default async function LoginPage({
         <AuthFlow
           key={flow}
           flow={flow}
-          policy={getClientAuthPolicy()}
+          policy={getAuthFormPolicy()}
           returnTo={returnTo}
           sessionExpired={params.reason === "session-expired"}
           signedIn={flow === "verify" ? await hasActiveSession() : false}

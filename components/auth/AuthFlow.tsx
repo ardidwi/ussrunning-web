@@ -38,6 +38,7 @@ import { AuthStatus } from "./AuthStatus";
 import ResendVerification from "./ResendVerification";
 import { activationCopy } from "@/lib/auth/activation-copy";
 import { useAuthRequest } from "./useAuthRequest";
+import { TurnstileWidget } from "./TurnstileWidget";
 export type AuthFlowProps = {
   flow: Flow;
   policy: AuthPolicy;
@@ -99,6 +100,14 @@ function FlowContent({
     code: "",
   });
   const [errors, setErrors] = useState<Partial<Record<AuthField, string>>>({});
+  // Turnstile (only when the server sent a site key): always on sign-up; on sign-in, forgot and reset once the
+  // server asks for it. Tokens are single use, so the widget is remounted (new round) after every submit.
+  const [challengeToken, setChallengeToken] = useState("");
+  const [challengeAsked, setChallengeAsked] = useState(false);
+  const [challengeRound, setChallengeRound] = useState(0);
+  const [challengeError, setChallengeError] = useState<string | undefined>();
+  const challengeAction = flow === "register" || flow === "login" || flow === "forgot" || flow === "reset" ? flow : null;
+  const showChallenge = Boolean(policy.challenge && challengeAction && (flow === "register" || challengeAsked));
   const result =
     request.state.phase === "settled" ? request.state.result : undefined;
   const pending = request.state.phase === "submitting";
@@ -151,13 +160,27 @@ function FlowContent({
       (event.currentTarget.elements.namedItem(first) as HTMLElement)?.focus();
       return;
     }
+    if (showChallenge && !challengeToken) {
+      setChallengeError("Complete the quick check before you continue.");
+      return;
+    }
+    setChallengeError(undefined);
     const response = await request.submit(flow, {
       ...values,
       email: values.email?.trim(),
       fullName: values.fullName?.trim(),
       token: proof,
       returnTo: safeReturnPath(returnTo),
+      challengeToken: showChallenge ? challengeToken : "",
     });
+    if (showChallenge) {
+      setChallengeToken("");
+      setChallengeRound((round) => round + 1);
+    }
+    if (response?.state === "error" && (response.code === "CHALLENGE_REQUIRED" || response.code === "CHALLENGE_FAILED")) {
+      if (!showChallenge) { setChallengeToken(""); setChallengeRound((round) => round + 1); }
+      setChallengeAsked(true);
+    }
     // P0a hotfix: a provider-rejected password belongs on the password field, which then takes focus.
     if (response?.state === "error" && response.code === "PASSWORD_REJECTED") {
       setErrors((current) => ({ ...current, password: authMessages.PASSWORD_REJECTED }));
@@ -549,6 +572,15 @@ function FlowContent({
               hint="Required to create an account. Opens in a new tab so your form stays here."
             />
           </FormSection>
+        )}
+        {showChallenge && policy.challenge && challengeAction && (
+          <TurnstileWidget
+            key={challengeRound}
+            siteKey={policy.challenge.siteKey}
+            action={challengeAction}
+            onToken={(token) => { setChallengeToken(token); if (token) setChallengeError(undefined); }}
+            error={challengeError}
+          />
         )}
         <div className="uss-auth-feedback" aria-live="polite">
           {pending ? (

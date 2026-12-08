@@ -5,6 +5,8 @@ export type AuthPolicy = {
   minimumPasswordLength: number;
   maximumPasswordLength: number;
   maximumNameLength: number;
+  /** Present only while Turnstile is on: the public site key. Never a secret. */
+  challenge?: { provider: "turnstile"; siteKey: string };
 };
 export type AuthInput = {
   email?: string;
@@ -15,6 +17,8 @@ export type AuthInput = {
   token?: string;
   code?: string;
   returnTo?: string;
+  /** Turnstile response token (single use); empty when no challenge was shown. */
+  challengeToken?: string;
 };
 export type AuthField =
   "email" | "password" | "confirmPassword" | "fullName" | "consent" | "code";

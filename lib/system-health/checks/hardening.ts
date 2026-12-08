@@ -1,4 +1,5 @@
 import { CONFIG_GROUPS, missingVariables } from "../env-validators.mjs";
+import { turnstileConfig } from "@/lib/security/turnstile";
 import { readRoleAuthority } from "../role-authority.mjs";
 import type { HealthCheck } from "../types";
 
@@ -29,7 +30,12 @@ export const abuseControlsCheck: HealthCheck = {
       "SELECT has_function_privilege(current_user,to_regprocedure('uss.consume_rate_limit(text,text,integer,integer)'),'EXECUTE') AS executable " +
       "WHERE to_regprocedure('uss.consume_rate_limit(text,text,integer,integer)') IS NOT NULL");
     if (!row?.executable) return { state: "failing", evidence: "runtime", summary: "The durable rate-limit routine (029) is missing or not executable." };
-    const details = ["Bot verification provider: none configured (honeypot and minimum-time checks only)."];
+    const turnstile = turnstileConfig(env);
+    if (turnstile.state === "misconfigured")
+      return { state: "failing", evidence: "configuration", summary: "Turnstile is switched on but " + turnstile.missing.join(" and ") + (turnstile.missing.length > 1 ? " are" : " is") + " missing or invalid, so sign-up runs without the human check." };
+    const details = [turnstile.state === "on"
+      ? "Cloudflare Turnstile: on (sign-up always; sign-in, forgot and reset after repeated attempts). Key values are never shown."
+      : "Cloudflare Turnstile: off (USS_TURNSTILE_ENABLED is not \"true\"). Honeypot and minimum-time checks only."];
     if (env.VERCEL !== "1") {
       return { state: "unknown", evidence: "runtime", summary: "Limits are active, but outside Vercel every client shares one coarse bucket.", details };
     }

@@ -22,6 +22,8 @@ export const authMessages = {
   RATE_LIMITED: "Too many attempts. Wait a few minutes and try again.",
   PASSWORD_REJECTED: "Choose a stronger password. This one is too common or has appeared in a data breach.",
   DISPOSABLE_EMAIL: "Use a permanent email address. Temporary or disposable inboxes can't be used for a USS Running account.",
+  CHALLENGE_REQUIRED: "Complete the quick check below to continue.",
+  CHALLENGE_FAILED: "We couldn't confirm you're human. Please try the check again in a moment.",
   NETWORK_ERROR: "We couldn't connect. Check your connection and try again.",
   UNKNOWN_ERROR: "We couldn't complete your request. Please try again.",
   AUTH_UNAVAILABLE:
