@@ -87,5 +87,7 @@ test("DISPOSABLE_EMAIL is a first-class code with a clear message, and the form 
   assert.match(authMessages.DISPOSABLE_EMAIL, /permanent email address/);
   assert.doesNotMatch(authMessages.DISPOSABLE_EMAIL, /registered|exists|already/i, "must not reveal account existence");
   const ui = readFileSync("components/auth/AuthFlow.tsx", "utf8");
-  assert.match(ui, /response\.code === "DISPOSABLE_EMAIL"[\s\S]{0,200}email: authMessages\.DISPOSABLE_EMAIL[\s\S]{0,120}namedItem\("email"\)[\s\S]{0,40}focus\(\)/);
+  assert.match(ui, /response\.code === "DISPOSABLE_EMAIL"[\s\S]{0,200}email: authMessages\.DISPOSABLE_EMAIL[\s\S]{0,120}focusAfterSubmit\.current = \{ form, field: "email" \}/);
+  // Fields are disabled while pending; focus moves only once the form is enabled again (browser-checked in e2e).
+  assert.match(ui, /if \(pending \|\| !focusAfterSubmit\.current\) return;[\s\S]{0,200}\.focus\(\);[\s\S]{0,10}\}, \[pending\]\)/);
 });
