@@ -102,7 +102,7 @@ test("successful verification captures exactly one welcome intent in the same tr
   assert.ok(!mail.text.includes(accountRow.barcode_value) && !mail.html.includes(accountRow.barcode_value));
   assert.equal((await welcomes(account))[0].status, "sent");
 });
-
+
 test("031: the welcome greets by profile name, then account display name, then neutrally", async () => {
   await drain();
   const profiled = await pending("USS Member");
