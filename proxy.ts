@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { NEON_AUTH_SESSION_COOKIE_NAME } from "@neondatabase/auth/server";
+import { malformedRequest } from "@/lib/security/malformed-request";
 
 /** Kept in sync with lib/observability/request-context.ts (the proxy stays dependency-light). */
 const REQUEST_ID_HEADER = "x-uss-request-id";
@@ -21,6 +22,13 @@ const PROTECTED = /^\/(?:dashboard|admin)(?:\/|$)/;
  */
 export function proxy(request: NextRequest) {
   const requestId = crypto.randomUUID();
+  const malformed = malformedRequest(request);
+  if (malformed) {
+    return NextResponse.json(
+      { code: malformed === 404 ? "NOT_FOUND" : malformed === 403 ? "FORBIDDEN" : "BAD_REQUEST" },
+      { status: malformed, headers: { "Cache-Control": "no-store", [RESPONSE_REQUEST_ID_HEADER]: requestId } },
+    );
+  }
   const { pathname, search } = request.nextUrl;
   if (PROTECTED.test(pathname) && !request.cookies.has(NEON_AUTH_SESSION_COOKIE_NAME)) {
     const login = new URL("/login", request.url);

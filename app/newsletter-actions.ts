@@ -13,6 +13,12 @@ import { enforceRateLimits } from "@/lib/security/rate-limit";
  */
 export async function subscribeNewsletter(formData: FormData) {
   const context = await currentRequestContext();
+  // A scripted call can send any argument shape; only the real form's FormData is processed. Anything else
+  // ends silently like a bot rejection instead of crashing into a 500.
+  if (!(formData instanceof FormData)) {
+    logEvent("info", "security.bot_rejected", { action: "newsletter", signal: "malformed" }, context.requestId);
+    return;
+  }
   const assessment = await assessSubmission(formData, "newsletter", context.clientKey);
   if (!assessment.human) {
     logEvent("info", "security.bot_rejected", { action: "newsletter", signal: assessment.signal }, context.requestId);

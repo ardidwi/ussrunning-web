@@ -269,6 +269,11 @@ test("newsletter action: bots are dropped silently, per-email limit applies befo
   await actions.subscribeNewsletter(form({ email: "bot@example.test", consent: "on", website: "filled" }));
   await actions.subscribeNewsletter(form({ email: "bot@example.test", consent: "on", formStartedAt: String(Date.now()) }));
   assert.equal(await count("bot@example.test"), 0, "bot signals never write");
+  // Scripted server-action calls with a non-FormData argument end silently instead of a 500.
+  for (const bad of [undefined, null, "email=x@example.test", { email: "x@example.test", get: 1 }, [["email", "x@example.test"]]]) {
+    assert.equal(await actions.subscribeNewsletter(bad), undefined);
+  }
+  assert.equal(await count("x@example.test"), 0, "malformed calls never write");
   for (let i = 0; i < 3; i++) await actions.subscribeNewsletter(form({ email: "Human@Example.test", consent: "on" }));
   assert.equal(await count("human@example.test"), 1);
   await assert.rejects(actions.subscribeNewsletter(form({ email: "human@example.test", consent: "on" })), /RATE_LIMITED/);
