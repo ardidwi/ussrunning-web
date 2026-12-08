@@ -7,6 +7,7 @@ import { outboxIsHolding } from "@/lib/email/outbox";
 import type { EmailStatus } from "./contract";
 import { logEvent } from "@/lib/observability/logger";
 import { normalizeAuthCode } from "./auth-errors";
+import { isDisposableEmail } from "./disposable-email";
 import { getClientAuthPolicy } from "./policy";
 import { validateAuth } from "./validation";
 import { eventReturnPath, safeReturnPath } from "./return-path";
@@ -173,6 +174,12 @@ export async function executeAuthFlow(operation: AuthOperation, form: FormData, 
       // Same generic outcome for known and unknown emails; never says which bucket fired.
       const decision = await deps.rateLimit(operation, input.email || undefined);
       if (!decision.allowed) return decision.reason === "limited" ? { state: "error", code: "RATE_LIMITED", retryAfterSeconds: decision.retryAfterSeconds } : fail("AUTH_UNAVAILABLE");
+    }
+    // Phase 1 hardening: new sign-ups with a disposable address stop here, before any provider identity,
+    // member number, consent record or email exists. Existing accounts are unaffected (register only).
+    if (operation === "register" && isDisposableEmail(input.email!)) {
+      logEvent("warn", "security.disposable_signup_blocked", {});
+      return fail("DISPOSABLE_EMAIL");
     }
     if (operation === "resend") {
       step = "account";

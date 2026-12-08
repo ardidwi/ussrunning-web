@@ -154,6 +154,11 @@ function FlowContent({
       setErrors((current) => ({ ...current, password: authMessages.PASSWORD_REJECTED }));
       (form.elements.namedItem("password") as HTMLElement | null)?.focus();
     }
+    // A disposable address belongs on the email field, which then takes focus.
+    if (response?.state === "error" && response.code === "DISPOSABLE_EMAIL") {
+      setErrors((current) => ({ ...current, email: authMessages.DISPOSABLE_EMAIL }));
+      (form.elements.namedItem("email") as HTMLElement | null)?.focus();
+    }
     if (
       response?.state === "verification_required" ||
       response?.state === "verified" ||
@@ -539,7 +544,7 @@ function FlowContent({
         <div className="uss-auth-feedback" aria-live="polite">
           {pending ? (
             <p>{labels[flow][1]}</p>
-          ) : result?.state === "error" && result.code === "PASSWORD_REJECTED" ? (
+          ) : result?.state === "error" && (result.code === "PASSWORD_REJECTED" || result.code === "DISPOSABLE_EMAIL") ? (
             <p role="alert">Please review the highlighted fields.</p>
           ) : result && result.state !== "signed_in" ? (
             <AuthStatus loginHref={loginHref} result={result} />
