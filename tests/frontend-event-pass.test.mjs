@@ -1,11 +1,12 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
 import { loader } from "./frontend-loader.mjs";
 const load = loader(),
   { qrBranding, USS_QR_LOGO } = load("features/qr/branding.ts"),
   { renderBrandedQr } = load("features/qr/render.ts"),
-  { activePassMatches, passPath, passMessages } = load(
+  { passPath, passMessages, memberCardHref } = load(
     "features/event-pass/model.ts",
   );
 const ref = {
@@ -13,15 +14,6 @@ const ref = {
   registrationId: "22222222-2222-4222-8222-222222222222",
 };
 const token = "USS-EVENT:1:" + "A".repeat(43);
-const pass = {
-  id: "pass",
-  ...ref,
-  status: "active",
-  formatVersion: 1,
-  issuedAt: "2035-01-01T00:00:00Z",
-  expiresAt: null,
-  barcode: { value: token, formatVersion: 1 },
-};
 test("QR defaults: USS logo, high correction and four-module quiet zone", () => {
   const c = qrBranding();
   assert.equal(c.centerLogoUrl, USS_QR_LOGO);
@@ -106,124 +98,42 @@ test("empty and oversized rendering has controlled failure", async () => {
   await assert.rejects(renderBrandedQr(""));
   await assert.rejects(renderBrandedQr("x".repeat(2049)));
 });
-test("matching active BE-09 DTO is displayable", () =>
-  assert.ok(activePassMatches(pass, ref)));
-for (const [label, change] of [
-  ["revoked", { status: "revoked" }],
-  ["wrong registration", { registrationId: "other" }],
-  ["wrong event", { eventId: "other" }],
-  ["member barcode", { barcode: { value: "USS-uuid", formatVersion: 1 } }],
-  ["wrong protocol", { formatVersion: 0 }],
-])
-  test("never display " + label, () =>
-    assert.ok(!activePassMatches({ ...pass, ...change }, ref)),
-  );
-test("navigation contains only resource IDs, never the pass credential", () => {
+test("navigation contains only resource IDs, never a credential", () => {
   assert.ok(passPath(ref).startsWith("/dashboard/registrations/"));
   assert.ok(!passPath(ref).includes(token));
+  assert.equal(memberCardHref, "/dashboard/member-card");
 });
-for (const code of [
-  "EVENT_PASS_REVOKED",
-  "EVENT_PASS_EXPIRED",
-  "EVENT_PASS_NOT_ELIGIBLE",
-  "EVENT_PASS_NOT_CONFIGURED",
-])
-  test("safe feedback for " + code, () =>
-    assert.ok(passMessages[code].length > 20),
-  );
-function adapter({
-  registration = { ok: true, data: { id: ref.registrationId } },
-  read = { ok: true, data: pass },
-  issue = { ok: true, data: pass },
-} = {}) {
+for (const code of ["REGISTRATION_NOT_FOUND", "REGISTRATION_VALIDATION_ERROR", "NETWORK_ERROR"])
+  test("safe feedback for " + code, () => assert.ok(passMessages[code].length > 20));
+function adapter({ registration = { ok: true, data: { id: ref.registrationId } } } = {}) {
   const calls = [];
+  const forbidden = () => { throw new Error("member run view must not read or issue an Event Pass"); };
   const a = loader({
-    "next/cache": { revalidatePath: (p) => calls.push(["invalidate", p]) },
     "@/lib/registrations/registration-actions": {
-      getCurrentRegistration: async (v) => {
-        calls.push(["registration", v]);
-        return registration;
-      },
+      getCurrentRegistration: async (v) => { calls.push(["registration", v]); return registration; },
     },
-    "@/lib/passes/pass-actions": {
-      getCurrentEventPass: async (v) => {
-        calls.push(["read", v]);
-        return read;
-      },
-      issueCurrentEventPass: async (v) => {
-        calls.push(["issue", v]);
-        return issue;
-      },
-    },
+    "@/lib/passes/pass-actions": { getCurrentEventPass: forbidden, issueCurrentEventPass: forbidden },
   })("features/event-pass/api/actions.ts");
   return { a, calls };
 }
-test("read delegates exact resource reference without client account or role", async () => {
+test("run view delegates the exact resource reference without client account or role", async () => {
   const { a, calls } = adapter();
-  assert.ok(
-    (
-      await a.readEventPass({
-        ...ref,
-        accountId: "forged",
-        role: "super_admin",
-      })
-    ).ok,
-  );
-  assert.deepEqual(
-    calls.map((c) => c[0]),
-    ["registration", "read"],
-  );
-  assert.deepEqual(calls[0][1], ref);
-  assert.deepEqual(calls[1][1], ref);
+  const r = await a.readRunRegistration({ ...ref, accountId: "forged", role: "super_admin" });
+  assert.deepEqual(r, { ok: true, data: { registration: { id: ref.registrationId } } });
+  assert.deepEqual(calls, [["registration", ref]]);
 });
-test("no pass read never implicitly issues", async () => {
-  const { a, calls } = adapter({
-    read: { ok: false, code: "EVENT_PASS_NOT_FOUND" },
-  });
-  const r = await a.readEventPass(ref);
-  assert.equal(r.data.pass.code, "EVENT_PASS_NOT_FOUND");
-  assert.ok(!calls.some((c) => c[0] === "issue"));
+test("registration denial is returned as-is", async () => {
+  const { a } = adapter({ registration: { ok: false, code: "UNAUTHENTICATED" } });
+  assert.deepEqual(await a.readRunRegistration(ref), { ok: false, code: "UNAUTHENTICATED" });
 });
-test("registration authorization denial short-circuits private reads", async () => {
-  const { a, calls } = adapter({
-    registration: { ok: false, code: "UNAUTHENTICATED" },
-  });
-  assert.equal((await a.readEventPass(ref)).code, "UNAUTHENTICATED");
-  assert.equal(calls.length, 1);
-});
-test("pass lifecycle denial removes previously read registration context", async () => {
-  const { a } = adapter({ read: { ok: false, code: "ACCOUNT_SUSPENDED" } });
-  const r = await a.readEventPass(ref);
-  assert.ok(!r.ok);
-  assert.ok(!("data" in r));
-});
-test("list entry projects availability only, no token or identity", async () => {
-  const { a } = adapter();
-  assert.deepEqual(await a.readPassEntry(ref), { ok: true, available: true });
-});
-test("malformed/mismatched backend success fails closed", async () => {
-  for (const data of [null, { ...pass, eventId: "other" }, { ...pass, barcode: null }]) {
-    const { a } = adapter({ read: { ok: true, data } });
-    assert.equal((await a.readEventPass(ref)).code, "EVENT_PASS_UNAVAILABLE");
+test("no browser-reachable code reads or issues the member's Event Pass credential", () => {
+  const grep = spawnSync("git", ["grep", "-l", "-E", "getCurrentEventPass|issueCurrentEventPass", "--", "app", "features", "components"], { encoding: "utf8" });
+  assert.equal(grep.status, 1, "member UI must use the Member Card, not a per-event pass: " + grep.stdout);
+  for (const file of ["features/event-pass/components/RunRegistrationScreen.tsx", "features/event-pass/components/PassEntry.tsx"]) {
+    const source = readFileSync(file, "utf8");
+    assert.ok(!/BrandedQrCode|barcode/.test(source), file + " renders no per-event code");
+    assert.match(source, /memberCardHref/);
   }
-});
-test("issuance failure is not changed into fabricated success", async () => {
-  const { a, calls } = adapter({
-    issue: { ok: false, code: "EVENT_PASS_REVOKED" },
-  });
-  assert.equal((await a.requestEventPass(ref)).code, "EVENT_PASS_REVOKED");
-  assert.deepEqual(
-    calls.map((c) => c[0]),
-    ["issue"],
-  );
-});
-test("successful issuance is rechecked before presenting a credential", async () => {
-  const { a, calls } = adapter();
-  assert.ok((await a.requestEventPass(ref)).ok);
-  assert.deepEqual(
-    calls.filter((c) => c[0] !== "invalidate").map((c) => c[0]),
-    ["issue", "registration", "read"],
-  );
 });
 test("development fixtures are independently guarded; no privileged backend action", () => {
   const source = readFileSync(

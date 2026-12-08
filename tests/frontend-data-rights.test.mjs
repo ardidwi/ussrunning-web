@@ -81,6 +81,6 @@ test("privacy collected-data list matches the profile fields and the photo's sta
     assert.match(privacy, copy, `privacy lists ${field}`);
   }
   assert.match(privacy, /authorized USS staff confirm your identity at events from your photo and barcode/);
-  assert.match(source("app/join/page.tsx"), /staff identity checks/);
+  assert.match(source("app/join/page.tsx"), /barcode you show at event check-in/);
   assert.match(privacy, /staff identity checks/);
 });

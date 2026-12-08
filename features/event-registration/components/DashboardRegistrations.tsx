@@ -5,16 +5,13 @@ import type { HistoryResult } from "../model";
 import { readHistory } from "../api/actions";
 import { RegistrationFeedback } from "./RegistrationFeedback";
 import { PassEntry } from "@/features/event-pass/components/PassEntry";
-import { readPassEntry } from "@/features/event-pass/api/actions";
 import { RegistrationList } from "./RegistrationList";
 export function DashboardRegistrations({
   initial,
   adapter = readHistory,
-  passAdapter = readPassEntry,
 }: {
   initial: HistoryResult;
   adapter?: () => Promise<HistoryResult>;
-  passAdapter?: typeof readPassEntry;
 }) {
   const [result, setResult] = useState(initial),
     [loading, setLoading] = useState(false),
@@ -49,10 +46,7 @@ export function DashboardRegistrations({
           items={result.data.items.slice(0, 3)}
           actions={(item) =>
             item.status === "confirmed" ? (
-              <PassEntry
-                adapter={passAdapter}
-                reference={{ eventId: item.event.id, registrationId: item.id }}
-              />
+              <PassEntry />
             ) : null
           }
         />

@@ -5,10 +5,10 @@ import { AuthorizationError } from '@/lib/authz/errors';
 import { PassError, passOperation } from './pass-errors';
 import type { PassCode } from './pass-errors';
 import type { EventPassDTO, PassResolution } from './pass-types';
-import { reference, revocation, resolution } from './pass-validation';
+import { reference, revocation, resolution, memberScan } from './pass-validation';
 import { candidate, present } from './pass-token';
 import type { PassEffect } from './pass-repository';
-import { passTransaction, issueJobPass } from './pass-repository';
+import { passTransaction, issueJobPass, memberScanTarget } from './pass-repository';
 async function actor(managed:boolean) { return managed ? (await requirePermission('events.manage')).account : await requireActiveAccount(); }
 function check(code:string) {
  if(code==='INSUFFICIENT_PERMISSION') throw new AuthorizationError('INSUFFICIENT_PERMISSION');
@@ -55,6 +55,23 @@ export async function resolveManagedPass(value:unknown):Promise<PassResolution> 
 export async function resolveManagedPassWithEffect<T>(value:unknown,effect:()=>PassEffect<T>) {
  const a=await actor(true),v=resolution(value);
  return passTransaction({actorId:a.id,managed:true,eventId:v.eventId,lookupHash:v.hash,mode:'resolve'},effect());
+}
+
+/**
+ * Member Card / USS ID check-in (docs/investigations/scanner-member-card.md). Same permission, lock order and
+ * locked SQL decision as the legacy resolver. The preflight only finds internal ids for the selected run; the
+ * final statement re-checks them. A missing pass for an eligible confirmed registration is issued inside the same
+ * statement, only when the effect's gate (rate limit, check-in window, not already checked in) allows it.
+ * Malformed and unknown input still runs the metered statement so every attempt counts toward the scan quota.
+ */
+export async function checkInMemberWithEffect<T>(value:unknown,effect:()=>PassEffect<T>) {
+ const a=await actor(true),v=memberScan(value);
+ const target=v.malformed?null:await memberScanTarget(v.eventId,{barcode:v.barcode,memberNumber:v.memberNumber});
+ let signing:ReturnType<typeof candidate>|undefined;
+ if(target?.registrationId){try{signing=candidate(v.eventId,target.registrationId);}catch(error){if(!(error instanceof PassError)) throw error;}}
+ const result=await passTransaction({actorId:a.id,managed:true,eventId:v.eventId,registrationId:target?.registrationId??undefined,
+  memberAccountId:target?.accountId??null,mode:'member',candidate:signing},effect());
+ return {...result,malformed:v.malformed};
 }
 
 /**

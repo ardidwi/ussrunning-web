@@ -11,7 +11,7 @@ import { readScannerContext, submitCheckIn } from "../api/actions";
 import {
   blockedCode,
   checkInHref,
-  passShape,
+  scanShape,
   retrySeconds,
   scanLatch,
   scanMessages,
@@ -80,9 +80,9 @@ export default function ScannerScreen({
     setResult(null);
     let outcome: ScannerResult;
     try {
-      outcome = passShape(payload)
-        ? scopedResult(await adapter.scan(eventId, payload), eventId)
-        : { ok: false, code: "PASS_INVALID" };
+      outcome = scanShape(payload)
+        ? scopedResult(await adapter.scan(eventId, payload.trim()), eventId)
+        : { ok: false, code: "MEMBER_BARCODE_INVALID" };
     } catch {
       outcome = { ok: false, code: "NETWORK_ERROR" };
     }
@@ -169,8 +169,8 @@ export default function ScannerScreen({
           {result.ok && (
             <>
               {/* D4.2: identity photo is a short-lived (<=300s) signed private URL issued only for an
-                  authorized scan; it leaves the DOM on "Scan next". This is the Event Pass check-in,
-                  not the Member Card identity scanner. */}
+                  authorized scan; it leaves the DOM on "Scan next". Check-in for the selected run only: the
+                  Member Card identifies the runner, the server confirms the registration. */}
               <div className="uss-card-identity">
                 <CheckInPhoto key={result.data.checkIn.id} photo={result.data.member.photo ?? null} />
                 <div>
@@ -222,12 +222,13 @@ export default function ScannerScreen({
         <CameraScanner
           enabled={phase === "idle"}
           onDecode={(payload) => void scan(payload)}
+          subject="USS Member Card"
         />
         <section className="uss-member-panel">
-          <h2>Have the pass ready.</h2>
+          <h2>Scan USS Member Card</h2>
           <p>
-            Scan the Event Pass QR for this event. A Member Card is an account
-            identifier and cannot be used here.
+            Runners show their Member Card. Only runners with a confirmed
+            registration for this run are checked in.
           </p>
           <form
             noValidate
@@ -238,8 +239,8 @@ export default function ScannerScreen({
           >
             <Field
               id="manual-pass"
-              label="Event Pass value"
-              hint="If the camera is unavailable, paste the exact Event Pass value. This uses the same protected check-in."
+              label="Member ID or barcode"
+              hint="Enter the runner's USS ID (e.g. USS-000123) or scan the Member Card. Existing Event Pass QR codes are also accepted."
             >
               <Input
                 ref={inputRef}

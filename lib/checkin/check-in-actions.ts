@@ -1,3 +1,4 @@
 "use server";
-import {checkInEventPass} from './check-in-service';
-export async function scanEventPass(value:unknown){return checkInEventPass(value);}
+import {checkInScan} from './check-in-service';
+/** Staff scan for the selected run: Member Card, USS ID or a legacy Event Pass QR. */
+export async function scanEventPass(value:unknown){return checkInScan(value);}

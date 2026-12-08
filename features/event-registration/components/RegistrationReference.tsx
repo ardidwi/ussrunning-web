@@ -172,19 +172,11 @@ export default function RegistrationReference({
         <DashboardRegistrations
           initial={initial}
           adapter={read}
-          passAdapter={async () => ({
-            ok: false,
-            code: "EVENT_PASS_UNAVAILABLE",
-          })}
         />
       ) : (
         <RegistrationHistory
           initial={initial}
           adapter={{ read, cancel }}
-          passAdapter={async () => ({
-            ok: false,
-            code: "EVENT_PASS_UNAVAILABLE",
-          })}
         />
       )}
     </main>

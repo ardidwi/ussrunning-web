@@ -160,7 +160,7 @@ export default function PrivacyPage() {
                 <h2>WHY WE USE PERSONAL DATA</h2>
                 <p>USS Running may use personal data to:</p>
                 <ul>
-                  <li>Issue your permanent USS Member ID and a barcode that lets authorized USS staff confirm your name, photo and account status during staff identity checks at events. The barcode contains no contact details.</li>
+                  <li>Issue your permanent USS Member ID and a barcode that lets authorized USS staff confirm your name, photo and account status during event check-in and staff identity checks at events. The barcode contains no contact details.</li>
                   <li>Process event registrations, RSVPs and capacity limits.</li>
                   <li>Issue run passes or QR codes and support event check-in.</li>
                   <li>Send operational messages such as event changes, reminders or safety information.</li>

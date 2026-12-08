@@ -140,9 +140,10 @@ test("published copy renders with escaped placeholder values; bad snapshots fall
   const tampered = render("member_welcome", welcome({ presentation: { copy: { headline: "<img src=x onerror=alert(1)>" }, footer } }));
   assert.doesNotMatch(tampered.html, /onerror/);
   assert.match(tampered.html, /YOU&#39;RE IN\. LET&#39;S MOVE\.|YOU’RE IN\. LET’S MOVE\./);
-  // A ready pass keeps its code-owned call to action even with CMS copy.
+  // Check-in keeps its code-owned Member Card call to action even with CMS copy.
   const pass = render("registration_confirmed", registration("confirmed", { presentation: { copy: { ctaLabel: "Something else" }, footer } }), { passReady: true });
-  assert.match(pass.text, /Open Event Pass: https:\/\/uss\.example\.test\/dashboard\/registrations\//);
+  assert.match(pass.text, /Open Member Card: https:\/\/uss\.example\.test\/dashboard\/member-card/);
+  assert.doesNotMatch(pass.text, /Event Pass|Something else/);
 });
 
 test("welcome payload is strictly typed", () => {

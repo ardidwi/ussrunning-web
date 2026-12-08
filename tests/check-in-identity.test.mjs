@@ -114,7 +114,10 @@ test('rejected or unauthorized scans carry no identity or photo', async () => {
   assert.equal(revoked.code, 'PASS_REVOKED');
   assert.ok(!('data' in revoked));
   assert.equal(signRequests.length, 0, 'nothing is signed for a rejected scan');
-  // The permanent Member Card barcode is not an Event Pass.
+  // The Member Card resolves the same registration; its revoked pass is never re-issued and nothing is disclosed.
   const card = (await query('SELECT barcode_value FROM uss.accounts WHERE id=$1', [f.owner.id]))[0].barcode_value;
-  assert.equal((await scanApi.scanEventPass({ eventId: f.e.id, value: card })).code, 'PASS_INVALID');
+  const byCard = await scanApi.scanEventPass({ eventId: f.e.id, value: card });
+  assert.equal(byCard.code, 'PASS_REVOKED');
+  assert.ok(!('data' in byCard));
+  assert.equal(signRequests.length, 0, 'nothing is signed for a rejected card scan');
 });

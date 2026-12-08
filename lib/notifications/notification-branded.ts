@@ -25,7 +25,7 @@ export const DEFAULT_EMAIL_COPY = {
   },
   registration_waitlisted: {
     headline: "YOU’RE ON THE WAITLIST.",
-    introduction: "You’re on the waitlist for {eventTitle}. This is not a confirmed place or an event pass yet; we’ll email you if a spot opens.",
+    introduction: "You’re on the waitlist for {eventTitle}. This is not a confirmed place yet; we’ll email you if a spot opens.",
     story: "",
     ctaLabel: "View registration",
   },
@@ -38,9 +38,9 @@ export const DEFAULT_EMAIL_COPY = {
 } as const satisfies Record<EditableEmailTemplate, Required<EmailCopy>>;
 
 const PASS_COPY = {
-  headline: "YOUR EVENT PASS IS READY.",
-  introduction: "Your Event Pass for {eventTitle} is available in your dashboard.",
-  ctaLabel: "Open Event Pass",
+  headline: "YOU’RE SET FOR CHECK-IN.",
+  introduction: "You’re confirmed for {eventTitle}. Show your USS Member Card at check-in.",
+  ctaLabel: "Open Member Card",
 } as const;
 
 export function splitPresentation(template: EditableEmailTemplate | null, value: unknown) {
@@ -107,6 +107,8 @@ export function brandedEventEmail(
 ): EmailContent {
   const origin = new URL(registrationUrl).origin;
   const runs = new URL("/runs", origin).href;
+  const memberCard = new URL("/dashboard/member-card", origin).href;
+  const checkIn = passReady || type === "event_pass_available";
   const eventUrl = payload.eventSlug ? new URL("/runs/" + encodeURIComponent(payload.eventSlug), origin).href : null;
   const date = new Intl.DateTimeFormat("en-GB", {
     dateStyle: "long", timeStyle: "short", timeZone: payload.timezone,
@@ -120,10 +122,10 @@ export function brandedEventEmail(
     subject: confirmed ? "You’re on the list: " + payload.eventName
       : type === "registration_waitlisted" ? "You’re on the waitlist: " + payload.eventName
         : type === "registration_cancelled" ? "Registration cancelled: " + payload.eventName
-          : "Your Event Pass is ready: " + payload.eventName,
-    preheader: date + (payload.venue ? " · " + payload.venue : "") + (passReady ? ". Your run pass is ready." : ""),
-    category: passReady || type === "event_pass_available" ? "RUN PASS" : "RUN REGISTRATION",
-    label: confirmed ? "02 / CONFIRMED" : type === "registration_waitlisted" ? "02 / WAITLIST" : type === "registration_cancelled" ? "02 / CANCELLED" : "02 / RUN PASS",
+          : "Ready for check-in: " + payload.eventName,
+    preheader: date + (payload.venue ? " · " + payload.venue : "") + (passReady ? ". Show your Member Card at check-in." : ""),
+    category: checkIn ? "RUN CHECK-IN" : "RUN REGISTRATION",
+    label: confirmed ? "02 / CONFIRMED" : type === "registration_waitlisted" ? "02 / WAITLIST" : type === "registration_cancelled" ? "02 / CANCELLED" : "02 / CHECK-IN",
     headline: pick(copy, defaults, "headline", values)!,
     introduction: pick(copy, defaults, "introduction", values)!,
     story: pick(copy, defaults, "story", values),
@@ -135,12 +137,12 @@ export function brandedEventEmail(
       "Status: " + statusLabel,
     ],
     primary: {
-      // A ready pass always gets its own code-owned call to action; CMS copy cannot relabel it.
-      label: passReady ? "Open Event Pass" : pick(copy, defaults, "ctaLabel", values)!,
-      href: type === "registration_cancelled" ? runs : registrationUrl,
+      // Check-in uses the member's USS Member Card; CMS copy cannot relabel this code-owned call to action.
+      label: passReady ? "Open Member Card" : pick(copy, defaults, "ctaLabel", values)!,
+      href: type === "registration_cancelled" ? runs : checkIn ? memberCard : registrationUrl,
     },
     secondary: eventUrl ? { label: confirmed ? "Bring a friend: share this run" : "Event details", href: eventUrl } : undefined,
-    note: passReady ? "Show it at check-in. It is separate from your member card." : undefined,
+    note: passReady ? "Show your USS Member Card at check-in." : undefined,
     footer,
   });
 }

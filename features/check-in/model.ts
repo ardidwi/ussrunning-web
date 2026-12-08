@@ -1,4 +1,5 @@
 import type { ScanResult, CheckInCode } from "@/lib/checkin/check-in-types";
+import { parseMemberIdInput } from "@/lib/member/member-id-contract";
 export type ScannerContext = {
   id: string;
   title: string;
@@ -13,8 +14,7 @@ export type ScannerResult = ScanResult | { ok: false; code: "NETWORK_ERROR" };
 export const scanMessages: Record<CheckInCode | "NETWORK_ERROR", string> = {
   CHECK_IN_SUCCESS: "Checked in",
   ALREADY_CHECKED_IN: "Already checked in",
-  PASS_INVALID:
-    "This is not a valid Event Pass. Member Cards cannot be used for check-in.",
+  PASS_INVALID: "This Event Pass is not valid. Scan the runner's Member Card instead.",
   PASS_REVOKED: "This Event Pass is no longer valid.",
   PASS_EXPIRED: "This Event Pass has expired.",
   WRONG_EVENT:
@@ -43,6 +43,12 @@ export const scanMessages: Record<CheckInCode | "NETWORK_ERROR", string> = {
     "Verify your crew account email before checking in participants.",
   ACCOUNT_SUSPENDED: "This crew account is suspended.",
   ACCOUNT_DEACTIVATED: "This crew account is no longer active.",
+  MEMBER_NOT_FOUND: "No USS member matches this card or ID. Check the ID and try again.",
+  MEMBER_BARCODE_INVALID:
+    "This is not a USS Member Card, USS ID or Event Pass. Scan the Member Card or type the USS ID.",
+  NOT_REGISTERED_FOR_EVENT: "Not registered for this run.",
+  PROFILE_INCOMPLETE:
+    "This member's profile is not complete yet. Ask them to finish their USS ID before check-in.",
 };
 export function blockedCode(code: string) {
   return [
@@ -57,6 +63,14 @@ export function blockedCode(code: string) {
 }
 export function passShape(value: string) {
   return /^USS-EVENT:1:[A-Za-z0-9_-]{43}$/.test(value);
+}
+/** Member Card barcode (USS-<UUID v4>), typed USS ID, or a legacy Event Pass. The server re-validates. */
+export function memberCardShape(value: string) {
+  return /^USS-[0-9A-F]{8}-[0-9A-F]{4}-4[0-9A-F]{3}-[89AB][0-9A-F]{3}-[0-9A-F]{12}$/i.test(value.trim());
+}
+export function scanShape(value: string) {
+  const text = value.trim();
+  return passShape(text) || memberCardShape(text) || parseMemberIdInput(text) !== null;
 }
 export function retrySeconds(result: ScannerResult) {
   return !result.ok &&

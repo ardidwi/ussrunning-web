@@ -98,29 +98,26 @@ test("community run: create, onboard, RSVP + waitlist, pass, check-in, duplicate
   const waitlister = await as(browser, "waitlister");
   await expect((await rsvp(waitlister)).getByText("Waitlisted").first()).toBeVisible();
 
-  // 4. Event Pass for the onboarded runner (owner issuance; the job path is covered by PGlite tests).
-  const [registration] = await sql(request, "SELECT r.id FROM uss.event_registrations r JOIN uss.accounts a ON a.id=r.account_id WHERE r.event_id=$1 AND a.email='consent@e2e.example.test'", [event.id]);
+  // 4. The confirmed runner's registration points to the permanent Member Card; no per-event code is shown.
+  const [registration] = await sql(request, "SELECT r.id, a.member_number::text AS n FROM uss.event_registrations r JOIN uss.accounts a ON a.id=r.account_id WHERE r.event_id=$1 AND a.email='consent@e2e.example.test'", [event.id]);
   await runner.goto(`/dashboard/registrations/${registration.id}?eventId=${event.id}`);
-  const requestPass = runner.getByRole("button", { name: "Request Event Pass" });
-  const passHeading = runner.getByRole("heading", { name: "Present this at check-in." });
-  // Wait for the page to settle on either state (a slow cold server rendered neither yet in CI run 46872935870).
-  await expect(requestPass.or(passHeading)).toBeVisible();
-  if (await requestPass.isVisible()) await requestPass.click();
-  await expect(passHeading).toBeVisible();
-  const [pass] = await sql(request, "SELECT id FROM uss.event_passes WHERE registration_id=$1 AND revoked_at IS NULL", [registration.id]);
-  const passValue = "USS-EVENT:1:" + createHmac("sha256", Buffer.from(EVENT_PASS_TEST_KEY, "hex"))
-    .update(`uss:event-pass:v1|${pass.id}|${event.id}|${registration.id}`).digest("base64url");
+  await expect(runner.getByRole("heading", { name: "Show your Member Card at check-in." })).toBeVisible();
+  await expect(runner.getByRole("link", { name: "Open Member Card" })).toHaveAttribute("href", "/dashboard/member-card");
+  expect(await runner.content()).not.toContain("USS-EVENT:");
 
-  // 5. Staff check-in shows the runner; 6. the same pass again is rejected as a duplicate.
+  // 5. Staff check-in by USS ID shows the runner; 6. the legacy Event Pass of the same registration is a duplicate.
   await admin.goto(`/admin?module=check-in&event=${event.id}`);
-  const manual = admin.getByLabel("Event Pass value");
-  await manual.fill(passValue);
+  const manual = admin.getByLabel("Member ID or barcode");
+  await manual.fill("USS-" + registration.n.padStart(6, "0"));
   await admin.getByRole("button", { name: "Check in" }).click();
   await expect(admin.getByText("Checked in", { exact: true }).first()).toBeVisible();
   await expect(admin.getByRole("heading", { name: "Citra Consent" })).toBeVisible();
   await expect(admin.getByRole("img", { name: /No photo available|Runner photo on file/ }).first()).toBeVisible();
   await admin.getByRole("button", { name: "Scan next" }).click();
   await expect(manual).toBeEnabled();
+  const [pass] = await sql(request, "SELECT id FROM uss.event_passes WHERE registration_id=$1 AND revoked_at IS NULL", [registration.id]);
+  const passValue = "USS-EVENT:1:" + createHmac("sha256", Buffer.from(EVENT_PASS_TEST_KEY, "hex"))
+    .update(`uss:event-pass:v1|${pass.id}|${event.id}|${registration.id}`).digest("base64url");
   await manual.fill(passValue);
   await admin.getByRole("button", { name: "Check in" }).click();
   await expect(admin.getByText("Already checked in").first()).toBeVisible();

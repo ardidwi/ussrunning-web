@@ -82,7 +82,7 @@ test("admin directory masks email addresses for restricted operators", async ({ 
 
 test("manual check-in reports an existing attendance record", async ({ page }) => {
   await page.goto("/design-system?surface=scanner&scenario=ALREADY_CHECKED_IN");
-  await page.getByLabel("Event Pass value").fill("USS-EVENT:1:" + "A".repeat(43));
+  await page.getByLabel("Member ID or barcode").fill("USS-000123");
   await page.getByRole("button", { name: "Check in", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Already checked in" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Preview Runner" })).toBeVisible();

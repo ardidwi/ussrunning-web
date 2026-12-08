@@ -1,19 +1,31 @@
 import 'server-only';
-import {resolveManagedPassWithEffect} from '@/lib/passes/pass-service';
+import {resolveManagedPassWithEffect,checkInMemberWithEffect} from '@/lib/passes/pass-service';
+import {LEGACY_PASS_PREFIX} from '@/lib/passes/pass-validation';
 import {PassError} from '@/lib/passes/pass-errors';
 import {AccountError} from '@/lib/auth/errors';
 import {AuthorizationError} from '@/lib/authz/errors';
 import {CheckInConfigError} from './check-in-config';
 import {signedAvatar} from "@/lib/member/avatar-storage";
 import {attendanceEffect} from './check-in-repository';
-import type {CheckInCode,ScanResult} from './check-in-types';
+import type {CheckInCode,ScanEffect,ScanResult} from './check-in-types';
 import {logEvent} from '@/lib/observability/logger';
 const passCodes:Record<string,CheckInCode>={
  EVENT_PASS_VALIDATION_ERROR:'PASS_INVALID',EVENT_PASS_NOT_FOUND:'PASS_INVALID',EVENT_PASS_REVOKED:'PASS_REVOKED',EVENT_PASS_EXPIRED:'PASS_EXPIRED',EVENT_PASS_PROTOCOL_UNSUPPORTED:'PASS_INVALID',EVENT_PASS_NOT_ELIGIBLE:'ACCOUNT_INELIGIBLE',INSUFFICIENT_PERMISSION:'FORBIDDEN'
 };
+/**
+ * Staff check-in for the selected run. Member Card barcode and USS ID are the normal credentials; an existing
+ * Event Pass QR (USS-EVENT:1:...) still goes through the legacy resolver. Walk-in is not enabled.
+ */
+export async function checkInScan(value:unknown):Promise<ScanResult>{
+ const raw=value&&typeof value==='object'?(value as {value?:unknown}).value:undefined;
+ return typeof raw==='string'&&raw.trim().toUpperCase().startsWith(LEGACY_PASS_PREFIX)?checkInEventPass(value):checkIn(()=>checkInMemberWithEffect(value,attendanceEffect));
+}
 export async function checkInEventPass(value:unknown):Promise<ScanResult>{
+ return checkIn(async()=>({...(await resolveManagedPassWithEffect(value,attendanceEffect)),malformed:false}));
+}
+async function checkIn(run:()=>Promise<{effect:ScanEffect|null;malformed:boolean}>):Promise<ScanResult>{
  try {
-  const r=await resolveManagedPassWithEffect(value,attendanceEffect),e=r.effect;
+  const r=await run(),e=r.effect;
   if(e?.code==='CHECK_IN_RATE_LIMITED')return {ok:false,code:e.code,retryAfterSeconds:e.retryAfterSeconds};
   if(!e){logEvent('error','scanner.failure',{stage:'attendance_effect',code:'NO_EFFECT'});return {ok:false,code:'SERVER_ERROR'};}
   if ((e.code === 'CHECK_IN_SUCCESS' || e.code === 'ALREADY_CHECKED_IN') && e.data) {
@@ -21,6 +33,7 @@ export async function checkInEventPass(value:unknown):Promise<ScanResult>{
    const photo = await signedAvatar(avatar ?? null);
    return { ok: true, code: e.code, data: { ...data, member: { ...data.member, photo } } };
   }
+  if(r.malformed&&e.code==='MEMBER_NOT_FOUND')return {ok:false,code:'MEMBER_BARCODE_INVALID'};
   return {ok:false,code:e.code};
  }catch(e){
   if(e instanceof CheckInConfigError)return {ok:false,code:'CHECK_IN_NOT_CONFIGURED'};
