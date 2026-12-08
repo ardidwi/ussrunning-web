@@ -514,6 +514,32 @@ test("export route is POST same-origin only, no-store, attachment, and maps fail
   assert.ok(!(await broken.text()).includes("secret"));
 });
 
+test("IDOR: export route ignores every client-supplied account reference and returns only the session account", async () => {
+  const caller = await richMember(), victim = await richMember();
+  const route = loader({
+    "@/lib/data-rights/data-rights-service": { exportOwnData: service.exportOwnData },
+    "@/lib/data-rights/data-rights-errors": load("lib/data-rights/data-rights-errors.ts"),
+  })("app/api/member/data-export/route.ts");
+  actAs(caller);
+  const forged = [
+    new Request(`https://uss.example.test/api/member/data-export?accountId=${victim.id}&memberId=${victim.member_number}&email=${encodeURIComponent(victim.email)}`,
+      { method: "POST", headers: { origin: "https://uss.example.test", "sec-fetch-site": "same-origin" } }),
+    new Request("https://uss.example.test/api/member/data-export", { method: "POST",
+      headers: { origin: "https://uss.example.test", "content-type": "application/json", "x-account-id": victim.id, "x-user-id": victim.auth_provider_user_id },
+      body: JSON.stringify({ accountId: victim.id, account_id: victim.id, userId: victim.auth_provider_user_id, email: victim.email }) }),
+  ];
+  for (const request of forged) {
+    const response = await route.POST(request);
+    assert.equal(response.status, 200);
+    const text = await response.text();
+    assert.ok(text.includes(caller.marker) && text.includes(caller.email), "caller receives their own export");
+    for (const leaked of [victim.marker, victim.email, victim.r1, victim.r2, victim.pass, victim.media])
+      assert.ok(!text.includes(leaked), "victim data must never appear in the caller's export");
+  }
+  assert.equal((await audits("data_rights.export.generated", victim.id)).length, 0, "no export is ever generated for the victim");
+  assert.equal((await audits("data_rights.export.generated", caller.id)).length, 2);
+});
+
 test("runtime role (no DELETE) can run the full lifecycle through the granted functions", async () => {
   const { readFileSync } = await import("node:fs");
   const subject = await richMember();
