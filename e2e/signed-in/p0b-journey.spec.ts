@@ -38,7 +38,7 @@ async function expectSignedInDashboard(page: Page) {
 test("member: MY USS → Your Runs → Find a run → register → back to MY USS, identity stable, then signed out", async ({ context, page, request }) => {
   test.setTimeout(180_000);
   await page.setViewportSize({ width: 1440, height: 900 });
-  await signIn(context, "member");
+  await signIn(context, "journey");
 
   // Login and join pages send a signed-in member onward instead of showing a sign-in form.
   await page.goto("/login");
@@ -62,7 +62,7 @@ test("member: MY USS → Your Runs → Find a run → register → back to MY US
   await expect(panel.getByText("Confirmed").first()).toBeVisible();
   await expect(page.getByRole("region", { name: "Join this run" })).toHaveCount(0);
   const [row] = await sql(request,
-    "SELECT r.status FROM uss.event_registrations r JOIN uss.events e ON e.id=r.event_id JOIN uss.accounts a ON a.id=r.account_id WHERE e.slug=$1 AND a.email='member@e2e.example.test'",
+    "SELECT r.status FROM uss.event_registrations r JOIN uss.events e ON e.id=r.event_id JOIN uss.accounts a ON a.id=r.account_id WHERE e.slug=$1 AND a.email='journey@e2e.example.test'",
     [slug]);
   expect(row?.status).toBe("confirmed");
 
@@ -81,7 +81,7 @@ test("member: MY USS → Your Runs → Find a run → register → back to MY US
   await expect(page).toHaveURL(/\/dashboard\/events$/);
   await expect(page.locator("li", { hasText: title }).first()).toBeVisible();
   await page.goto("/dashboard/member-card");
-  await expect(page.getByText("Rani Lari", { exact: true }).first()).toBeVisible();
+  await expect(page.getByText("Raka Rute", { exact: true }).first()).toBeVisible();
 
   // Signed out: private pages need login again; public pages stay public.
   await context.clearCookies();
