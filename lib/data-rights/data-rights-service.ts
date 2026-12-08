@@ -19,6 +19,13 @@ export interface DataRightsDependencies {
   sessions: SessionRevoker;
   now?: () => Date;
 }
+/** Accept only well-formed correlation values; anything else is stored as null rather than trusted text. */
+export function exportAuditContext(audit?: Partial<repo.ExportAuditContext>): repo.ExportAuditContext {
+  const requestId = typeof audit?.requestId === "string" && /^[A-Za-z0-9:_-]{8,128}$/.test(audit.requestId) ? audit.requestId : null;
+  const networkDigest = typeof audit?.networkDigest === "string" && /^n1:[0-9a-f]{64}$/.test(audit.networkDigest) ? audit.networkDigest : null;
+  return { requestId, networkDigest };
+}
+
 const EXPORT_NOTICE = "This file contains the personal data USS Running holds about your own account. " +
   "It excludes other people's data, internal security records and secrets. The photo link expires within minutes.";
 
@@ -44,11 +51,14 @@ export function createDataRightsService(deps: DataRightsDependencies) {
   }
 
   return {
-    /** Own data only: the account id comes from the trusted session, never from input. */
-    async exportOwnData(): Promise<{ filename: string; data: DataExport }> {
+    /**
+     * Own data only: the account id comes from the trusted session, never from input. `audit` carries only
+     * correlation metadata (request id, keyed network digest) for the audit row; it never selects data.
+     */
+    async exportOwnData(audit?: Partial<repo.ExportAuditContext>): Promise<{ filename: string; data: DataExport }> {
       return dataRightsOperation(async () => {
         const { account } = await requirePermission(DATA_RIGHTS_PERMISSIONS.export);
-        const row = await repo.exportOwnData(account.id, rolesFor("export"));
+        const row = await repo.exportOwnData(account.id, rolesFor("export"), exportAuditContext(audit));
         checkOutcome(row?.out_code);
         if (!row.out_data?.account) throw new DataRightsError("DATA_RIGHTS_UNAVAILABLE");
         const { avatar, ...rest } = row.out_data;

@@ -62,8 +62,11 @@ const exportProjection = `jsonb_build_object(
     FROM uss.data_deletion_requests d WHERE d.account_id = $1), '[]'::jsonb)
 )`;
 
+/** Correlation metadata for the export audit row. Never part of the exported JSON. */
+export type ExportAuditContext = { requestId: string | null; networkDigest: string | null };
+
 /** Authority, rate limit, audit and snapshot read commit together on the locked account row. */
-export async function exportOwnData(actor: string, roles: string[]) {
+export async function exportOwnData(actor: string, roles: string[], audit: ExportAuditContext = { requestId: null, networkDigest: null }) {
   const sql = getSql();
   const results = await sql.transaction([
     sql.query("SELECT set_config('lock_timeout','15s',true)"),
@@ -74,11 +77,11 @@ export async function exportOwnData(actor: string, roles: string[]) {
             AND created_at > clock_timestamp() - interval '1 hour') >= $3 THEN 'DATA_RIGHTS_RATE_LIMITED'
           ELSE 'OK' END AS code
       ), audit AS (
-        INSERT INTO uss.audit_logs(actor_account_id, action, entity_type, entity_id, change_summary)
-        SELECT $1, 'data_rights.export.generated', 'account', $1, jsonb_build_object('format', 'json', 'schemaVersion', 1)
+        INSERT INTO uss.audit_logs(actor_account_id, action, entity_type, entity_id, change_summary, request_id, ip_hash)
+        SELECT $1, 'data_rights.export.generated', 'account', $1, jsonb_build_object('format', 'json', 'schemaVersion', 1), $4, $5
         FROM decision WHERE code = 'OK'
       ) SELECT code AS out_code, CASE WHEN code = 'OK' THEN ${exportProjection} END AS out_data FROM decision`,
-      [actor, roles, DATA_RIGHTS_POLICY.exportsPerHour]),
+      [actor, roles, DATA_RIGHTS_POLICY.exportsPerHour, audit.requestId, audit.networkDigest]),
   ], { isolationLevel: "ReadCommitted" });
   return (results[2] as Outcome<RawExport>[])[0];
 }

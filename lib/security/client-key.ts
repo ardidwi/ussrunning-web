@@ -99,3 +99,21 @@ export function resolveClientKey(headers: HeaderSource, env: Env = process.env):
   }
   return { kind: "coarse", hash: subjectHash("client-network", "coarse", env) };
 }
+
+let auditDerived: { secret: string; key: Buffer } | undefined;
+/**
+ * Keyed network digest for audit correlation (security hardening Phase 1). Independent of the rate-limit
+ * key (its own HKDF label), so audit digests cannot be joined to rate-limit buckets and either key can rotate
+ * alone. Returns null unless the request came through Vercel's trusted edge AND the cookie secret is
+ * configured: there is no coarse/shared or unkeyed fallback, and the raw address is never returned or stored.
+ */
+export function auditNetworkDigest(headers: HeaderSource, env: Env = process.env): string | null {
+  const secret = env.NEON_AUTH_COOKIE_SECRET?.trim();
+  if (!secret || env.VERCEL !== "1" || !headers) return null;
+  const network = normalizeClientAddress(headers.get(TRUSTED_PLATFORM_IP_HEADER));
+  if (!network) return null;
+  if (!auditDerived || auditDerived.secret !== secret) {
+    auditDerived = { secret, key: Buffer.from(hkdfSync("sha256", secret, "uss-audit-correlation", "audit-network-digest-v1", 32)) };
+  }
+  return "n1:" + createHmac("sha256", auditDerived.key).update(network).digest("hex");
+}

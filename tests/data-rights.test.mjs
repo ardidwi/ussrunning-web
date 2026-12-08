@@ -562,3 +562,59 @@ test("runtime role (no DELETE) can run the full lifecycle through the granted fu
     await query("RESET ROLE");
   }
 });
+
+// ---------- Phase 1 hardening: export audit correlation metadata ----------
+test("export audit row stores request id and keyed network digest; malformed values become null; nothing leaks into the export", async () => {
+  const me = await richMember(); actAs(me);
+  const digest = "n1:" + "ab".repeat(32);
+  const { data } = await service.exportOwnData({ requestId: "vercel:sin1::abcde-1796697380008-d3f9761d8477", networkDigest: digest });
+  let [row] = (await audits("data_rights.export.generated", me.id)).slice(-1);
+  assert.equal(row.request_id, "vercel:sin1::abcde-1796697380008-d3f9761d8477");
+  assert.equal(row.ip_hash, digest);
+  const json = JSON.stringify(data);
+  assert.ok(!json.includes(digest) && !json.includes("abcde-1796697380008"), "correlation metadata is never exported");
+  await service.exportOwnData({ requestId: "x".repeat(300), networkDigest: "203.0.113.7" });
+  [row] = (await audits("data_rights.export.generated", me.id)).slice(-1);
+  assert.equal(row.request_id, null);
+  assert.equal(row.ip_hash, null, "a raw address or any non-digest value is never stored");
+  await service.exportOwnData();
+  [row] = (await audits("data_rights.export.generated", me.id)).slice(-1);
+  assert.equal(row.ip_hash, null);
+});
+
+test("export route records the proxy request id and a trusted, keyed, namespaced digest only (route-level)", async () => {
+  const route = loader({
+    "@/lib/data-rights/data-rights-service": { exportOwnData: service.exportOwnData },
+    "@/lib/data-rights/data-rights-errors": load("lib/data-rights/data-rights-errors.ts"),
+  })("app/api/member/data-export/route.ts");
+  const { subjectHash, auditNetworkDigest } = load("lib/security/client-key.ts");
+  const saved = { VERCEL: process.env.VERCEL, NEON_AUTH_COOKIE_SECRET: process.env.NEON_AUTH_COOKIE_SECRET };
+  const post = (headers) => route.POST(new Request("https://uss.example.test/api/member/data-export", { method: "POST",
+    headers: { origin: "https://uss.example.test", "sec-fetch-site": "same-origin", ...headers } }));
+  const last = async (id) => (await audits("data_rights.export.generated", id)).slice(-1)[0];
+  try {
+    process.env.VERCEL = "1"; process.env.NEON_AUTH_COOKIE_SECRET = "test-cookie-secret-0123456789abcdef";
+    const me = await richMember(); actAs(me);
+    const requestId = "5f1c2a3b-4d5e-4f60-8a7b-9c0d1e2f3a4b";
+    assert.equal((await post({ "x-uss-request-id": requestId, "x-real-ip": "203.0.113.7", "x-forwarded-for": "198.51.100.9" })).status, 200);
+    const row = await last(me.id);
+    assert.equal(row.request_id, requestId);
+    assert.match(row.ip_hash, /^n1:[0-9a-f]{64}$/);
+    assert.ok(!row.ip_hash.includes("203.0.113") && !JSON.stringify(row).includes("203.0.113.7"), "no raw IP anywhere on the row");
+    assert.notEqual(row.ip_hash.slice(3), subjectHash("client-network", "v4:203.0.113.7"), "independent of the rate-limit key");
+    // Only x-real-ip (Vercel's edge) is trusted: a spoofed x-forwarded-for does not change the digest.
+    await post({ "x-real-ip": "203.0.113.7", "x-forwarded-for": "192.0.2.1" });
+    assert.equal((await last(me.id)).ip_hash, row.ip_hash);
+    // No secret or not on Vercel: no digest at all (no coarse or unkeyed fallback).
+    const other = await richMember(); actAs(other);
+    delete process.env.NEON_AUTH_COOKIE_SECRET;
+    await post({ "x-real-ip": "203.0.113.7" });
+    assert.equal((await last(other.id)).ip_hash, null);
+    process.env.NEON_AUTH_COOKIE_SECRET = "test-cookie-secret-0123456789abcdef"; process.env.VERCEL = "0";
+    await post({ "x-real-ip": "203.0.113.7" });
+    assert.equal((await last(other.id)).ip_hash, null);
+    assert.equal(auditNetworkDigest(new Headers({ "x-real-ip": "not-an-ip" }), { VERCEL: "1", NEON_AUTH_COOKIE_SECRET: "s" }), null);
+  } finally {
+    for (const [k, v] of Object.entries(saved)) if (v === undefined) delete process.env[k]; else process.env[k] = v;
+  }
+});
