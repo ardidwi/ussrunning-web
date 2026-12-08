@@ -15,6 +15,17 @@ type TurnstileApi = {
 };
 declare global { interface Window { turnstile?: TurnstileApi } }
 
+/** Light or dark widget to match the card it sits on (the join card is light, the sign-in card is dark). */
+function themeFor(el: HTMLElement): "light" | "dark" {
+  for (let node: HTMLElement | null = el; node; node = node.parentElement) {
+    const match = getComputedStyle(node).backgroundColor.match(/rgba?\((\d+),\s*(\d+),\s*(\d+)(?:,\s*([\d.]+))?/);
+    if (!match || (match[4] !== undefined && Number(match[4]) === 0)) continue;
+    const [r, g, b] = [match[1], match[2], match[3]].map(Number);
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b > 140 ? "light" : "dark";
+  }
+  return "dark";
+}
+
 let loader: Promise<TurnstileApi> | null = null;
 function loadTurnstile(): Promise<TurnstileApi> {
   if (window.turnstile) return Promise.resolve(window.turnstile);
@@ -48,7 +59,7 @@ export function TurnstileWidget({ siteKey, action, onToken, error }: {
       id = api.render(box.current, {
         sitekey: siteKey,
         action,
-        theme: "dark",
+        theme: themeFor(box.current),
         "response-field": false,
         callback: (token: string) => { setProblem(null); callback.current(token); },
         "expired-callback": () => { callback.current(""); setProblem("The check expired. Complete it again."); },
