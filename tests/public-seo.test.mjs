@@ -209,8 +209,12 @@ test("legacy public code is retired and public pages carry no demo data", () => 
 });
 
 test("SEO routes exist and /events redirects to /runs", () => {
-  for (const file of ["app/sitemap.ts", "app/robots.ts", "app/icon.tsx", "app/not-found.tsx", "app/brand/og/route.tsx", "app/gallery/page.tsx", "app/gallery/[slug]/page.tsx"])
+  for (const file of ["app/sitemap.ts", "app/robots.ts", "public/favicon.ico", "public/apple-touch-icon.png", "app/not-found.tsx", "app/brand/og/route.tsx", "app/gallery/page.tsx", "app/gallery/[slug]/page.tsx"])
     assert.equal(existsSync(file), true, file);
+  // Static black-and-white icons, declared once in the root metadata.
+  const layout = readFileSync("app/layout.tsx", "utf8");
+  assert.match(layout, /url: "\/favicon\.ico"/);
+  assert.match(layout, /apple: \{ url: "\/apple-touch-icon\.png"/);
   const config = readFileSync("next.config.ts", "utf8");
   assert.match(config, /source: "\/events", destination: "\/runs", permanent: true/);
   assert.match(config, /source: "\/events\/:slug", destination: "\/runs\/:slug"/);
