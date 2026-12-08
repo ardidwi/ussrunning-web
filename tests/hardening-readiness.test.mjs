@@ -150,7 +150,14 @@ test("System Health registry gains read-only role-authority and abuse-control ch
   assert.equal((await hardening.abuseControlsCheck.run(fake([{ executable: true }]))).state, "unknown", "off Vercel: coarse bucket only");
   const onVercel = await hardening.abuseControlsCheck.run({ ...fake([{ executable: true }]), env: { ...ENV, VERCEL: "1" } });
   assert.equal(onVercel.state, "ok");
-  assert.ok(onVercel.details.some(d => /Bot verification provider: none/.test(d)));
+  assert.ok(onVercel.details.some(d => /Cloudflare Turnstile: off/.test(d)));
+  // Turnstile switched on: reported without key values; switched on with a key missing: failing, never silent.
+  const withTurnstile = await hardening.abuseControlsCheck.run({ ...fake([{ executable: true }]), env: { ...ENV, VERCEL: "1", USS_TURNSTILE_ENABLED: "true", TURNSTILE_SITE_KEY: "0x4AAAAsitekey", TURNSTILE_SECRET_KEY: "0x4AAAAsecretvalue" } });
+  assert.ok(withTurnstile.details.some(d => /Cloudflare Turnstile: on/.test(d)));
+  assert.doesNotMatch(JSON.stringify(withTurnstile), /0x4AAAA/);
+  const halfOn = await hardening.abuseControlsCheck.run({ ...fake([{ executable: true }]), env: { ...ENV, VERCEL: "1", USS_TURNSTILE_ENABLED: "true" } });
+  assert.equal(halfOn.state, "failing");
+  assert.match(halfOn.summary, /TURNSTILE_SITE_KEY and TURNSTILE_SECRET_KEY are missing/);
   assert.equal((await hardening.abuseControlsCheck.run({ ...fake([]), env: { ...ENV, DATABASE_URL: "" } })).state, "not_configured");
   const role = await hardening.roleAuthorityCheck.run({ ...fake([]), read: query });
   assert.equal(role.state, "failing", "the PGlite owner connection is not a least-privilege runtime role");
