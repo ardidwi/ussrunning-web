@@ -23,7 +23,7 @@ export default async function JoinPage({ searchParams }: { searchParams: Promise
   return (
     <AuthShell
       heading="Create your USS ID"
-      description="Membership is free. Verify your email, then add a clear profile photo and contact details to get your Member Card."
+      description="Membership is free. Verify your email, then add a clear profile photo and contact details. Your Member Card has a barcode for staff identity checks."
       tabs={{
         active: "register",
         loginHref: returnTo ? "/login?returnTo=" + encodeURIComponent(returnTo) : "/login",
