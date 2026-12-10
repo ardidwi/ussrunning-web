@@ -104,7 +104,7 @@ test("anonymous visitor: Register leads to sign-in and back to the same run", as
   await expect(page.getByText("Your session has expired")).toHaveCount(0);
   await signInLink.click();
   await expect(page).toHaveURL(/\/login\?returnTo=/);
-  await expect(page.getByText("WELCOME BACK")).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Welcome back" })).toBeVisible();
 
   // Signing in (harness: session cookie) on that same URL returns to the run, ready to register.
   await signIn(context, "waitlister");
@@ -126,7 +126,7 @@ test("expired session: private pages ask for login, public pages stay public", a
   await page.goto("/dashboard");
   await expect(page).toHaveURL(/\/login\?returnTo=%2Fdashboard&reason=session-expired$/);
   await expect(page.getByText("Your session has expired.")).toBeVisible();
-  await expect(page.getByText("WELCOME BACK")).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Welcome back" })).toBeVisible();
   await page.goto(runPath);
   await expect(page.getByRole("region", { name: "Join this run" }).getByRole("link", { name: "Sign in" })).toBeVisible();
 });
