@@ -7,7 +7,7 @@ Use the most specific message the application can support. Preserve the user's i
 | Connection lost | “You're offline. Some features may be unavailable.” | Announce “Connection restored.” when the browser reports it. The signal says nothing about service health or whether a request succeeded. |
 | Service failure | “Something isn't working on our side. Please try again shortly.” | Offer Try again for page reads, and links to Home and MY USS. Show a short support reference. |
 | Slow response | “This is taking longer than usual.” | Keep the progress state visible and prevent duplicate submission. A timeout does not establish a mutation's outcome. |
-| Uncertain result | “We couldn't confirm whether this went through. Check the latest status before trying again.” | Reconcile against the server before enabling retry. Keep the unresolved state visible if the server cannot be reached. |
+| Uncertain result | “We couldn't confirm the result. Check your status before trying again.” | Reconcile against the server before enabling retry. Keep the unresolved state visible if the server cannot be reached. |
 | Session expired | “Your session expired. Sign in again to continue.” | Use this only when expiry is established. Offer sign-in and return to the intended page if permitted. |
 | Maintenance | “USS is temporarily unavailable for maintenance. Please check back shortly.” | Use this only for confirmed maintenance. Share a return time only when one is known. |
 | Stale page files | “A new version of USS is available.” | Offer Reload. The action refreshes the current page only when the user chooses it. |

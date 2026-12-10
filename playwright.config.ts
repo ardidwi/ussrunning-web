@@ -38,6 +38,8 @@ export default defineConfig({
       NEON_AUTH_COOKIE_SECRET: "",
       RESEND_API_KEY: "",
       CRON_SECRET: "",
+      // Enables the test-only /test-boundary route (404 everywhere else).
+      USS_TEST_BOUNDARIES: "1",
     },
   },
 });

@@ -153,3 +153,14 @@ test("the layout mounts one shared notice component with persistent status regio
   const layout = readFileSync("app/layout.tsx", "utf8");
   assert.equal((layout.match(/<BrowserNotices \/>/g) ?? []).length, 1);
 });
+
+test("test-only boundary route is a 404 unless USS_TEST_BOUNDARIES=1 and never ships enabled", async () => {
+  const { readFileSync } = await import("node:fs");
+  const source = readFileSync("app/test-boundary/page.tsx", "utf8");
+  assert.match(source, /if \(process\.env\.USS_TEST_BOUNDARIES !== "1"\) notFound\(\);/);
+  assert.match(source, /robots: \{ index: false, follow: false \}/);
+  for (const file of [".env.example", "vercel.json", "next.config.ts"]) {
+    try { assert.doesNotMatch(readFileSync(file, "utf8"), /USS_TEST_BOUNDARIES/, file); } catch (error) { if (error.code !== "ENOENT") throw error; }
+  }
+  assert.match(readFileSync("playwright.config.ts", "utf8"), /USS_TEST_BOUNDARIES: "1"/);
+});

@@ -12,14 +12,16 @@ import {
   type ErrorPageProps,
 } from "./recovery";
 
+// Same palette as the sign-in screens (components/auth/auth-flows.css); hex values because global-error renders
+// without the app stylesheet. Contrast: #fff on #070707 19.6:1, #a3a3a3 on #070707 7.8:1, #070707 on #ff3b21 6.4:1.
 const panel: CSSProperties = {
   display: "grid",
   alignItems: "center",
   minHeight: "100svh",
   boxSizing: "border-box",
   padding: "clamp(1.25rem, 6vw, 5rem)",
-  backgroundColor: "var(--black, #070707)",
-  color: "var(--white, #fff)",
+  backgroundColor: "#070707",
+  color: "#fff",
   colorScheme: "dark",
   fontFamily: "Helvetica, Arial, sans-serif",
 };
@@ -30,7 +32,8 @@ const control: CSSProperties = {
   minHeight: "2.75rem",
   boxSizing: "border-box",
   padding: "0.625rem 1rem",
-  border: "1px solid currentColor",
+  border: "1px solid #525252",
+  color: "#fff",
   font: "inherit",
   fontWeight: 700,
   textDecoration: "none",
@@ -38,9 +41,10 @@ const control: CSSProperties = {
 
 const primary: CSSProperties = {
   ...control,
-  borderColor: "var(--off, #f3f0e8)",
-  backgroundColor: "var(--off, #f3f0e8)",
-  color: "var(--black, #070707)",
+  borderColor: "#ff3b21",
+  backgroundColor: "#ff3b21",
+  color: "#070707",
+  cursor: "pointer",
 };
 
 function subscribe(onChange: () => void) {
@@ -74,7 +78,7 @@ export function ErrorFallback({ error, retry }: ErrorPageProps) {
   return (
     <main style={panel}>
       <div>
-        <p style={{ margin: "0 0 1.25rem", fontSize: "1rem", fontWeight: 800 }}>USS Running</p>
+        <p style={{ margin: "0 0 1.25rem", color: "#a3a3a3", fontSize: "0.75rem", fontWeight: 700, letterSpacing: "0.08em", textTransform: "uppercase" }}>USS Running</p>
         <h1
           ref={heading}
           tabIndex={-1}
@@ -84,15 +88,15 @@ export function ErrorFallback({ error, retry }: ErrorPageProps) {
             color: "inherit",
             fontFamily: "Helvetica, Arial, sans-serif",
             fontSize: "clamp(2rem, 7vw, 4rem)",
-            fontWeight: 800,
-            lineHeight: 1,
+            fontWeight: 700,
+            lineHeight: 1.05,
             letterSpacing: "-0.04em",
             textTransform: "none",
           }}
         >
           {staleChunk ? CHUNK_NOTICE : "Something isn't working on our side."}
         </h1>
-        {!staleChunk && <p style={{ margin: "1rem 0 0", lineHeight: 1.5 }}>Please try again shortly.</p>}
+        {!staleChunk && <p style={{ margin: "1rem 0 0", color: "#a3a3a3", lineHeight: 1.5 }}>Please try again shortly.</p>}
         <div style={{ display: "flex", flexWrap: "wrap", gap: "0.75rem", marginTop: "1.75rem" }}>
           {staleChunk ? (
             <ReloadButton style={primary} />
@@ -102,7 +106,7 @@ export function ErrorFallback({ error, retry }: ErrorPageProps) {
           <a href="/" style={control}>Home</a>
           <a href="/dashboard" style={control}>MY USS</a>
         </div>
-        {reference && <p style={{ margin: "1.25rem 0 0", color: "var(--muted, #aaa)" }}>Support reference {reference}</p>}
+        {reference && <p style={{ margin: "1.25rem 0 0", color: "#a3a3a3" }}>Support reference {reference}</p>}
       </div>
     </main>
   );
