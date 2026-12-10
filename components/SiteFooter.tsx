@@ -108,6 +108,11 @@ export default async function SiteFooter() {
             <a href={footer.strava} target="_blank" rel="noreferrer">
               Strava
             </a>
+            {footer.whatsapp && (
+              <a href={footer.whatsapp} target="_blank" rel="noopener" aria-label="Join the USS Running WhatsApp community (opens in a new tab)">
+                WhatsApp community
+              </a>
+            )}
             <a href={`mailto:${footer.contactEmail}`}>Contact</a>
           </div>
 

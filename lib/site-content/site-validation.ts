@@ -101,10 +101,17 @@ export function payload<K extends SiteKey>(k: K, value: unknown): SlotPayloads[K
             break;
         }
         case 'footer.global': {
-            const p = object(value, ['tagline', 'newsletterKicker', 'newsletterTitle', 'newsletterDescription', 'copyright', 'instagram', 'strava', 'contactEmail']);
+            const p = object(value, ['tagline', 'newsletterKicker', 'newsletterTitle', 'newsletterDescription', 'copyright', 'instagram', 'strava', 'whatsapp', 'contactEmail']);
             if (typeof p.contactEmail !== 'string' || p.contactEmail.length > 254 || !(/^[a-zA-Z0-9._+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,63}$/).test(p.contactEmail))
                 fail();
-            result = { tagline: text(p.tagline, 400), newsletterKicker: text(p.newsletterKicker, 240), newsletterTitle: text(p.newsletterTitle, 240), newsletterDescription: text(p.newsletterDescription), copyright: text(p.copyright, 400), instagram: link(p.instagram, true), strava: link(p.strava, true), contactEmail: p.contactEmail };
+            const whatsapp = typeof p.whatsapp === 'string' ? p.whatsapp.trim() : p.whatsapp;
+            const invite = whatsapp === undefined || whatsapp === '' ? undefined : link(whatsapp, true);
+            if (invite) {
+                const url = new URL(invite);
+                if (url.host !== 'chat.whatsapp.com' || url.pathname === '/')
+                    fail('SITE_CONTENT_INVALID_URL');
+            }
+            result = { tagline: text(p.tagline, 400), newsletterKicker: text(p.newsletterKicker, 240), newsletterTitle: text(p.newsletterTitle, 240), newsletterDescription: text(p.newsletterDescription), copyright: text(p.copyright, 400), instagram: link(p.instagram, true), strava: link(p.strava, true), contactEmail: p.contactEmail, ...(invite ? { whatsapp: invite } : {}) };
             break;
         }
         default: throw new SiteError('SITE_CONTENT_INVALID_KEY');
