@@ -26,7 +26,7 @@ export type SettingsCode =
   | "SETTINGS_PUBLISHED" | "SETTINGS_SAVED" | "SETTINGS_FORBIDDEN" | "SETTINGS_INVALID" | "SETTINGS_CONFLICT"
   | "SETTINGS_FOOTER_DRAFT_PENDING" | "SETTINGS_UNAVAILABLE";
 export type EmailTemplateSetting = { key: EditableEmailTemplate; version: number; copy: EmailCopy; updatedAt: string | null };
-export type ContactLinks = { contactEmail: string; instagram: string; strava: string; whatsapp?: string };
+export type ContactLinks = { contactEmail: string; instagram: string; strava: string; whatsappChannel?: string; whatsappContact?: string };
 export type SettingsSnapshot = {
   templates: EmailTemplateSetting[];
   contact: ContactLinks & { source: "published" | "default" | "empty"; footerVersion: number | null; draftPending: boolean };
@@ -65,7 +65,8 @@ function footerLinks(payload: Partial<ContactLinks> | null | undefined): Contact
     contactEmail: payload?.contactEmail ?? fallback.contactEmail,
     instagram: payload?.instagram ?? fallback.instagram,
     strava: payload?.strava ?? fallback.strava,
-    ...(payload?.whatsapp ? { whatsapp: payload.whatsapp } : {}),
+    ...(payload?.whatsappChannel ? { whatsappChannel: payload.whatsappChannel } : {}),
+    ...(payload?.whatsappContact ? { whatsappContact: payload.whatsappContact } : {}),
   };
 }
 
@@ -148,6 +149,8 @@ export async function publishEmailCopy(template: unknown, expectedVersion: unkno
 }
 
 const CONTACT_FIELDS = ["contactEmail", "instagram", "strava"] as const;
+/** Optional: omitted keeps the published value, "" hides the link. Validated by site-content. */
+const OPTIONAL_CONTACT_FIELDS = ["whatsappChannel", "whatsappContact"] as const;
 
 /**
  * Updates only the footer contact/social fields through the site-content service and publishes
@@ -156,12 +159,12 @@ const CONTACT_FIELDS = ["contactEmail", "instagram", "strava"] as const;
  */
 export async function saveContactLinks(input: unknown, expectedVersion: unknown) {
   await authorize();
-  if (!input || typeof input !== "object" || Array.isArray(input) || Object.keys(input).some(key => key !== "whatsapp" && !(CONTACT_FIELDS as readonly string[]).includes(key))) {
+  if (!input || typeof input !== "object" || Array.isArray(input) || Object.keys(input).some(key => !([...CONTACT_FIELDS, ...OPTIONAL_CONTACT_FIELDS] as readonly string[]).includes(key))) {
     throw new SettingsError("SETTINGS_INVALID");
   }
   const values = input as Record<string, unknown>;
   if (CONTACT_FIELDS.some(field => typeof values[field] !== "string") ||
-    (values.whatsapp !== undefined && typeof values.whatsapp !== "string")) throw new SettingsError("SETTINGS_INVALID");
+    OPTIONAL_CONTACT_FIELDS.some(field => values[field] !== undefined && typeof values[field] !== "string")) throw new SettingsError("SETTINGS_INVALID");
   const links = Object.fromEntries(CONTACT_FIELDS.map(field => [field, (values[field] as string).trim()])) as ContactLinks;
   try {
     let current;
@@ -175,7 +178,8 @@ export async function saveContactLinks(input: unknown, expectedVersion: unknown)
     if (!current && expectedVersion !== null) throw new SettingsError("SETTINGS_CONFLICT");
     if (current?.hasUnpublishedChanges) throw new SettingsError("SETTINGS_FOOTER_DRAFT_PENDING");
     const base = (current?.payload ?? SITE_DEFAULTS["footer.global"]) as Record<string, unknown>;
-    const payload = { ...base, ...links, ...(typeof values.whatsapp === "string" ? { whatsapp: values.whatsapp } : {}) };
+    const optional = Object.fromEntries(OPTIONAL_CONTACT_FIELDS.filter(field => typeof values[field] === "string").map(field => [field, (values[field] as string).trim()]));
+    const payload = { ...base, ...links, ...optional };
     const draft = current
       ? await updateSiteContentDraft({ key: "footer.global", expectedVersion: current.version, payload })
       : await createSiteContentDraft({ key: "footer.global", payload });

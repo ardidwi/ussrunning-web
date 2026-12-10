@@ -77,7 +77,8 @@ test("super admin reads defaults, previews without writing, and publishes audite
   assert.deepEqual(snapshot.templates.map(t => [t.key, t.version]), [["member_welcome", 0], ["registration_confirmed", 0], ["registration_waitlisted", 0], ["registration_cancelled", 0]]);
   assert.equal(snapshot.contact.source, "default");
   assert.equal(snapshot.contact.contactEmail, "hello@ussrunning.com");
-  assert.equal(snapshot.contact.whatsapp, undefined);
+  assert.equal(snapshot.contact.whatsappChannel, undefined);
+  assert.equal(snapshot.contact.whatsappContact, undefined);
 
   const preview = await actions.previewEmailSettings("member_welcome", { headline: "Welcome, {firstName}." });
   assert.equal(preview.ok, true);
@@ -189,8 +190,16 @@ test("contact and social links reuse the validated, audited footer content and r
     { ...good, instagram: "https://user:pw@instagram.com/x" },
     { ...good, contactEmail: "not-an-email" },
     { ...good, contactEmail: "a@b.example\"><script>" },
-    { ...good, whatsapp: "https://chat.whatsapp.com.example.test/synthetic-invite" },
-    { ...good, whatsapp: "http://chat.whatsapp.com/synthetic-invite" },
+    { ...good, whatsappChannel: "https://chat.whatsapp.com/SyntheticInvite123" },
+    { ...good, whatsappChannel: "http://whatsapp.com/channel/0000SyntheticChannel" },
+    { ...good, whatsappChannel: "https://whatsapp.com.example.test/channel/0000SyntheticChannel" },
+    { ...good, whatsappChannel: "https://whatsapp.com/channel/0000Synthetic?x=1" },
+    { ...good, whatsappContact: "https://wa.me/+620000000000" },
+    { ...good, whatsappContact: "https://wa.me/62 000 000 000" },
+    { ...good, whatsappContact: "https://wa.me/62-000-000-000" },
+    { ...good, whatsappContact: "https://api.whatsapp.com/send?phone=620000000000" },
+    { ...good, whatsappContact: "https://wa.me/0812000000" },
+    { ...good, whatsapp: "https://chat.whatsapp.com/SyntheticInvite123" },
     { ...good, extra: "x" },
     { contactEmail: "crew@ussrunning.com" },
     "string",
@@ -202,18 +211,23 @@ test("contact and social links reuse the validated, audited footer content and r
   const saved = await actions.saveContactSettings(good, null);
   assert.equal(saved.ok, true, JSON.stringify(saved));
   assert.deepEqual(saved.contact, good);
-  const whatsapp = "https://chat.whatsapp.com/synthetic-invite";
-  const linked = await actions.saveContactSettings({ ...good, whatsapp }, saved.version);
+  const whatsappChannel = "https://whatsapp.com/channel/0000SyntheticChannel";
+  const whatsappContact = "https://wa.me/620000000000";
+  const linked = await actions.saveContactSettings({ ...good, whatsappChannel: " https://www.whatsapp.com/channel/0000SyntheticChannel/ ", whatsappContact: ` ${whatsappContact} ` }, saved.version);
   assert.equal(linked.ok, true, JSON.stringify(linked));
+  assert.deepEqual(linked.contact, { ...good, whatsappChannel, whatsappContact }, "trimmed and normalized to one canonical form");
   const preserved = await actions.saveContactSettings(good, linked.version);
-  assert.deepEqual(preserved.contact, { ...good, whatsapp });
+  assert.deepEqual(preserved.contact, { ...good, whatsappChannel, whatsappContact }, "omitted keys keep the published links");
   const publicFooter = load("lib/site-content/site-service.ts");
-  assert.equal((await publicFooter.getPublicSiteContent("footer.global")).payload.whatsapp, whatsapp);
+  const footerPayload = (await publicFooter.getPublicSiteContent("footer.global")).payload;
+  assert.equal(footerPayload.whatsappChannel, whatsappChannel);
+  assert.equal(footerPayload.whatsappContact, whatsappContact);
   assert.equal((await actions.previewEmailSettings("member_welcome", {})).ok, true);
-  const cleared = await actions.saveContactSettings({ ...good, whatsapp: " " }, preserved.version);
-  assert.deepEqual(cleared.contact, good);
-  assert.equal((await publicFooter.getPublicSiteContent("footer.global")).payload.whatsapp, undefined);
-  const republished = await actions.saveContactSettings({ ...good, whatsapp }, cleared.version);
+  const cleared = await actions.saveContactSettings({ ...good, whatsappChannel: " ", whatsappContact }, preserved.version);
+  assert.deepEqual(cleared.contact, { ...good, whatsappContact }, "an empty channel hides only the channel");
+  assert.equal((await publicFooter.getPublicSiteContent("footer.global")).payload.whatsappChannel, undefined);
+  const republished = await actions.saveContactSettings({ ...good, whatsappChannel, whatsappContact: "" }, cleared.version);
+  assert.deepEqual(republished.contact, { ...good, whatsappChannel }, "an empty contact hides only the contact");
   assert.equal(republished.ok, true, JSON.stringify(republished));
   const snapshot = await service.readSettings();
   assert.equal(snapshot.contact.source, "published");
