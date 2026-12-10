@@ -2,7 +2,6 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import SiteHeader from "@/components/SiteHeader";
 import { motionEase, smoothRange } from "@/components/home/hero-motion";
 
 import { ParticleField } from "@/components/home/ParticleField";
@@ -161,8 +160,6 @@ export default function HomeMotionExperience({
 
   return (
     <section ref={sectionRef} className={`uss-motion-story is-chapter-${activeChapter + 1}`} data-chapter={activeChapter + 1} aria-label="USS Running introduction">
-      <SiteHeader />
-
       <div className="uss-motion-stage">
         {imageUrl ? <div className="uss-motion-background" aria-hidden="true"><img src={imageUrl} alt="" /></div> : null}
         <div className="uss-motion-scrim" aria-hidden="true" />

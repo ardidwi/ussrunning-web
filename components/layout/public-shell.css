@@ -10,6 +10,33 @@
   --uss-type-public-section: clamp(2.5rem, 5.5vw, 5.5rem);
   --uss-type-public-card: clamp(1.75rem, 3vw, 2.75rem);
 }
+html:has(.uss-public-header):not(:has(.uss-motion-story)) {
+  scroll-padding-block-start: calc(var(--header-height) + 0.5rem);
+}
+@media (prefers-reduced-motion: reduce) {
+  html:has(.uss-skip-link) {
+    scroll-behavior: auto;
+  }
+}
+.uss-skip-link {
+  position: fixed;
+  z-index: 160;
+  inset-block-start: max(0.5rem, env(safe-area-inset-top, 0px));
+  inset-inline-start: var(--page-gutter);
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0.5rem 1rem;
+  clip-path: inset(50%);
+}
+.uss-skip-link:focus {
+  clip-path: none;
+  background: var(--uss-paper);
+  color: var(--uss-bg);
+  outline: 3px solid var(--uss-focus);
+  outline-offset: 2px;
+  text-decoration: underline;
+}
 .site-header.uss-public-header {
   position: fixed;
   top: 0;

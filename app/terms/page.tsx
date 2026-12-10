@@ -1,6 +1,5 @@
 import Link from "next/link";
-import SiteHeader from "@/components/SiteHeader";
-import SiteFooter from "@/components/SiteFooter";
+import { PublicPage } from "@/components/layout/PublicPage";
 import type { Metadata } from "next";
 import { pageMetadata } from "@/features/seo/metadata";
 
@@ -12,8 +11,7 @@ export const metadata: Metadata = pageMetadata({
 
 export default function TermsPage() {
   return (
-    <main className="page-black legal-page">
-      <SiteHeader />
+    <PublicPage className="page-black legal-page">
       <section className="legal-hero">
         <div className="content-frame">
           <span className="kicker">LEGAL / USS RUNNING</span>
@@ -65,7 +63,6 @@ export default function TermsPage() {
           </div>
         </div>
       </section>
-      <SiteFooter />
-    </main>
+    </PublicPage>
   );
 }

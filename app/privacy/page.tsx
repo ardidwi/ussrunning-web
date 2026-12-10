@@ -1,6 +1,5 @@
 import Link from "next/link";
-import SiteHeader from "@/components/SiteHeader";
-import SiteFooter from "@/components/SiteFooter";
+import { PublicPage } from "@/components/layout/PublicPage";
 import type { Metadata } from "next";
 import { pageMetadata } from "@/features/seo/metadata";
 
@@ -31,8 +30,7 @@ const rights = [
 
 export default function PrivacyPage() {
   return (
-    <main className="page-black privacy-page">
-      <SiteHeader />
+    <PublicPage className="page-black privacy-page">
 
       <section className="privacy-hero">
         <div className="content-frame privacy-hero-inner">
@@ -385,7 +383,6 @@ export default function PrivacyPage() {
         </div>
       </section>
 
-      <SiteFooter />
-    </main>
+    </PublicPage>
   );
 }

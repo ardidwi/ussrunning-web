@@ -2,8 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { cache } from "react";
-import SiteHeader from "@/components/SiteHeader";
-import SiteFooter from "@/components/SiteFooter";
+import { PublicPage } from "@/components/layout/PublicPage";
 import { PageHero } from "@/components/layout/PageHero";
 import { LinkButton } from "@/components/ui/Button";
 import { getPublicGalleryBySlug, listPublicGalleryItems } from "@/lib/gallery/gallery-actions";
@@ -50,24 +49,21 @@ export default async function GalleryPage({ params, searchParams }: Props) {
   if (!gallery.ok) {
     if (gallery.code === "GALLERY_NOT_FOUND" || gallery.code === "GALLERY_INVALID_INPUT") notFound();
     return (
-      <main className="page-black">
-        <SiteHeader />
+      <PublicPage>
         <PublicUnavailable
           kicker="COMMUNITY GALLERY"
           message="This gallery is temporarily unavailable. Please try again soon."
           backHref="/gallery"
           backLabel="All galleries"
         />
-        <SiteFooter />
-      </main>
+      </PublicPage>
     );
   }
 
   const photos = items.ok ? items.data.items.filter((item) => deliverableUrl(item.media)) : [];
 
   return (
-    <main className="page-black">
-      <SiteHeader />
+    <PublicPage>
       <PageHero
         kicker={
           <>
@@ -82,20 +78,23 @@ export default async function GalleryPage({ params, searchParams }: Props) {
         <div className="content-frame">
           {photos.length ? (
             <ul className="uss-gallery-photos" aria-label={`${gallery.data.title} photos`}>
-              {photos.map((item) => (
-                <li key={item.id}>
-                  <figure>
-                    <img
-                      src={item.media.url!}
-                      alt={item.altTextOverride || item.media.altText || ""}
-                      width={item.media.width ?? undefined}
-                      height={item.media.height ?? undefined}
-                      loading="lazy"
-                    />
-                    {item.caption ? <figcaption>{item.caption}</figcaption> : null}
-                  </figure>
-                </li>
-              ))}
+              {photos.map((item) => {
+                const alt = item.altTextOverride || item.media.altText || item.caption || "";
+                return (
+                  <li key={item.id}>
+                    <figure>
+                      <img
+                        src={item.media.url!}
+                        alt={alt}
+                        width={item.media.width ?? undefined}
+                        height={item.media.height ?? undefined}
+                        loading="lazy"
+                      />
+                      {item.caption && <figcaption aria-hidden={item.caption === alt || undefined}>{item.caption}</figcaption>}
+                    </figure>
+                  </li>
+                );
+              })}
             </ul>
           ) : (
             <div className="cms-empty-state" role="status">
@@ -124,7 +123,6 @@ export default async function GalleryPage({ params, searchParams }: Props) {
           </nav>
         </div>
       </section>
-      <SiteFooter />
-    </main>
+    </PublicPage>
   );
 }

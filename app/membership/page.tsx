@@ -1,8 +1,7 @@
 import { LinkButton } from "@/components/ui/Button";
 import { PageHero } from "@/components/layout/PageHero";
 
-import SiteHeader from "@/components/SiteHeader";
-import SiteFooter from "@/components/SiteFooter";
+import { PublicPage } from "@/components/layout/PublicPage";
 import type { Metadata } from "next";
 import { pageMetadata } from "@/features/seo/metadata";
 
@@ -51,8 +50,7 @@ const steps = [
 
 export default function MembershipPage() {
   return (
-    <main className="page-black">
-      <SiteHeader />
+    <PublicPage>
 
       <PageHero
         kicker={<>USS MEMBERSHIP / FREE COMMUNITY ACCESS</>}
@@ -161,7 +159,6 @@ export default function MembershipPage() {
         </div>
       </section>
 
-      <SiteFooter />
-    </main>
+    </PublicPage>
   );
 }

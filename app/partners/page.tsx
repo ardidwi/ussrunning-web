@@ -1,8 +1,7 @@
 import { listPublicPartners } from "@/lib/partners/partner-actions";
 import { LinkButton } from "@/components/ui/Button";
 import { PageHero } from "@/components/layout/PageHero";
-import SiteHeader from "@/components/SiteHeader";
-import SiteFooter from "@/components/SiteFooter";
+import { PublicPage } from "@/components/layout/PublicPage";
 import type { Metadata } from "next";
 import { deliverableUrl } from "@/features/public-site/media";
 import { pageMetadata } from "@/features/seo/metadata";
@@ -76,8 +75,7 @@ export default async function PartnersPage() {
   const unavailable = !partnerResult.ok;
 
   return (
-    <main className="page-black">
-      <SiteHeader />
+    <PublicPage>
 
       <PageHero
         kicker={<>PARTNERSHIPS / COMMUNITY-LED BRAND EXPOSURE</>}
@@ -227,7 +225,6 @@ export default async function PartnersPage() {
         </LinkButton>
       </section>
 
-      <SiteFooter />
-    </main>
+    </PublicPage>
   );
 }

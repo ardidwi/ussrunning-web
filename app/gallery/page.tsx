@@ -1,8 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { PageHero } from "@/components/layout/PageHero";
-import SiteHeader from "@/components/SiteHeader";
-import SiteFooter from "@/components/SiteFooter";
+import { PublicPage } from "@/components/layout/PublicPage";
 import { LinkButton } from "@/components/ui/Button";
 import { listPublicGalleries } from "@/lib/gallery/gallery-actions";
 import { deliverableUrl } from "@/features/public-site/media";
@@ -32,8 +31,7 @@ export default async function GalleryIndexPage({
   const invalidCursor = !result.ok && Boolean(cursor) && result.code === "GALLERY_INVALID_INPUT";
 
   return (
-    <main className="page-black">
-      <SiteHeader />
+    <PublicPage>
       <PageHero
         kicker={<>COMMUNITY GALLERY / ROAD / CITY / PEOPLE</>}
         title={
@@ -109,7 +107,6 @@ export default async function GalleryIndexPage({
           </nav>
         </div>
       </section>
-      <SiteFooter />
-    </main>
+    </PublicPage>
   );
 }

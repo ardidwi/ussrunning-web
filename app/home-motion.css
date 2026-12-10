@@ -8,15 +8,6 @@ html:has(.uss-motion-story) {
   background:#040404;
   isolation:auto;
 }
-.uss-motion-story>.site-header {
-  position:sticky;
-  top:0;
-  z-index:90;
-  background:rgba(4,4,4,.65);
-  backdrop-filter:blur(12px);
-  border-bottom:0;
-  pointer-events:auto;
-}
 .uss-motion-stage {
   position:fixed;
   inset:0;

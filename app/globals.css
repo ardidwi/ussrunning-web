@@ -44,11 +44,85 @@ h1,h2,h3,p{margin-top:0}
 .hero-bottom p{margin:0;font-size:var(--uss-type-lead);line-height:1.6;color:#dedede;max-width:410px}
 .circle-link{justify-self:end;width:64px;height:64px;border:1px solid var(--white);border-radius:50%;display:grid;place-items:center;font-size:26px;transition:.2s}
 .circle-link:hover{background:var(--white);color:var(--black)}
-.ticker{overflow:hidden;border-top:1px solid var(--line);border-bottom:1px solid var(--line);background:var(--red);color:var(--black);padding:12px 0;position:relative}
-.ticker-marquee{display:flex;width:max-content;animation:ticker-marquee 16s linear infinite;will-change:transform}
-.ticker-group{display:flex;flex-shrink:0}
-.ticker-group span{display:block;white-space:nowrap;padding-right:24px;font-family:Impact,Haettenschweiler,"Arial Narrow Bold",sans-serif;font-size:20px;letter-spacing:.03em}
-@keyframes ticker-marquee{from{transform:translateX(0)}to{transform:translateX(-50%)}}
+.ticker {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  position: relative;
+  border-block: 1px solid var(--line);
+  background: var(--red);
+  color: var(--black);
+  padding: 12px 0;
+}
+.ticker-message,
+.ticker-group span {
+  font-family: Impact, Haettenschweiler, "Arial Narrow Bold", sans-serif;
+  font-size: 20px;
+  letter-spacing: .03em;
+}
+.ticker-message {
+  grid-column: 1 / -1;
+  margin: 0;
+  padding-inline: var(--page-gutter);
+  overflow-wrap: anywhere;
+}
+.ticker-track,
+.ticker-toggle {
+  display: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .ticker[data-motion="true"] .ticker-message {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    clip-path: inset(50%);
+    overflow: hidden;
+  }
+  .ticker[data-motion="true"] .ticker-track {
+    display: block;
+    overflow: hidden;
+  }
+  .ticker[data-motion="true"] .ticker-toggle {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 44px;
+    min-width: 5rem;
+    margin-inline: var(--space-2) var(--page-gutter);
+    padding: 0.35rem 0.75rem;
+    border: 1px solid var(--black);
+    background: var(--black);
+    color: var(--white);
+    font-weight: 700;
+    cursor: pointer;
+  }
+  .ticker-toggle:focus-visible {
+    outline: 3px solid var(--black);
+    outline-offset: 2px;
+  }
+  .ticker-marquee {
+    display: flex;
+    width: max-content;
+    animation: ticker-marquee 16s linear infinite;
+  }
+  .ticker-marquee[data-paused="true"] {
+    animation-play-state: paused;
+  }
+  .ticker-group {
+    display: flex;
+    flex-shrink: 0;
+  }
+  .ticker-group span {
+    display: block;
+    white-space: nowrap;
+    padding-inline-end: 24px;
+  }
+}
+@keyframes ticker-marquee {
+  from { transform: translateX(0); }
+  to { transform: translateX(-50%); }
+}
 .section{padding:96px 42px}
 .next-section{background:var(--black);padding-top:86px}
 .section-heading{display:flex;justify-content:space-between;align-items:flex-end;margin-bottom:44px}
@@ -1385,6 +1459,7 @@ h1,h2,h3,p{margin-top:0}
     padding:9px 0;
   }
 
+  .ticker-message,
   .ticker-group span{
     font-size:17px;
   }

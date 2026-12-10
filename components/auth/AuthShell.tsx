@@ -1,5 +1,6 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { MAIN_CONTENT_ID, SkipToContent } from "@/components/layout/SkipToContent";
 import { getPublicSiteContent } from "@/lib/site-content/site-service";
 import { SITE_DEFAULTS } from "@/lib/site-content/site-defaults";
 
@@ -30,6 +31,7 @@ export default async function AuthShell({
 
   return (
     <div className="uss-auth-page">
+      <SkipToContent />
       <section className="uss-auth-brand" aria-label="USS Running">
         <Link href="/" className="uss-auth-logo" aria-label="USS Running home">
           <img src="/uss-logo.png" alt="" width={88} height={32} />
@@ -43,7 +45,7 @@ export default async function AuthShell({
         <p className="uss-auth-brand-note">Your USS ID gives you a permanent Member Card for every run.</p>
       </section>
 
-      <main className="uss-auth-main" id="main-content">
+      <main className="uss-auth-main" id={MAIN_CONTENT_ID} tabIndex={-1}>
         <div className="uss-auth-column">
           {tabs ? (
             <nav className="uss-auth-tabs" aria-label="Account">
