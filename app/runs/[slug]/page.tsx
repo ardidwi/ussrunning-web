@@ -21,7 +21,7 @@ type Params = { params: Promise<{ slug: string }> };
 export async function generateMetadata({ params }: Params): Promise<Metadata> {
   const { slug } = await params;
   const result = await readEvent(slug);
-  if (!result.ok) return pageMetadata({ path: `/runs/${encodeURIComponent(slug)}`, title: "Run" });
+  if (!result.ok) return pageMetadata({ path: `/runs/${encodeURIComponent(slug)}`, title: "Run", noIndex: true });
   const event = result.data;
   const date = eventCardDate(event.startsAt, event.timezone);
   const place = event.venueName || event.locationText;

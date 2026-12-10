@@ -22,7 +22,7 @@ type Params = { params: Promise<{ slug: string }> };
 export async function generateMetadata({ params }: Params): Promise<Metadata> {
   const { slug } = await params;
   const result = await readStory(slug);
-  if (!result.ok) return pageMetadata({ path: `/stories/${encodeURIComponent(slug)}`, title: "Story" });
+  if (!result.ok) return pageMetadata({ path: `/stories/${encodeURIComponent(slug)}`, title: "Story", noIndex: true });
   const story = result.data;
   const cover = story.cover && deliverableUrl(story.cover) ? story.cover : null;
   return pageMetadata({

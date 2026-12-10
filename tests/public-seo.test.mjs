@@ -150,6 +150,14 @@ test("sitemap follows published cursors past ten pages and survives a failing co
   for (const path of STATIC_PUBLIC_PATHS) assert.ok(!/^\/(admin|dashboard|login|api)/.test(path));
 });
 
+test("unavailable story, run and gallery pages are never indexable; sitemap reads are bounded", () => {
+  for (const [file, title] of [["app/stories/[slug]/page.tsx", "Story"], ["app/runs/[slug]/page.tsx", "Run"], ["app/gallery/[slug]/page.tsx", "Gallery"]]) {
+    const line = readFileSync(file, "utf8").split(/\r?\n/).find((l) => l.includes("if (!result.ok) return pageMetadata("));
+    assert.ok(line?.includes(`title: "${title}", noIndex: true`), file);
+  }
+  assert.match(readFileSync("features/seo/sitemap.ts", "utf8"), /const MAX_PAGES = 100;/);
+});
+
 test("organization and event markup uses real public fields", () => {
   const { organizationJsonLd, eventJsonLd } = loader()("features/seo/structured-data.ts");
   const organization = organizationJsonLd();

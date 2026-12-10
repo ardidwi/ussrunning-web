@@ -19,6 +19,9 @@ export const STATIC_PUBLIC_PATHS = [
   "/terms",
 ] as const;
 
+/** Generous upper bound of pages read per collection, so one sitemap request always ends. */
+const MAX_PAGES = 100;
+
 type Page<T> = { items: T[]; nextCursor: string | null };
 type Result<T> = { ok: true; data: Page<T> } | { ok: false; code: string };
 
@@ -33,7 +36,7 @@ async function collect<T>(
     if (!result.ok) break;
     items.push(...result.data.items);
     cursor = result.data.nextCursor;
-    if (!cursor || seenCursors.has(cursor)) break;
+    if (!cursor || seenCursors.has(cursor) || seenCursors.size + 1 >= MAX_PAGES) break;
     seenCursors.add(cursor);
   } while (cursor);
   return items;

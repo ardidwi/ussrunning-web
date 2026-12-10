@@ -26,7 +26,7 @@ type Props = {
 export async function generateMetadata({ params }: Pick<Props, "params">): Promise<Metadata> {
   const { slug } = await params;
   const result = await readGallery(slug);
-  if (!result.ok) return pageMetadata({ path: `/gallery/${encodeURIComponent(slug)}`, title: "Gallery" });
+  if (!result.ok) return pageMetadata({ path: `/gallery/${encodeURIComponent(slug)}`, title: "Gallery", noIndex: true });
   const gallery = result.data;
   const cover = gallery.cover && deliverableUrl(gallery.cover) ? gallery.cover : null;
   return pageMetadata({
