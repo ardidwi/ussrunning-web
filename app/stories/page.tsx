@@ -1,8 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { PageHero } from "@/components/layout/PageHero";
-import SiteHeader from "@/components/SiteHeader";
-import SiteFooter from "@/components/SiteFooter";
+import { PublicPage } from "@/components/layout/PublicPage";
 import { LinkButton } from "@/components/ui/Button";
 import { cachedPublicCategories, cachedPublicStories } from "@/lib/stories/story-cache";
 import { deliverableUrl } from "@/features/public-site/media";
@@ -46,8 +45,7 @@ export default async function StoriesPage({
   const invalidCursor = !result.ok && Boolean(cursor || category) && result.code === "STORY_INVALID_INPUT";
 
   return (
-    <main className="page-black">
-      <SiteHeader />
+    <PublicPage>
 
       <PageHero
         kicker={<>USS JOURNAL / PEOPLE / CITY / MILES</>}
@@ -139,7 +137,6 @@ export default async function StoriesPage({
         </div>
       </section>
 
-      <SiteFooter />
-    </main>
+    </PublicPage>
   );
 }

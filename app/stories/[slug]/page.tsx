@@ -2,8 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { cache } from "react";
-import SiteHeader from "@/components/SiteHeader";
-import SiteFooter from "@/components/SiteFooter";
+import { PublicPage } from "@/components/layout/PublicPage";
 import { cachedPublicStory } from "@/lib/stories/story-cache";
 import { StoryBlocksView, firstParagraph } from "@/features/stories-cms/StoryBlocksView";
 import { deliverableUrl } from "@/features/public-site/media";
@@ -44,16 +43,14 @@ export default async function StoryPage({ params }: Params) {
   if (!result.ok) {
     if (result.code === "STORY_NOT_FOUND" || result.code === "STORY_INVALID_INPUT") notFound();
     return (
-      <main className="page-black">
-        <SiteHeader />
+      <PublicPage>
         <PublicUnavailable
           kicker="USS JOURNAL"
           message="This story is temporarily unavailable. Please try again soon."
           backHref="/stories"
           backLabel="All stories"
         />
-        <SiteFooter />
-      </main>
+      </PublicPage>
     );
   }
 
@@ -62,8 +59,7 @@ export default async function StoryPage({ params }: Params) {
   const canonical = canonicalUrl(`/stories/${encodeURIComponent(story.slug)}`);
 
   return (
-    <main className="page-black">
-      <SiteHeader />
+    <PublicPage>
       <JsonLd
         data={{
           "@context": "https://schema.org",
@@ -119,7 +115,6 @@ export default async function StoryPage({ params }: Params) {
         </Link>
       </article>
 
-      <SiteFooter />
-    </main>
+    </PublicPage>
   );
 }

@@ -1,8 +1,7 @@
 import { LinkButton } from "@/components/ui/Button";
 import { PageHero } from "@/components/layout/PageHero";
 
-import SiteHeader from "@/components/SiteHeader";
-import SiteFooter from "@/components/SiteFooter";
+import { PublicPage } from "@/components/layout/PublicPage";
 import CommunityStats from "@/components/CommunityStats";
 import type { Metadata } from "next";
 import { pageMetadata } from "@/features/seo/metadata";
@@ -57,8 +56,7 @@ const timeline = [
 
 export default function AboutPage() {
   return (
-    <main className="page-black about-page">
-      <SiteHeader />
+    <PublicPage className="page-black about-page">
 
       <PageHero
         className="about-hero"
@@ -177,7 +175,6 @@ export default function AboutPage() {
         </div>
       </section>
 
-      <SiteFooter />
-    </main>
+    </PublicPage>
   );
 }

@@ -1,8 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { cache } from "react";
-import SiteHeader from "@/components/SiteHeader";
-import SiteFooter from "@/components/SiteFooter";
+import { PublicPage } from "@/components/layout/PublicPage";
 import { getPublicEventDetail } from "@/lib/events/event-actions";
 import { loadRegistrationHistory } from "@/features/event-registration/api/server";
 import { PublicEventDetail } from "@/features/event-registration/components/PublicEventDetail";
@@ -43,28 +42,24 @@ export default async function RunDetailPage({ params }: Params) {
   if (!event.ok) {
     if (event.code === "EVENT_NOT_FOUND" || event.code === "EVENT_VALIDATION_ERROR") notFound();
     return (
-      <main className="page-black">
-        <SiteHeader />
+      <PublicPage>
         <PublicUnavailable
           kicker="USS RUNS"
           message="This run is temporarily unavailable. Please try again soon."
           backHref="/runs"
           backLabel="All runs"
         />
-        <SiteFooter />
-      </main>
+      </PublicPage>
     );
   }
 
   return (
-    <main className="page-black">
-      <SiteHeader />
+    <PublicPage>
       <JsonLd data={eventJsonLd(event.data)} />
       <PublicEventDetail
         event={event.data}
         registration={await loadRegistrationHistory(event.data.id)}
       />
-      <SiteFooter />
-    </main>
+    </PublicPage>
   );
 }

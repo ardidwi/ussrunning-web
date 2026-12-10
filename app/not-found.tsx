@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
-import SiteHeader from "@/components/SiteHeader";
-import SiteFooter from "@/components/SiteFooter";
+import { PublicPage } from "@/components/layout/PublicPage";
 import { PageHero } from "@/components/layout/PageHero";
 import { LinkButton } from "@/components/ui/Button";
 
@@ -11,8 +10,7 @@ export const metadata: Metadata = {
 
 export default function NotFound() {
   return (
-    <main className="page-black">
-      <SiteHeader />
+    <PublicPage>
       <PageHero
         kicker={<>404 / OFF ROUTE</>}
         title={
@@ -39,7 +37,6 @@ export default function NotFound() {
           </LinkButton>
         </div>
       </PageHero>
-      <SiteFooter />
-    </main>
+    </PublicPage>
   );
 }

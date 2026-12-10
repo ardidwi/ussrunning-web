@@ -1,6 +1,5 @@
 import { PageHero } from "@/components/layout/PageHero";
-import SiteHeader from "@/components/SiteHeader";
-import SiteFooter from "@/components/SiteFooter";
+import { PublicPage } from "@/components/layout/PublicPage";
 import { getPublicEventList } from "@/lib/events/event-actions";
 import { LinkButton } from "@/components/ui";
 import EventCard from "@/components/EventCard";
@@ -29,8 +28,7 @@ export default async function RunsPage({
   });
 
   return (
-    <main className="page-black">
-      <SiteHeader />
+    <PublicPage>
 
       <PageHero
         kicker={<>RUNS / TRAINING / RACE WEEK / COLLABORATIONS</>}
@@ -111,7 +109,6 @@ export default async function RunsPage({
         </div>
       </section>
 
-      <SiteFooter />
-    </main>
+    </PublicPage>
   );
 }

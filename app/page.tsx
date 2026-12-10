@@ -2,7 +2,8 @@ import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import Link from "next/link";
 import { LinkButton } from "@/components/ui/Button";
-import SiteFooter from "@/components/SiteFooter";
+import { PublicPage } from "@/components/layout/PublicPage";
+import { CommunityTicker } from "@/components/home/CommunityTicker";
 import EventCard from "@/components/EventCard";
 import CommunityStats from "@/components/CommunityStats";
 import HomeMotionExperience from "@/components/HomeMotionExperience";
@@ -294,7 +295,7 @@ export default async function HomePage() {
   };
 
   return (
-    <main>
+    <PublicPage className="uss-home-page">
       <JsonLd data={organizationJsonLd()} />
       <HomeMotionExperience
         imageUrl={heroImage}
@@ -306,22 +307,7 @@ export default async function HomePage() {
         ctaLabel={hero.cta?.label}
       />
 
-      {marquee.enabled ? (
-        <section className="ticker" aria-label="Community message">
-          <div className="ticker-marquee">
-            <div className="ticker-group">
-              {Array.from({ length: 6 }).map((_, index) => (
-                <span key={"a-" + index}>{marquee.text}</span>
-              ))}
-            </div>
-            <div className="ticker-group" aria-hidden="true">
-              {Array.from({ length: 6 }).map((_, index) => (
-                <span key={"b-" + index}>{marquee.text}</span>
-              ))}
-            </div>
-          </div>
-        </section>
-      ) : null}
+      {marquee.enabled && <CommunityTicker message={marquee.text} />}
 
       {order.map((id) => sections[id](numberedSections.indexOf(id)))}
 
@@ -343,7 +329,6 @@ export default async function HomePage() {
         </div>
       </section>
 
-      <SiteFooter />
-    </main>
+    </PublicPage>
   );
 }
