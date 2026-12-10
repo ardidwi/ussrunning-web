@@ -2,10 +2,11 @@
 
 import { useState } from "react";
 import { Button, Field, Input, LinkButton } from "@/components/ui";
+import type { SettingsSnapshot } from "@/lib/settings/settings-service";
 import { saveContactSettings } from "./settings-actions";
 
-type Contact = { contactEmail: string; instagram: string; strava: string; source: "published" | "default" | "empty"; footerVersion: number | null; draftPending: boolean };
-type Links = Pick<Contact, "contactEmail" | "instagram" | "strava">;
+type Contact = SettingsSnapshot["contact"];
+type Links = Pick<Contact, "contactEmail" | "instagram" | "strava" | "whatsapp">;
 
 const MESSAGES: Record<string, string> = {
   SETTINGS_FORBIDDEN: "You no longer have permission to change settings. Nothing was saved.",
@@ -29,11 +30,21 @@ export function contactIssues(links: Links): Partial<Record<keyof Links, string>
       issues[field] = "Enter a full https:// link.";
     }
   }
+  const whatsapp = links.whatsapp?.trim();
+  if (whatsapp) {
+    try {
+      const url = new URL(whatsapp);
+      if (url.protocol !== "https:" || url.host !== "chat.whatsapp.com" || url.pathname === "/" ||
+        url.username || url.password || whatsapp.length > 2048) throw new Error();
+    } catch {
+      issues.whatsapp = "Enter a full https://chat.whatsapp.com invite link.";
+    }
+  }
   return issues;
 }
 
 export function ContactSettingsEditor({ initial, save = saveContactSettings }: { initial: Contact; save?: typeof saveContactSettings }) {
-  const [links, setLinks] = useState<Links>({ contactEmail: initial.contactEmail, instagram: initial.instagram, strava: initial.strava });
+  const [links, setLinks] = useState<Links>({ contactEmail: initial.contactEmail, instagram: initial.instagram, strava: initial.strava, whatsapp: initial.whatsapp ?? "" });
   const [version, setVersion] = useState(initial.footerVersion);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<{ tone: "success" | "error"; text: string } | null>(null);
@@ -49,7 +60,7 @@ export function ContactSettingsEditor({ initial, save = saveContactSettings }: {
       if (result.ok) {
         setVersion(result.version);
         setLinks(result.contact);
-        setNotice({ tone: "success", text: "Saved and published. The website footer and newly queued emails use these links." });
+        setNotice({ tone: "success", text: "Saved and published to the website footer." });
       } else setNotice({ tone: "error", text: MESSAGES[result.code] ?? MESSAGES.SETTINGS_UNAVAILABLE });
     } catch {
       setNotice({ tone: "error", text: "The request did not complete. Nothing was saved. Check your connection and try again." });
@@ -62,8 +73,8 @@ export function ContactSettingsEditor({ initial, save = saveContactSettings }: {
     <section className="uss-settings-section" aria-labelledby="settings-contact-title">
       <h2 id="settings-contact-title">Contact and social links</h2>
       <p className="uss-settings-meta">
-        {initial.source === "published" ? "Published on the website footer and in email footers." : "Using the default USS links (not published yet)."}
-        {" "}These are the same links as Website → Global footer.
+        {initial.source === "published" ? "Published on the website footer." : "Using the default USS links (not published yet)."}
+        {" "}Email footers use the contact email, Instagram and Strava links.
       </p>
       {initial.draftPending && (
         <p role="note" className="uss-settings-notice uss-settings-error">
@@ -85,6 +96,10 @@ export function ContactSettingsEditor({ initial, save = saveContactSettings }: {
           <Field label="Strava link" error={issues.strava}>
             <Input type="url" name="strava" inputMode="url" value={links.strava}
               onChange={event => { const value = event.currentTarget.value; setLinks(current => ({ ...current, strava: value })); }} />
+          </Field>
+          <Field label="WhatsApp community" hint="Paste a community invite link. Leave blank to hide it from the footer." error={issues.whatsapp}>
+            <Input type="url" name="whatsapp" inputMode="url" value={links.whatsapp ?? ""}
+              onChange={event => { const value = event.currentTarget.value; setLinks(current => ({ ...current, whatsapp: value })); }} />
           </Field>
         </fieldset>
         <div className="uss-settings-actions">

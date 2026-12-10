@@ -71,6 +71,7 @@ export type SlotPayloads = {
         copyright: string;
         instagram: string;
         strava: string;
+        whatsapp?: string;
         contactEmail: string;
     };
 };
