@@ -61,6 +61,10 @@ test("sign in: tabs, focus order and error text under the field", async ({ page 
   const tabs = page.getByRole("navigation", { name: "Account" });
   await expect(tabs.getByRole("link", { name: "Sign in" })).toHaveAttribute("aria-current", "page");
   await expect(tabs.getByRole("link", { name: "Create USS ID" })).toHaveAttribute("href", "/join");
+  // Mockup: the wordmark, tabs and button are not underlined; text links are.
+  for (const selector of [".uss-auth-logo", ".uss-auth-tabs a", ".uss-auth-page .uss-button"])
+    await expect(page.locator(selector).first()).toHaveCSS("text-decoration-line", "none");
+  await expect(page.getByRole("link", { name: "Forgot password?" })).toHaveCSS("text-decoration-line", "underline");
 
   const email = page.getByLabel("Email address");
   const password = page.locator('input[name="password"]');
