@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import { BrowserNotices } from "@/components/resilience/BrowserNotices";
 import "./globals.css";
 import "./cms.css";
 import "./auth-notice.css";
@@ -63,7 +64,10 @@ export default function RootLayout({
 }: Readonly<{ children: React.ReactNode }>) {
   return (
     <html lang="en">
-      <body>{children}</body>
+      <body>
+        {children}
+        <BrowserNotices />
+      </body>
     </html>
   );
 }
