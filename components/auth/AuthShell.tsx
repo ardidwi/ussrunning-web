@@ -2,106 +2,75 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { getPublicSiteContent } from "@/lib/site-content/site-service";
 import { SITE_DEFAULTS } from "@/lib/site-content/site-defaults";
-import { loadUpcomingPublicEvents } from "@/features/public-events/server";
-import { eventCardDate } from "@/features/public-events/presentation";
-import { deliverableUrl, firstDeliverable } from "@/features/public-site/media";
+
+/**
+ * UI Phase 3 auth layout (owner-approved Login mockup, design canvas artboard "Sign in / Create USS ID"):
+ * a dark brand panel on the left and a dark form panel on the right; they stack below 860px.
+ * The brand panel carries the page's only eyebrow line. Presentation only: AuthFlow owns all auth logic.
+ */
+export type AuthTabs = { active: "login" | "register"; loginHref: string; joinHref: string };
+
 export default async function AuthShell({
   children,
-  eyebrow,
   heading,
   description,
+  tabs,
+  legal = false,
 }: {
   children: ReactNode;
-  eyebrow: string;
   heading: string;
   description: string;
+  /** Sign in | Create USS ID switcher; shown on /login and /join only. */
+  tabs?: AuthTabs;
+  /** "By signing in you agree…" line; sign-in only (sign-up has its own consent checkbox). */
+  legal?: boolean;
 }) {
-  const [visual, upcoming] = await Promise.all([
-    getPublicSiteContent("login.visual"),
-    loadUpcomingPublicEvents(1),
-  ]);
-  const hero = visual.payload ?? SITE_DEFAULTS["login.visual"];
-  const heroImage = deliverableUrl(firstDeliverable(visual.media, hero.desktopMediaId));
-  // Same BE-07 public events as the homepage and /runs.
-  const nextRun = upcoming.ok ? upcoming.items[0] ?? null : null;
-  const nextRunDate = nextRun ? eventCardDate(nextRun.startsAt, nextRun.timezone) : null;
-  const nextRunPlace = nextRun ? nextRun.venueName || nextRun.locationText : null;
+  const visual = await getPublicSiteContent("login.visual");
+  const brand = visual.payload ?? SITE_DEFAULTS["login.visual"];
 
   return (
-    <main className="login-page-v3">
-      <section className="login-visual login-visual-v3">
-        {heroImage ? <img src={heroImage} alt="" className="login-visual-image" /> : null}
-        <div className="login-visual-scrim" />
-
-        <div className="login-visual-top">
-          <Link
-            href="/"
-            className="login-logo"
-            aria-label="Back to USS Running"
-          >
-            <img src="/uss-logo.png" alt="USS" />
-          </Link>
-          <Link href="/" className="login-back">
-            BACK TO SITE
-          </Link>
+    <div className="uss-auth-page">
+      <section className="uss-auth-brand" aria-label="USS Running">
+        <Link href="/" className="uss-auth-logo" aria-label="USS Running home">
+          <img src="/uss-logo.png" alt="" width={88} height={32} />
+          <span aria-hidden="true">RUNNING</span>
+        </Link>
+        <div className="uss-auth-brand-copy">
+          {brand.kicker ? <p className="uss-auth-eyebrow">{brand.kicker}</p> : null}
+          <p className="uss-auth-display pre-line">{brand.headline}</p>
+          {brand.description ? <p className="uss-auth-lead">{brand.description}</p> : null}
         </div>
-
-        <div className="login-visual-copy login-visual-copy-v3">
-          <span className="kicker">
-            {hero.kicker || "MY USS / COMMUNITY ACCESS"}
-          </span>
-          <h1 className="pre-line">{hero.headline}</h1>
-          <p>{hero.description}</p>
-        </div>
-
-        {nextRun && nextRunDate ? (
-          <div className="login-next-run login-next-run-v3">
-            <div>
-              <span className="login-next-label">NEXT UP</span>
-              <strong>{nextRun.title}</strong>
-            </div>
-            <div className="login-next-meta">
-              <span>{nextRunDate.full}</span>
-              <span>{nextRunDate.time}</span>
-              {nextRunPlace ? <span>{nextRunPlace.toUpperCase()}</span> : null}
-            </div>
-            <Link href={`/runs/${encodeURIComponent(nextRun.slug)}`}>VIEW RUN</Link>
-          </div>
-        ) : null}
+        <p className="uss-auth-brand-note">Your USS ID gives you a permanent Member Card for every run.</p>
       </section>
 
-      <section className="login-panel login-panel-v3">
-        <div className="login-panel-inner login-panel-inner-v3">
-          <div className="login-access-strip">
-            <span>MY USS</span>
-            <i />
-            <span>MEMBER ACCESS</span>
-          </div>
+      <main className="uss-auth-main" id="main-content">
+        <div className="uss-auth-column">
+          {tabs ? (
+            <nav className="uss-auth-tabs" aria-label="Account">
+              <Link href={tabs.loginHref} aria-current={tabs.active === "login" ? "page" : undefined}>
+                Sign in
+              </Link>
+              <Link href={tabs.joinHref} aria-current={tabs.active === "register" ? "page" : undefined}>
+                Create USS ID
+              </Link>
+            </nav>
+          ) : null}
 
-          <div className="login-panel-head login-panel-head-v3">
-            <span className="kicker">{eyebrow}</span>
-            <h2 className="pre-line">{heading}</h2>
+          <div className="uss-auth-head">
+            <h1>{heading}</h1>
             <p>{description}</p>
           </div>
 
-          <div className="login-auth-card">{children}</div>
+          <div className="uss-auth-body">{children}</div>
 
-          <div className="login-member-row">
-            <div>
-              <span>NEW TO USS?</span>
-              <strong>CREATE YOUR COMMUNITY ID.</strong>
-            </div>
-            <Link href="/join">JOIN USS</Link>
-          </div>
-
-          <div className="login-legal">
-            <span>By continuing, you agree to the</span>
-            <Link href="/terms">Terms of Use</Link>
-            <span>and acknowledge the</span>
-            <Link href="/privacy">Privacy Policy</Link>.
-          </div>
+          {legal ? (
+            <p className="uss-auth-legal">
+              By signing in you agree to the <Link href="/terms">Terms</Link> and{" "}
+              <Link href="/privacy">Privacy notice</Link>.
+            </p>
+          ) : null}
         </div>
-      </section>
-    </main>
+      </main>
+    </div>
   );
 }

@@ -1,4 +1,4 @@
-/* Auth flow composition reuses FE-01 controls and the existing editorial shells. */
+/* Auth flow composition reuses FE-01 controls inside the UI Phase 3 auth shell (AuthShell.tsx). */
 .uss-auth-flow,
 .uss-auth-form {
   display: grid;
@@ -67,40 +67,319 @@
 }
 
 /*
- * The canonical FE-01 Field reserves 4.5em for errors to keep dense admin
- * forms stable. In the single-column auth shell that reserve stacks once per
- * field and creates oversized blank bands. Keep the global control contract,
- * but let login/recovery fields size to their actual helper/error content.
+ * UI Phase 3: owner-approved Login mockup (design canvas artboard "Sign in / Create USS ID").
+ * Dark brand panel + dark form panel, Helvetica bold headings, one eyebrow line, red primary with #070707 text.
+ * Layout rules: nothing is clipped at any width (320 → 2560); every target is at least 44px.
  */
-.login-auth-card .uss-auth-form {
-  gap: var(--space-5);
+.uss-auth-page {
+  --auth-heading-font: "Helvetica Neue", Helvetica, Arial, sans-serif;
+  --auth-red: #ff3b21; /* 5.3:1 on #0d0d0d; #070707 on it is 6.4:1 */
+  min-height: 100vh;
+  min-height: 100dvh;
+  display: flex;
+  flex-wrap: wrap;
+  background: #070707;
+  color: #f5f5f5;
+  font-family: var(--uss-font-body);
 }
-/* Auth forms size field errors to their content: a long server message (for example DISPOSABLE_EMAIL at 320px)
-   must never be clipped into a 3-line scroll box. */
-.login-auth-card .uss-field-error,
-.join-form-stage .uss-field-error {
+.uss-auth-page a {
+  color: #f5f5f5;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.uss-auth-page a:hover {
+  color: var(--auth-red);
+}
+.uss-auth-page a:focus-visible {
+  outline: 3px solid var(--auth-red);
+  outline-offset: 3px;
+}
+.uss-auth-brand {
+  flex: 1 1 420px;
+  min-width: 0;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: var(--space-10);
+  padding: var(--space-10) clamp(1.25rem, 4vw, 3rem);
+  background: #0d0d0d;
+  border-right: 1px solid #262626;
+}
+.uss-auth-page .uss-button,
+.uss-auth-logo {
+  text-decoration: none;
+}
+.uss-auth-logo {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  align-self: flex-start;
+  text-decoration: none;
+}
+.uss-auth-logo img {
+  display: block;
+  width: 88px;
+  height: auto;
+}
+.uss-auth-logo span {
+  color: #a3a3a3;
+  font-size: var(--uss-type-caption);
+  font-weight: 700;
+  letter-spacing: 2px;
+}
+.uss-auth-brand-copy {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  max-width: 34rem;
+  min-width: 0;
+}
+.uss-auth-brand-copy p {
+  margin: 0;
+}
+.uss-auth-eyebrow {
+  color: var(--auth-red);
+  font-size: var(--uss-type-caption);
+  font-weight: 700;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  overflow-wrap: anywhere;
+}
+.uss-auth-display {
+  font-family: var(--auth-heading-font);
+  font-weight: 800;
+  font-size: clamp(2.25rem, 1.5rem + 3vw, 4rem);
+  line-height: 0.95;
+  letter-spacing: -0.03em;
+  overflow-wrap: anywhere;
+}
+.uss-auth-lead {
+  color: #d4d4d4;
+  font-size: var(--uss-type-lead);
+  line-height: 1.5;
+}
+.uss-auth-brand-note {
+  margin: 0;
+  color: #a3a3a3;
+  font-size: var(--uss-type-caption);
+  line-height: 1.5;
+}
+.uss-auth-main {
+  flex: 1 1 420px;
+  min-width: 0;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-10) clamp(1.25rem, 4vw, 1.5rem);
+}
+.uss-auth-column {
+  width: 100%;
+  max-width: 420px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+}
+.uss-auth-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  border: 1px solid #525252;
+}
+.uss-auth-tabs a {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: var(--space-2) var(--space-3);
+  text-align: center;
+  font-size: var(--uss-type-caption);
+  font-weight: 700;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  text-decoration: none !important;
+}
+.uss-auth-tabs a[aria-current="page"] {
+  background: #f5f5f5;
+  color: #070707;
+  font-weight: 800;
+}
+.uss-auth-tabs a[aria-current="page"]:hover {
+  color: #070707;
+}
+.uss-auth-tabs a:focus-visible {
+  outline-offset: -3px;
+}
+.uss-auth-head {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.uss-auth-head h1 {
+  margin: 0;
+  font-family: var(--auth-heading-font);
+  font-weight: 700;
+  font-size: clamp(1.875rem, 1.6rem + 1vw, 2.25rem);
+  line-height: 1.1;
+  letter-spacing: -0.01em;
+  text-transform: none;
+  overflow-wrap: anywhere;
+}
+.uss-auth-head p {
+  margin: 0;
+  color: #a3a3a3;
+  line-height: 1.5;
+}
+.uss-auth-body {
+  min-width: 0;
+}
+.uss-auth-page .uss-auth-form {
+  gap: 18px;
+}
+.uss-auth-page .uss-field-label {
+  font-size: var(--uss-type-label);
+  font-weight: 600;
+  letter-spacing: normal;
+  text-transform: none;
+}
+.uss-field-label-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0 var(--space-3);
+}
+.uss-auth-forgot {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  margin-block: -12px;
+  color: #d4d4d4 !important;
+  font-size: var(--uss-type-label);
+}
+.uss-auth-page .uss-control {
+  min-height: 52px;
+  background: #141414;
+  border-color: #525252;
+}
+.uss-auth-page .uss-control[aria-invalid="true"] {
+  border: 1px solid var(--uss-attention);
+  box-shadow: inset 0 0 0 1px var(--uss-attention);
+}
+.uss-auth-page .uss-password-toggle {
+  color: #a3a3a3;
+}
+/* Field errors sit under the field and size to their content: never a clipped scroll box. */
+.uss-auth-page .uss-field-error {
   height: auto;
   min-height: 0;
   flex: 0 0 auto;
   overflow: visible;
   scrollbar-gutter: auto;
+  color: var(--uss-attention);
 }
-.login-auth-card .uss-field-error:empty,
-.login-auth-card .uss-auth-feedback:empty {
+.uss-auth-page .uss-field-error:empty,
+.uss-auth-page .uss-auth-feedback:empty {
   display: none;
 }
-.login-auth-card .uss-auth-feedback {
+.uss-auth-page .uss-auth-feedback {
   min-height: 0;
+  color: var(--uss-attention);
 }
-
-@media (min-width: 1001px) {
-  .login-panel-inner-v3 {
-    /* Top-align scrollable auth content so long forms never clip the heading. */
-    margin-block: 0 auto;
+.uss-auth-page .uss-auth-feedback [role="status"],
+.uss-auth-page .uss-auth-feedback > p:not([role="alert"]) {
+  color: #d4d4d4;
+}
+.uss-auth-page .uss-button {
+  min-height: 52px;
+}
+.uss-auth-page .uss-button-primary {
+  background: var(--auth-red);
+  color: #070707;
+}
+.uss-auth-page .uss-auth-status {
+  border-color: #525252;
+  background: #0d0d0d;
+}
+.uss-auth-page .uss-auth-status h3 {
+  font-family: var(--auth-heading-font);
+  font-weight: 700;
+  font-size: var(--uss-type-subheading);
+  overflow-wrap: anywhere;
+}
+.uss-auth-page .uss-auth-session {
+  border-left-color: var(--auth-red);
+  background: #141414;
+  padding: var(--space-3) var(--space-4);
+}
+.uss-auth-page .uss-auth-flow > a,
+.uss-auth-page .uss-auth-status a:not(.uss-button) {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  justify-self: start;
+}
+.uss-auth-switch {
+  margin: 0;
+  color: #a3a3a3;
+  font-size: var(--uss-type-label);
+}
+.uss-auth-switch a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font-weight: 700;
+}
+.uss-auth-legal {
+  margin: 0;
+  padding-top: var(--space-4);
+  border-top: 1px solid #262626;
+  color: #a3a3a3;
+  font-size: var(--uss-type-caption);
+  line-height: 1.6;
+}
+.uss-auth-legal a {
+  display: inline-block;
+  padding-block: 12px;
+  margin-block: -12px;
+}
+/* Stacked (below ~860px): the brand panel becomes a compact header so the form starts high on the screen. */
+@media (max-width: 859px) {
+  .uss-auth-brand {
+    border-right: 0;
+    border-bottom: 1px solid #262626;
+    gap: var(--space-6);
+    padding-block: var(--space-6);
+  }
+  .uss-auth-display {
+    font-size: clamp(2rem, 1.4rem + 3vw, 2.75rem);
+  }
+  .uss-auth-main {
+    align-items: flex-start;
+    padding-block: var(--space-8) var(--space-12);
+  }
+}
+@media (min-width: 1800px) {
+  .uss-auth-brand {
+    padding-inline: 5rem;
+  }
+  .uss-auth-display {
+    font-size: 5rem;
+  }
+  .uss-auth-column {
+    max-width: 460px;
   }
 }
 @media (max-width: 430px) {
   .uss-auth-status {
     padding: var(--space-4);
   }
+}
+/* Inline policy links in the consent line keep a 44px tall hit area without shifting the text. */
+.uss-auth-page .uss-choice label a {
+  display: inline-block;
+  padding-block: 12px;
+  margin-block: -12px;
 }

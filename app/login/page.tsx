@@ -3,7 +3,7 @@ import LoginForm from "@/components/LoginForm";
 import AuthFlow from "@/components/auth/AuthFlow";
 import type { AuthFlow as Flow } from "@/lib/auth/contract";
 import { getAuthFormPolicy } from "@/lib/auth/form-policy";
-import { safeReturnPath } from "@/lib/auth/return-path";
+import { eventReturnPath, safeReturnPath } from "@/lib/auth/return-path";
 import { hasActiveSession } from "@/lib/auth/signed-in";
 import AuthShell from "@/components/auth/AuthShell";
 import type { Metadata } from "next";
@@ -12,7 +12,7 @@ import { pageMetadata } from "@/features/seo/metadata";
 export const metadata: Metadata = pageMetadata({
   path: "/login",
   title: "Log in",
-  description: "Sign in to MY USS to manage your RSVPs, run passes and member card.",
+  description: "Sign in to MY USS to see your Member Card, your RSVPs and your runs.",
   noIndex: true,
 });
 
@@ -36,31 +36,23 @@ export default async function LoginPage({
   if (flow === "login" && params.reason !== "session-expired" && await hasActiveSession()) {
     redirect(returnTo);
   }
-  const copy = {
-    login: [
-      "WELCOME BACK",
-      "LOG IN TO\nMY USS.",
-      "Access your runs, passes and USS participation history with one community ID.",
-    ],
-    forgot: [
-      "ACCOUNT RECOVERY",
-      "BACK TO\nYOUR CREW.",
-      "Request instructions to reset your USS account password.",
-    ],
-    reset: [
-      "ACCOUNT RECOVERY",
-      "A FRESH\nSTART.",
-      "Choose a new password for your USS Running account.",
-    ],
-    verify: [
-      "EMAIL VERIFICATION",
-      "ONE STEP\nTO GO.",
-      "Verify your email before your USS account becomes active.",
-    ],
+  const [heading, description] = {
+    login: ["Welcome back", "Sign in to see your Member Card and your runs."],
+    forgot: ["Reset your password", "Request instructions to reset your USS account password."],
+    reset: ["Choose a new password", "Choose a new password for your USS Running account."],
+    verify: ["Verify your email", "Verify your email before your USS account becomes active."],
   }[flow];
+  const eventPath = eventReturnPath(params.returnTo);
+  const tabs = flow === "login"
+    ? {
+        active: "login" as const,
+        loginHref: params.returnTo ? "/login?returnTo=" + encodeURIComponent(returnTo) : "/login",
+        joinHref: eventPath ? "/join?returnTo=" + encodeURIComponent(eventPath) : "/join",
+      }
+    : undefined;
 
   return (
-    <AuthShell eyebrow={copy[0]} heading={copy[1]} description={copy[2]}>
+    <AuthShell heading={heading} description={description} tabs={tabs} legal={flow === "login"}>
       {flow === "login" ? (
         <LoginForm
           policy={getAuthFormPolicy()}

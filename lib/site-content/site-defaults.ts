@@ -8,8 +8,8 @@ export const SITE_DEFAULTS: Readonly<SlotPayloads> = {
     'homepage.marquee': { enabled: true, text: 'RUNNING / COMMUNITY / CULTURE /' },
     'homepage.featured': { enabled: true, storyIds: [], galleryIds: [], partnerIds: [], eventIds: [] },
     'homepage.sections': { order: [...SECTION_IDS] },
-    'login.visual': { enabled: true, kicker: 'MY USS / COMMUNITY ACCESS', headline: 'YOUR RUNS. YOUR PEOPLE. ONE ID.', description: 'Sign in to keep your RSVPs, run passes and USS history in one place. Membership stays free.', desktopMediaId: null, mobileMediaId: null, focus: 50, overlay: 55 },
-    'auth.login': { eyebrow: 'WELCOME BACK', heading: 'LOG IN TO\nMY USS.', description: 'Access your runs, passes and USS participation history with one community ID.' },
-    'auth.register': { enabled: true, eyebrow: 'USS MEMBERSHIP / JAKARTA', headline: 'JOIN THE\nCREW.', description: 'Create one USS ID for community runs, RSVPs, run passes and your participation history.', formKicker: 'CREATE YOUR USS ID', formDescription: 'One account for the USS community.', backgroundMediaId: null },
+    'login.visual': { enabled: true, kicker: 'JAKARTA / RUNNING COMMUNITY', headline: 'COMMUNITY\nIN MOTION.', description: 'Run together. Connect with the community. Find your next run.', desktopMediaId: null, mobileMediaId: null, focus: 50, overlay: 55 },
+    'auth.login': { eyebrow: 'WELCOME BACK', heading: 'Welcome back', description: 'Sign in to see your Member Card and your runs.' },
+    'auth.register': { enabled: true, eyebrow: 'USS MEMBERSHIP / JAKARTA', headline: 'JOIN THE\nCREW.', description: 'Create one free USS ID for community runs, RSVPs and your Member Card.', formKicker: 'CREATE YOUR USS ID', formDescription: 'One account for the USS community.', backgroundMediaId: null },
     'footer.global': { tagline: 'Built in Jakarta. Made to move together.', newsletterKicker: 'USS DISPATCH', newsletterTitle: 'STAY IN THE LOOP.', newsletterDescription: 'Runs, community stories, race-week moments and selected USS updates. No noise.', copyright: 'USS Running. All rights reserved.', instagram: 'https://www.instagram.com/ussrunning', strava: 'https://strava.app.link/fC4mwJNBS6b', contactEmail: 'hello@ussrunning.com' }
 };

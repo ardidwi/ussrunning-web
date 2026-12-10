@@ -5,7 +5,6 @@ import {
   useRef,
   useState,
   type FormEvent,
-  type ReactNode,
 } from "react";
 import { useRouter } from "next/navigation";
 import {
@@ -13,7 +12,6 @@ import {
   Button,
   Checkbox,
   Field,
-  FormSection,
   Input,
   PasswordInput,
   ToastProvider,
@@ -220,7 +218,9 @@ function FlowContent({
           ? "Use an active email. Account verification will be sent here."
           : flow === "forgot"
             ? "Enter the email you use for your USS account."
-            : "Use the email associated with your USS account."
+            : flow === "login"
+              ? undefined
+              : "Use the email associated with your USS account."
       }
       error={errors.email}
     >
@@ -377,8 +377,8 @@ function FlowContent({
       </div>
     );
   const labels = {
-    login: ["Log in", "Signing in…"],
-    register: ["Create account", "Creating account…"],
+    login: ["Sign in", "Signing in…"],
+    register: ["Create USS ID", "Creating your USS ID…"],
     forgot: ["Send reset instructions", "Sending reset instructions…"],
     reset: ["Reset password", "Resetting password…"],
     verify: ["Verify email", "Verifying email…"],
@@ -405,10 +405,7 @@ function FlowContent({
         aria-busy={pending}
       >
         {flow === "register" && (
-          <FormSection
-            title="Account information"
-            description="Your identity for the USS Running community."
-          >
+          <>
             <Field
               label="Full name"
               hint="Use your real name for your USS Running membership profile."
@@ -426,7 +423,7 @@ function FlowContent({
               />
             </Field>
             {emailField}
-          </FormSection>
+          </>
         )}
         {(flow === "login" ||
           flow === "forgot" ||
@@ -458,15 +455,21 @@ function FlowContent({
           </p>
         )}
         {(["login", "register", "reset"] as Flow[]).includes(flow) && (
-          <AuthPasswordSection login={flow === "login"}>
+          <>
             <Field
               label={flow === "reset" ? "New password" : "Password"}
               required
-              hint={
-                flow === "login"
-                  ? "Enter your account password. Use the eye button to check it."
-                  : passwordHint(policy)
+              labelAside={
+                flow === "login" ? (
+                  <Link
+                    className="uss-auth-forgot"
+                    href={"/login?flow=forgot&returnTo=" + encodeURIComponent(safeReturnPath(returnTo))}
+                  >
+                    Forgot password?
+                  </Link>
+                ) : undefined
               }
+              hint={flow === "login" ? undefined : passwordHint(policy)}
               error={errors.password}
             >
               <PasswordInput
@@ -538,13 +541,9 @@ function FlowContent({
                 />
               </Field>
             )}
-          </AuthPasswordSection>
+          </>
         )}
         {flow === "register" && (
-          <FormSection
-            title="Consent"
-            description="Review the policies before creating your USS account."
-          >
             <Checkbox
               name="consent"
               required
@@ -571,7 +570,6 @@ function FlowContent({
               }
               hint="Required to create an account. Opens in a new tab so your form stays here."
             />
-          </FormSection>
         )}
         {showChallenge && policy.challenge && challengeAction && (
           <TurnstileWidget
@@ -593,16 +591,6 @@ function FlowContent({
             <p role="alert">Please review the highlighted fields.</p>
           ) : null}
         </div>
-        {flow === "login" && (
-          <Link
-            href={
-              "/login?flow=forgot&returnTo=" +
-              encodeURIComponent(safeReturnPath(returnTo))
-            }
-          >
-            Forgot your password?
-          </Link>
-        )}
         <Button
           type="submit"
           loading={pending}
@@ -631,27 +619,11 @@ function FlowContent({
         ))}
       {flow !== "login" && <Link href={loginHref}>Back to sign in</Link>}
       {flow === "login" && (
-        <Link href={joinHref}>New to USS? Create an account</Link>
+        <p className="uss-auth-switch">
+          New to USS? <Link href={joinHref}>Create your USS ID</Link>
+        </p>
       )}
     </div>
   );
 }
 
-function AuthPasswordSection({
-  login,
-  children,
-}: {
-  login: boolean;
-  children: ReactNode;
-}) {
-  return login ? (
-    <>{children}</>
-  ) : (
-    <FormSection
-      title="Your password"
-      description="Keep your USS account secure."
-    >
-      {children}
-    </FormSection>
-  );
-}

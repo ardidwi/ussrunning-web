@@ -251,7 +251,8 @@ test("legacy public code is retired and public pages carry no demo data", () => 
   const home = readFileSync("app/page.tsx", "utf8");
   assert.doesNotMatch(home, /The CMS controls/);
   assert.match(home, /loadUpcomingPublicEvents/);
-  assert.match(readFileSync("components/auth/AuthShell.tsx", "utf8"), /loadUpcomingPublicEvents/);
+  // UI Phase 3: the auth brand panel copy comes from the published "Login visual" slot (defaults otherwise).
+  assert.match(readFileSync("components/auth/AuthShell.tsx", "utf8"), /getPublicSiteContent\("login\.visual"\)/);
 });
 
 test("SEO routes exist and /events redirects to /runs", () => {

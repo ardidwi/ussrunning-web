@@ -79,9 +79,10 @@ export default async function DesignSystemPage({
         : "login";
     return (
       <AuthShell
-        eyebrow="AUTH FLOW REFERENCE"
-        heading={"MY USS.\nYOUR CREW."}
+        heading="Auth flow reference"
         description="Development-only interaction review."
+        tabs={flow === "login" || flow === "register" ? { active: flow, loginHref: "/design-system?surface=auth&flow=login", joinHref: "/design-system?surface=auth&flow=register" } : undefined}
+        legal={flow === "login"}
       >
         <AuthReference
           flow={flow}

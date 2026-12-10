@@ -92,10 +92,13 @@ export type FieldProps = {
   required?: boolean;
   children: ReactNode;
   className?: string;
+  /** A link shown beside the label (outside it), e.g. "Forgot password?"; it comes before the control in focus order. */
+  labelAside?: ReactNode;
 };
 export function Field({
   id: providedId,
   label,
+  labelAside,
   hint,
   error,
   success,
@@ -118,9 +121,18 @@ export function Field({
       }}
     >
       <div className={`uss-field ${className}`}>
-        <FieldLabel htmlFor={id} required={required}>
-          {label}
-        </FieldLabel>
+        {labelAside ? (
+          <div className="uss-field-label-row">
+            <FieldLabel htmlFor={id} required={required}>
+              {label}
+            </FieldLabel>
+            {labelAside}
+          </div>
+        ) : (
+          <FieldLabel htmlFor={id} required={required}>
+            {label}
+          </FieldLabel>
+        )}
         {children}
         <FieldHint id={id + "-hint"}>{hint}</FieldHint>
         <FieldError id={id + "-error"} success={!error && Boolean(success)}>

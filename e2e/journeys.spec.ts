@@ -6,7 +6,7 @@ test.use({ viewport: { width: 375, height: 812 }, hasTouch: true });
 // Use the existing development-only UI adapters, which make no provider or database requests.
 test("join validates credentials before showing the verification state", async ({ page }) => {
   await page.goto("/design-system?surface=auth&flow=register");
-  const account = page.getByRole("button", { name: /Create account/ });
+  const account = page.getByRole("button", { name: /Create USS ID/ });
   await account.click();
   await expect(page.getByTestId("auth-calls")).toHaveText("Requests: 0");
 
