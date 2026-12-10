@@ -28,7 +28,7 @@ test.describe("immediate homepage event discovery", () => {
       await expect(page.locator(".uss-motion-chapter")).toHaveCount(4);
       await expect(page.locator(".uss-motion-canvas")).toHaveCount(1);
       await expect(page.getByRole("link", { name: /^explore runs$/i })).toHaveCount(1);
-      const header = await page.locator(".uss-motion-story > .site-header").boundingBox();
+      const header = await page.locator(".uss-home-page > .site-header").boundingBox();
       expect(bounds!.y).toBeGreaterThanOrEqual(header!.y + header!.height);
       const scrubber = page.locator(".uss-motion-scrubber.is-on");
       if (await scrubber.count()) expect(bounds!.y + bounds!.height).toBeLessThanOrEqual((await scrubber.boundingBox())!.y);

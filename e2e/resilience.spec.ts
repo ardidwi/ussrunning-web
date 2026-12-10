@@ -34,7 +34,7 @@ test("redirect() still redirects and is not caught by the error boundary", async
 });
 
 test("notFound() still renders the 404 page, not the error screen", async ({ page }) => {
-  for (const path of ["/test-boundary?mode=notfound", "/runs/this-run-does-not-exist"]) {
+  for (const path of ["/test-boundary?mode=notfound", "/this-page-does-not-exist"]) {
     const response = await page.goto(path);
     expect(response?.status(), path).toBe(404);
     await expect(page.getByText("Something isn't working on our side.")).toHaveCount(0);
