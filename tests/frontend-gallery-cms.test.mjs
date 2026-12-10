@@ -3,6 +3,11 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { loader } from "./frontend-loader.mjs";
 const model = loader()("features/gallery-cms/model.ts");
+
+test("gallery status labels keep the filtering values and display in sentence case", () => {
+  assert.deepEqual(model.GALLERY_STATUSES.map((status) => model.GALLERY_STATUS_LABELS[status]), ["Draft", "Published", "Archived"]);
+  assert.match(model.galleryHref({ status: "published" }), /[?&]status=published/);
+});
 const id = "11111111-1111-4111-8111-111111111111";
 const gallery = { id, slug: "server-owned-gallery", title: "City run", description: null, visibility: "public", eventId: null, coverMediaId: null, status: "draft", version: 2, cover: null, createdAt: "2026-10-13T00:00:00Z", updatedAt: "2026-10-13T00:00:00Z", publishedAt: null };
 test("new Gallery starts as a private draft", () => { assert.equal(model.galleryDraft(null).visibility, "private"); assert.equal(model.galleryDraft(null).title, ""); });

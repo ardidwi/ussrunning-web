@@ -3,6 +3,11 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { loader } from "./frontend-loader.mjs";
 const model = loader()("features/stories-cms/model.ts");
+
+test("story status labels keep the filtering values and display in sentence case", () => {
+  assert.deepEqual(model.STORY_STATUSES.map((status) => model.STORY_STATUS_LABELS[status]), ["Draft", "Scheduled", "Published", "Archived"]);
+  assert.match(model.storyHref({ status: "scheduled" }), /[?&]status=scheduled/);
+});
 const refs = { contentTypes: [{ code: "editorial", name: "Editorial" }], categories: [], truncated: false };
 const id = "11111111-1111-4111-8111-111111111111";
 const sample = { id, title: "City run", excerpt: null, body: [{ type: "paragraph", text: "First paragraph" }, { type: "paragraph", text: "Second paragraph" }], bodyMedia: [], bylineId: null, tagIds: [], contentType: "editorial", categoryId: null, coverMediaId: null, visibility: "private", featured: false, slug: "server-owned-slug", status: "draft", version: 2, authorAccountId: null, authorName: null, publishedAt: null, publishAt: null, createdAt: "2026-10-12T00:00:00Z", updatedAt: "2026-10-12T00:00:00Z", cover: null };

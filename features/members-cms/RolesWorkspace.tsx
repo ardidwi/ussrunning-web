@@ -31,7 +31,7 @@ export function RolesView({ superAdmins, admins }: { superAdmins: RoleList; admi
     <section className="uss-admin-workspace" aria-labelledby="roles-heading">
       <header className="uss-member-intro">
         <p className="uss-member-kicker">USS CMS / ROLES</p>
-        <h1 id="roles-heading">ROLES.</h1>
+        <h1 id="roles-heading">Roles &amp; access</h1>
         <p>Grant or revoke Admin and Super admin from a member&apos;s page. Every change needs a reason and is recorded in the audit history.
           You can&apos;t change your own roles, and the last active super admin can&apos;t be removed.</p>
       </header>

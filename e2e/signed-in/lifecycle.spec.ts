@@ -57,7 +57,7 @@ test("community run: create, onboard, RSVP + waitlist, pass, check-in, duplicate
   await admin.getByLabel("Check-in opens").fill(iso(-60));
   await admin.getByLabel("Check-in closes").fill(iso(5 * 24 * 60));
   await admin.getByRole("button", { name: "Create draft" }).click();
-  await expect(admin.getByRole("heading", { name: "MANAGE EVENT." })).toBeVisible();
+  await expect(admin.getByRole("heading", { name: "Manage event" })).toBeVisible();
   // Each transition re-mounts the editor with the new version (which also closes any open dialog), so reload to a
   // settled render before starting the next transition.
   await expect(admin).toHaveURL(/view=edit/);

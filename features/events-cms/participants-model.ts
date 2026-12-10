@@ -3,6 +3,13 @@ import type { RegistrationStatus } from "@/lib/db/types";
 export const PARTICIPANT_STATUSES: readonly RegistrationStatus[] = ["pending", "confirmed", "waitlisted", "cancelled", "rejected"];
 export const STAFF_CANCELLABLE: readonly RegistrationStatus[] = ["pending", "confirmed", "waitlisted"];
 export const PARTICIPANTS_MODULE = "participants";
+export const PARTICIPANT_STATUS_LABELS: Record<RegistrationStatus, string> = {
+  pending: "Pending",
+  confirmed: "Confirmed",
+  waitlisted: "Waitlisted",
+  cancelled: "Cancelled",
+  rejected: "Rejected",
+};
 
 export function participantsHref(values: Record<string, string> = {}, module: string = PARTICIPANTS_MODULE) {
   return `/admin?${new URLSearchParams({ module, ...values })}`;

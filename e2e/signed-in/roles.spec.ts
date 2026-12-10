@@ -4,11 +4,11 @@ import { signIn, type Persona } from "./session";
 // Role QA on real routes with synthetic personas (e2e/harness/seed.mjs).
 const SLOTS: Record<string, string> = {
   media: "MEDIA LIBRARY.",
-  participants: "PARTICIPANTS.",
-  notifications: "NOTIFICATIONS.",
-  "data-rights": "DELETION REQUESTS.",
-  settings: "SYSTEM SETTINGS.",
-  roles: "ROLES.",
+  participants: "Participants",
+  notifications: "Notifications",
+  "data-rights": "Data requests",
+  settings: "Settings & health",
+  roles: "Roles & access",
 };
 const restricted = (page: Page) => page.getByRole("heading", { name: "ACCESS RESTRICTED." });
 
@@ -129,7 +129,7 @@ test("super admin navigation adds roles, audit, data requests and settings & hea
 test("system health is read-only, honest and discloses no configuration values", async ({ context, page }) => {
   await signIn(context, "super_admin");
   await page.goto("/admin?module=settings&view=health");
-  await expect(page.getByRole("heading", { name: "SYSTEM HEALTH." })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "System health" })).toBeVisible();
   const item = (label: string) => page.locator("li.uss-health-item", { has: page.getByRole("heading", { name: label }) });
   // The harness uses http:// for its fake auth origin, which production rules reject: reported honestly.
   await expect(item("Authentication provider")).toContainText("Failing");
@@ -150,7 +150,7 @@ test("system health is read-only, honest and discloses no configuration values",
   await signIn(context, "admin");
   await page.goto("/admin?module=settings&view=health");
   await expect(restricted(page)).toBeVisible();
-  await expect(page.getByRole("heading", { name: "SYSTEM HEALTH." })).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "System health" })).toHaveCount(0);
 });
 
 test("super admin edits email copy: inline validation, preview, publish, conflict-safe", async ({ context, page }) => {

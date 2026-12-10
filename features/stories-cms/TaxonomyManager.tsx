@@ -62,9 +62,9 @@ function Section({ kind, items, ops, onChanged }: { kind: TaxonomyKind; items: T
     {form && <form className="uss-taxonomy-form" onSubmit={submit} noValidate aria-label={`${form.id ? "Edit" : "New"} ${copy.one}`}>
       <div className="uss-story-fields-two">
         <Field label="Name" required error={nameError || undefined}><Input value={form.name} maxLength={max + 1} onChange={(e) => setForm({ ...form, name: e.target.value })} disabled={busy} /></Field>
-        <Field label="URL slug" hint={form.id ? "Changing it changes public filter links." : "Leave blank to derive from the name."} error={slugError || undefined}><Input value={form.slug} maxLength={TAXONOMY_LIMITS.slug} onChange={(e) => setForm({ ...form, slug: e.target.value.toLowerCase() })} disabled={busy} /></Field>
+        <Field label="URL slug" hint={form.id ? "Changing it changes public filter links." : "Leave blank to use the name in the link."} error={slugError || undefined}><Input value={form.slug} maxLength={TAXONOMY_LIMITS.slug} onChange={(e) => setForm({ ...form, slug: e.target.value.toLowerCase() })} disabled={busy} /></Field>
       </div>
-      {kind === "category" && <><Field label="Description" hint="Optional internal/editorial note."><Input value={form.description} maxLength={TAXONOMY_LIMITS.description} onChange={(e) => setForm({ ...form, description: e.target.value })} disabled={busy} /></Field>
+      {kind === "category" && <><Field label="Description" hint="Optional note for editors."><Input value={form.description} maxLength={TAXONOMY_LIMITS.description} onChange={(e) => setForm({ ...form, description: e.target.value })} disabled={busy} /></Field>
         <div className="uss-story-fields-two"><Field label="Sort order" hint="Lower numbers appear first."><Input type="number" inputMode="numeric" value={form.sortOrder} onChange={(e) => setForm({ ...form, sortOrder: e.target.value })} disabled={busy} /></Field><Checkbox label="Active" hint="Inactive categories are hidden publicly and cannot be newly assigned." checked={form.isActive} onChange={(e) => setForm({ ...form, isActive: e.target.checked })} disabled={busy} /></div></>}
       {kind === "byline" && <div className="uss-story-fields-two"><Field label="Role or title" hint="Optional, e.g. Editor, Contributor."><Input value={form.roleTitle} maxLength={TAXONOMY_LIMITS.roleTitle} onChange={(e) => setForm({ ...form, roleTitle: e.target.value })} disabled={busy} /></Field><Checkbox label="Active" hint="Inactive bylines cannot be newly assigned." checked={form.isActive} onChange={(e) => setForm({ ...form, isActive: e.target.checked })} disabled={busy} /></div>}
       <div className="uss-story-actions"><Button type="submit" loading={busy} loadingLabel="Saving…">{form.id ? "Save" : `Create ${copy.one}`}</Button><Button variant="text" onClick={() => setForm(null)} disabled={busy}>Cancel</Button></div>
@@ -72,7 +72,7 @@ function Section({ kind, items, ops, onChanged }: { kind: TaxonomyKind; items: T
     {items.length === 0 ? <EmptyState title={`No ${copy.list} yet.`} description={`Create the first ${copy.one} to use it on Stories.`} /> : <ul className="uss-taxonomy-list">
       {items.map((item) => <li key={item.id} className="uss-taxonomy-row">
         <div className="uss-taxonomy-copy"><strong>{item.name}</strong><span className="uss-story-slug">/{item.slug}</span>{(item as StoryByline).roleTitle && <span className="uss-story-slug">{(item as StoryByline).roleTitle}</span>}</div>
-        <div className="uss-taxonomy-meta">{"isActive" in item && !item.isActive && <Badge>inactive</Badge>}<span>{item.usageCount} {item.usageCount === 1 ? "Story" : "Stories"}</span></div>
+        <div className="uss-taxonomy-meta">{"isActive" in item && !item.isActive && <Badge>Inactive</Badge>}<span>{item.usageCount} {item.usageCount === 1 ? "Story" : "Stories"}</span></div>
         <div className="uss-story-actions"><Button variant="secondary" onClick={() => { setForm(toForm(item)); setMessage(null); }} disabled={busy} aria-label={`Edit ${copy.one} ${item.name}`}>Edit</Button>
           <Button variant="text" onClick={() => setConfirm(item)} disabled={busy || item.usageCount > 0} aria-label={`Delete ${copy.one} ${item.name}`} title={item.usageCount > 0 ? "Still used by Stories" : undefined}>Delete</Button></div>
         {item.usageCount > 0 && <p className="uss-field-hint uss-taxonomy-inuse">In use — reassign those Stories{"isActive" in item ? " or deactivate it" : ""} before deleting.</p>}
@@ -88,7 +88,7 @@ export function TaxonomyManager({ initial, operations }: { initial: TaxonomyList
   const [lists, setLists] = useState<TaxonomyLists>(initial);
   const changed = (kind: TaxonomyKind, next: TaxonomyRecord[]) => { setLists((l) => ({ ...l, [COPY[kind].list]: next as StoryCategory[] & StoryTag[] & StoryByline[] })); router.refresh(); };
   return <div className="uss-taxonomy">
-    <div className="uss-story-editor-header"><div><p className="uss-member-kicker">USS CMS / STORIES / TAXONOMY</p><h1>CATEGORIES &amp; TAGS.</h1><p>Organise Stories. Every change is audited; anything still used by a Story cannot be deleted.</p></div><LinkButton href={storyHref()} variant="secondary">All Stories</LinkButton></div>
+    <div className="uss-story-editor-header"><div><p className="uss-member-kicker">USS CMS / STORIES / TAXONOMY</p><h1>CATEGORIES &amp; TAGS.</h1><p>Organise stories with categories and tags. Remove them from stories before deleting them.</p></div><LinkButton href={storyHref()} variant="secondary">All Stories</LinkButton></div>
     {initial.truncated && <p className="uss-story-notice">Lists are bounded to {TAXONOMY_LIMITS.list} items each.</p>}
     {(["category", "tag", "byline"] as const).map((kind) => <Section key={kind} kind={kind} items={lists[COPY[kind].list] as TaxonomyRecord[]} ops={ops} onChanged={changed} />)}
   </div>;

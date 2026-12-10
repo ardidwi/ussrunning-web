@@ -14,6 +14,12 @@ export type StoryReferences = {
 };
 export const STORY_STATUSES = ["draft", "scheduled", "published", "archived"] as const;
 export type StoryStatusFilter = (typeof STORY_STATUSES)[number];
+export const STORY_STATUS_LABELS: Record<StoryStatusFilter, string> = {
+  draft: "Draft",
+  scheduled: "Scheduled",
+  published: "Published",
+  archived: "Archived",
+};
 export const STORY_PAGE_SIZE = 20;
 let sequence = 0;
 export function blockKey() { sequence += 1; return `n${sequence}`; }

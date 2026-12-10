@@ -27,7 +27,7 @@ async function caseOf(label, fn) { await fn(); report.cases.push(label); }
           check(await page.locator("body").evaluate((element) => element.scrollWidth <= window.innerWidth + 1), "no horizontal overflow");
           check(await page.getByText("Development-only fictional Stories.").isVisible(), "fixture disclosed");
           check(await page.locator("main").isVisible(), "main landmark visible");
-          if (flow === "list") check(await page.getByRole("heading", { name: "STORIES." }).isVisible(), "list heading");
+          if (flow === "list") check(await page.getByRole("heading", { name: "Stories" }).isVisible(), "list heading");
           if (flow === "edit") check(await page.getByLabel("Story body").isVisible(), "editor body accessible");
           if (flow === "preview") check(await page.getByText("PREVIEW · PRIVATE WORKSPACE").isVisible(), "private preview labelled");
           if (flow === "create") check(await page.getByRole("button", { name: "Create draft" }).isVisible(), "create CTA visible");
