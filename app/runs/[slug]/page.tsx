@@ -8,7 +8,8 @@ import { loadRegistrationHistory } from "@/features/event-registration/api/serve
 import { PublicEventDetail } from "@/features/event-registration/components/PublicEventDetail";
 import { PublicUnavailable } from "@/features/public-site/PublicUnavailable";
 import { JsonLd } from "@/features/seo/JsonLd";
-import { pageMetadata, SITE_NAME, siteUrl } from "@/features/seo/metadata";
+import { pageMetadata } from "@/features/seo/metadata";
+import { eventJsonLd } from "@/features/seo/structured-data";
 import { eventCardDate } from "@/features/public-events/presentation";
 
 export const dynamic = "force-dynamic";
@@ -19,25 +20,21 @@ type Params = { params: Promise<{ slug: string }> };
 
 export async function generateMetadata({ params }: Params): Promise<Metadata> {
   const { slug } = await params;
-  const path = `/runs/${encodeURIComponent(slug)}`;
   const result = await readEvent(slug);
-  if (!result.ok) return pageMetadata({ path, title: "Run", noIndex: true });
+  if (!result.ok) return pageMetadata({ path: `/runs/${encodeURIComponent(slug)}`, title: "Run" });
   const event = result.data;
   const date = eventCardDate(event.startsAt, event.timezone);
   const place = event.venueName || event.locationText;
   return pageMetadata({
-    path,
+    path: `/runs/${encodeURIComponent(event.slug)}`,
     title: event.title,
     description:
       event.summary ||
-      [`${date.full} · ${date.time}`, place].filter(Boolean).join(" · ") ||
-      undefined,
+      event.description?.paragraphs[0] ||
+      [event.title, `${date.full} · ${date.time}`, place].filter(Boolean).join(" · "),
+    image: event.cover?.url ? { ...event.cover, url: event.cover.url, alt: event.cover.altText || event.title } : undefined,
   });
 }
-
-const EVENT_STATUS_SCHEMA: Partial<Record<string, string>> = {
-  cancelled: "https://schema.org/EventCancelled",
-};
 
 export default async function RunDetailPage({ params }: Params) {
   const { slug } = await params;
@@ -59,27 +56,10 @@ export default async function RunDetailPage({ params }: Params) {
     );
   }
 
-  const place = event.data.venueName || event.data.locationText;
   return (
     <main className="page-black">
       <SiteHeader />
-      <JsonLd
-        data={{
-          "@context": "https://schema.org",
-          "@type": "Event",
-          name: event.data.title,
-          description: event.data.summary ?? undefined,
-          startDate: event.data.startsAt,
-          endDate: event.data.endsAt ?? undefined,
-          eventStatus: EVENT_STATUS_SCHEMA[event.data.status] ?? "https://schema.org/EventScheduled",
-          eventAttendanceMode: "https://schema.org/OfflineEventAttendanceMode",
-          location: place
-            ? { "@type": "Place", name: place, address: event.data.locationText ?? place }
-            : undefined,
-          organizer: { "@type": "Organization", name: SITE_NAME, url: siteUrl().origin },
-          url: new URL(`/runs/${encodeURIComponent(event.data.slug)}`, siteUrl()).toString(),
-        }}
-      />
+      <JsonLd data={eventJsonLd(event.data)} />
       <PublicEventDetail
         event={event.data}
         registration={await loadRegistrationHistory(event.data.id)}

@@ -101,13 +101,16 @@ test("page metadata is canonical, absolute-titled and has share images", () => {
     assert.equal(siteUrl().toString(), "https://uss.example/");
     const meta = pageMetadata({ path: "/stories/a", title: "A Story", type: "article", image: { url: "https://cdn.test/c.jpg", alt: "Cover" } });
     assert.deepEqual(meta.title, { absolute: "A Story — USS Running" });
-    assert.equal(meta.alternates.canonical, "/stories/a");
+    assert.equal(meta.alternates.canonical, "https://www.ussrunning.com/stories/a");
+    assert.equal(meta.openGraph.url, meta.alternates.canonical);
+    assert.equal(meta.twitter.title, meta.openGraph.title);
+    assert.equal(meta.twitter.description, meta.description);
     assert.equal(meta.openGraph.type, "article");
     assert.equal(meta.openGraph.images[0].url, "https://cdn.test/c.jpg");
     assert.equal(meta.twitter.card, "summary_large_image");
     const fallback = pageMetadata({ path: "/", title: null });
     assert.equal(fallback.title.absolute, "USS Running — Community in Motion");
-    assert.equal(fallback.openGraph.images[0], DEFAULT_OG_IMAGE);
+    assert.deepEqual(fallback.openGraph.images[0], { ...DEFAULT_OG_IMAGE, url: "https://www.ussrunning.com/brand/og" });
     assert.equal(pageMetadata({ path: "/login", title: "Log in", noIndex: true }).robots.index, false);
     assert.equal(clampDescription("x".repeat(200)).length, 160);
     process.env.APP_BASE_URL = "not a url";
@@ -118,30 +121,65 @@ test("page metadata is canonical, absolute-titled and has share images", () => {
   }
 });
 
-test("sitemap lists published content, is bounded and survives a failing collection", async () => {
+test("sitemap follows published cursors past ten pages and survives a failing collection", async () => {
   let storyReads = 0;
   const { collectPublicSitemapEntries, STATIC_PUBLIC_PATHS } = loader({
     "@/lib/stories/story-actions": {
-      listPublicStories: async () => {
+      listPublicStories: async ({ cursor }) => {
+        assert.equal(cursor, storyReads ? `next-${storyReads}` : undefined);
         storyReads += 1;
-        return { ok: true, data: { items: [{ slug: "day one", publishedAt: "2024-07-04T00:00:00Z" }], nextCursor: "next" } };
+        return { ok: true, data: { items: [{ slug: `day ${storyReads}`, publishedAt: "2024-07-04T00:00:00Z" }], nextCursor: storyReads < 12 ? `next-${storyReads}` : null } };
       },
     },
     "@/lib/events/event-actions": {
-      getPublicEventList: async () => ({ ok: false, code: "EVENT_UNAVAILABLE" }),
+      getPublicEventList: async ({ cursor }) => cursor
+        ? { ok: false, code: "EVENT_UNAVAILABLE" }
+        : { ok: true, data: { items: [event()], nextCursor: "next-run" } },
     },
     "@/lib/gallery/gallery-actions": {
       listPublicGalleries: async () => ({ ok: true, data: { items: [{ slug: "race-week", publishedAt: "2026-01-01T00:00:00Z" }], nextCursor: null } }),
     },
   })("features/seo/sitemap.ts");
-  const entries = await collectPublicSitemapEntries(new URL("https://uss.example"));
+  const entries = await collectPublicSitemapEntries();
   const urls = entries.map((entry) => entry.url);
-  assert.equal(storyReads, 10, "pagination is capped");
-  assert.ok(urls.includes("https://uss.example/stories/day%20one"));
-  assert.ok(urls.includes("https://uss.example/gallery/race-week"));
-  assert.ok(urls.includes("https://uss.example/gallery"));
-  assert.equal(urls.some((url) => url.includes("/runs/")), false);
+  assert.equal(storyReads, 12);
+  assert.ok(urls.includes("https://www.ussrunning.com/stories/day%2012"));
+  assert.ok(urls.includes("https://www.ussrunning.com/gallery/race-week"));
+  for (const path of STATIC_PUBLIC_PATHS) assert.ok(urls.includes("https://www.ussrunning.com" + path));
+  assert.ok(urls.includes("https://www.ussrunning.com/runs/night-run"));
   for (const path of STATIC_PUBLIC_PATHS) assert.ok(!/^\/(admin|dashboard|login|api)/.test(path));
+});
+
+test("organization and event markup uses real public fields", () => {
+  const { organizationJsonLd, eventJsonLd } = loader()("features/seo/structured-data.ts");
+  const organization = organizationJsonLd();
+  assert.equal(organization["@type"], "Organization");
+  assert.equal(organization.url, "https://www.ussrunning.com/");
+  assert.ok(existsSync(new URL(organization.logo).pathname.replace(/^\//, "public/")));
+  const sparse = JSON.parse(JSON.stringify(eventJsonLd(event())));
+  assert.equal(sparse["@type"], "Event");
+  assert.equal(sparse.url, "https://www.ussrunning.com/runs/night-run");
+  assert.equal(sparse.location.name, "GBK");
+  for (const key of ["address", "image", "eventAttendanceMode", "eventStatus", "organizer", "offers"]) {
+    assert.equal((key === "address" ? sparse.location : sparse)[key], undefined, key);
+  }
+  const complete = eventJsonLd(event({
+    status: "cancelled",
+    locationText: "Fixture meeting address",
+    cover: { url: "https://cdn.test/cover.jpg" },
+  }));
+  assert.equal(complete.location.address, "Fixture meeting address");
+  assert.deepEqual(complete.image, ["https://cdn.test/cover.jpg"]);
+  assert.equal(complete.eventStatus, "https://schema.org/EventCancelled");
+});
+
+test("robots advertises the canonical sitemap and disallows private routes", () => {
+  const { default: robots } = loader()("app/robots.ts");
+  const output = robots();
+  assert.equal(output.sitemap, "https://www.ussrunning.com/sitemap.xml");
+  assert.equal(output.rules.allow, "/");
+  for (const path of ["/admin", "/dashboard", "/api"]) assert.ok(output.rules.disallow.includes(path));
+  for (const path of ["/join", "/runs", "/stories", "/gallery"]) assert.ok(!output.rules.disallow.includes(path));
 });
 
 test("proxy sends visitors without a session to sign in and leaves sessions to server guards", async () => {

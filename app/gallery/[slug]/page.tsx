@@ -26,14 +26,13 @@ type Props = {
 export async function generateMetadata({ params }: Pick<Props, "params">): Promise<Metadata> {
   const { slug } = await params;
   const result = await readGallery(slug);
-  const path = `/gallery/${encodeURIComponent(slug)}`;
-  if (!result.ok) return pageMetadata({ path, title: "Gallery", noIndex: true });
+  if (!result.ok) return pageMetadata({ path: `/gallery/${encodeURIComponent(slug)}`, title: "Gallery" });
   const gallery = result.data;
   const cover = gallery.cover && deliverableUrl(gallery.cover) ? gallery.cover : null;
   return pageMetadata({
-    path,
+    path: `/gallery/${encodeURIComponent(gallery.slug)}`,
     title: gallery.title,
-    description: gallery.description,
+    description: gallery.description || `Photos from ${gallery.title} in the USS Running gallery.`,
     image: cover
       ? { url: cover.url!, alt: cover.altText || gallery.title, width: cover.width, height: cover.height }
       : undefined,

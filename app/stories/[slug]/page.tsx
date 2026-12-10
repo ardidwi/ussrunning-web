@@ -10,7 +10,7 @@ import { deliverableUrl } from "@/features/public-site/media";
 import { publicDate } from "@/features/public-site/format";
 import { PublicUnavailable } from "@/features/public-site/PublicUnavailable";
 import { JsonLd } from "@/features/seo/JsonLd";
-import { pageMetadata, SITE_NAME, siteUrl } from "@/features/seo/metadata";
+import { canonicalUrl, pageMetadata, SITE_NAME } from "@/features/seo/metadata";
 
 export const dynamic = "force-dynamic";
 
@@ -22,13 +22,13 @@ type Params = { params: Promise<{ slug: string }> };
 export async function generateMetadata({ params }: Params): Promise<Metadata> {
   const { slug } = await params;
   const result = await readStory(slug);
-  if (!result.ok) return pageMetadata({ path: `/stories/${encodeURIComponent(slug)}`, title: "Story", noIndex: true });
+  if (!result.ok) return pageMetadata({ path: `/stories/${encodeURIComponent(slug)}`, title: "Story" });
   const story = result.data;
   const cover = story.cover && deliverableUrl(story.cover) ? story.cover : null;
   return pageMetadata({
     path: `/stories/${encodeURIComponent(story.slug)}`,
     title: story.title,
-    description: story.excerpt || firstParagraph(story.body),
+    description: story.excerpt || firstParagraph(story.body) || `${story.title}, from the USS Running community journal.`,
     type: "article",
     publishedTime: story.publishedAt,
     image: cover
@@ -59,7 +59,7 @@ export default async function StoryPage({ params }: Params) {
 
   const story = result.data;
   const cover = deliverableUrl(story.cover);
-  const canonical = new URL(`/stories/${encodeURIComponent(story.slug)}`, siteUrl()).toString();
+  const canonical = canonicalUrl(`/stories/${encodeURIComponent(story.slug)}`);
 
   return (
     <main className="page-black">
