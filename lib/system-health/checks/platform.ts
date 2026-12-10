@@ -3,15 +3,15 @@ import { readRuntimePrivileges } from "../runtime-privileges.mjs";
 import type { HealthCheck } from "../types";
 
 /** Highest migration file in database/migrations; a test keeps this in sync with the repository. */
-export const REPO_LATEST_MIGRATION = "031";
+export const REPO_LATEST_MIGRATION = "032";
 
 /**
  * One read-only schema marker per migration (table/index, column or uss function). The runtime role
  * cannot read the migration ledger by design (database/runtime-grants.sql), so markers are the
  * runtime evidence; the ledger is consulted only when readable. 006 and 008 change constraints and
- * triggers only and are covered by later markers.
+ * triggers only and are covered by later markers. 032 seeds data only: its marker is a seeded story type.
  */
-export const MIGRATION_MARKERS: readonly { version: string; kind: "rel" | "col" | "fn"; name: string }[] = [
+export const MIGRATION_MARKERS: readonly { version: string; kind: "rel" | "col" | "fn" | "story_type"; name: string }[] = [
   { version: "001", kind: "fn", name: "touch_updated_at" },
   { version: "002", kind: "rel", name: "uss.accounts" },
   { version: "003", kind: "rel", name: "uss.member_profiles" },
@@ -41,11 +41,13 @@ export const MIGRATION_MARKERS: readonly { version: string; kind: "rel" | "col" 
   { version: "029", kind: "fn", name: "consume_rate_limit" },
   { version: "030", kind: "fn", name: "member_privacy_acknowledged" },
   { version: "031", kind: "fn", name: "welcome_display_name" },
+  { version: "032", kind: "story_type", name: "race-report" },
 ];
 
 const MARKER_SQL = `SELECT m->>'version' AS version, CASE m->>'kind'
     WHEN 'rel' THEN to_regclass(m->>'name') IS NOT NULL
     WHEN 'fn' THEN EXISTS (SELECT 1 FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname='uss' AND p.proname=m->>'name')
+    WHEN 'story_type' THEN EXISTS (SELECT 1 FROM uss.story_content_types t WHERE t.code=m->>'name')
     ELSE EXISTS (SELECT 1 FROM pg_attribute a WHERE a.attrelid=to_regclass(split_part(m->>'name',':',1))
       AND a.attname=split_part(m->>'name',':',2) AND a.attnum>0 AND NOT a.attisdropped)
   END AS present FROM jsonb_array_elements($1::jsonb) m`;
