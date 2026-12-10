@@ -9,16 +9,22 @@ import {signedAvatar} from "@/lib/member/avatar-storage";
 import {attendanceEffect} from './check-in-repository';
 import type {CheckInCode,ScanEffect,ScanResult} from './check-in-types';
 import {logEvent} from '@/lib/observability/logger';
+import {walkInOffered} from './walk-in-repository';
 const passCodes:Record<string,CheckInCode>={
  EVENT_PASS_VALIDATION_ERROR:'PASS_INVALID',EVENT_PASS_NOT_FOUND:'PASS_INVALID',EVENT_PASS_REVOKED:'PASS_REVOKED',EVENT_PASS_EXPIRED:'PASS_EXPIRED',EVENT_PASS_PROTOCOL_UNSUPPORTED:'PASS_INVALID',EVENT_PASS_NOT_ELIGIBLE:'ACCOUNT_INELIGIBLE',INSUFFICIENT_PERMISSION:'FORBIDDEN'
 };
 /**
  * Staff check-in for the selected run. Member Card barcode and USS ID are the normal credentials; an existing
- * Event Pass QR (USS-EVENT:1:...) still goes through the legacy resolver. Walk-in is not enabled.
+ * Event Pass QR (USS-EVENT:1:...) still goes through the legacy resolver. "Not registered" carries a walk-in hint
+ * (migration 033) so the scanner offers "Add as walk-in" only when the run allows it and has a free place.
  */
 export async function checkInScan(value:unknown):Promise<ScanResult>{
  const raw=value&&typeof value==='object'?(value as {value?:unknown}).value:undefined;
- return typeof raw==='string'&&raw.trim().toUpperCase().startsWith(LEGACY_PASS_PREFIX)?checkInEventPass(value):checkIn(()=>checkInMemberWithEffect(value,attendanceEffect));
+ if(typeof raw==='string'&&raw.trim().toUpperCase().startsWith(LEGACY_PASS_PREFIX))return checkInEventPass(value);
+ const result=await checkIn(()=>checkInMemberWithEffect(value,attendanceEffect));
+ if(result.ok||result.code!=='NOT_REGISTERED_FOR_EVENT')return result;
+ try{return {...result,walkInOffered:await walkInOffered(String((value as {eventId:unknown}).eventId))};}
+ catch(cause){logEvent('error','scanner.failure',{stage:'walk_in_offer',cause});return result;}
 }
 export async function checkInEventPass(value:unknown):Promise<ScanResult>{
  return checkIn(async()=>({...(await resolveManagedPassWithEffect(value,attendanceEffect)),malformed:false}));

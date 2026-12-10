@@ -7,7 +7,7 @@ import { Input } from "@/components/ui/Input";
 import { ServiceFeedback } from "@/features/shared/ServiceFeedback";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { eventDate } from "@/features/event-registration/model";
-import { readScannerContext, submitCheckIn } from "../api/actions";
+import { readScannerContext, submitCheckIn, submitWalkIn } from "../api/actions";
 import {
   blockedCode,
   checkInHref,
@@ -23,10 +23,13 @@ import CameraScanner from "./CameraScanner";
 export type ScannerAdapter = {
   read: typeof readScannerContext;
   scan: typeof submitCheckIn;
+  /** Walk-in (migration 033); optional so reference adapters without it never show the button. */
+  walkIn?: typeof submitWalkIn;
 };
 const production: ScannerAdapter = {
   read: readScannerContext,
   scan: submitCheckIn,
+  walkIn: submitWalkIn,
 };
 /** Falls back to the explicit "no photo" mark when the signed URL is rejected or has expired. */
 function CheckInPhoto({ photo }: { photo: AvatarDTO | null }) {
@@ -58,6 +61,8 @@ export default function ScannerScreen({
   const lock = useRef(scanLatch()),
     mounted = useRef(true),
     resultRef = useRef<HTMLDivElement>(null),
+    // The last scanned Member Card / USS ID, kept only until "Scan next" so staff can confirm a walk-in.
+    lastScan = useRef(""),
     inputRef = useRef<HTMLInputElement>(null);
   useEffect(() => {
     mounted.current = true;
@@ -76,13 +81,22 @@ export default function ScannerScreen({
   async function scan(payload: string) {
     if (!context.ok || phase !== "idle" || !lock.current.take()) return;
     setValue("");
+    lastScan.current = payload.trim();
+    await submit(() => scanShape(payload) ? adapter.scan(eventId, payload.trim()) : null);
+  }
+  /** Staff confirmed the walk-in; the server re-checks the setting, capacity and window before adding anyone. */
+  async function addWalkIn() {
+    const walkIn = adapter.walkIn;
+    if (!walkIn || !lastScan.current || phase !== "result") return;
+    await submit(() => walkIn(eventId, lastScan.current));
+  }
+  async function submit(run: () => Promise<ScannerResult> | null) {
     setPhase("submitting");
     setResult(null);
     let outcome: ScannerResult;
     try {
-      outcome = scanShape(payload)
-        ? scopedResult(await adapter.scan(eventId, payload.trim()), eventId)
-        : { ok: false, code: "MEMBER_BARCODE_INVALID" };
+      const pending = run();
+      outcome = pending ? scopedResult(await pending, eventId) : { ok: false, code: "MEMBER_BARCODE_INVALID" };
     } catch {
       outcome = { ok: false, code: "NETWORK_ERROR" };
     }
@@ -193,6 +207,12 @@ export default function ScannerScreen({
               </p>
             </>
           )}
+          {!result.ok && result.code === "NOT_REGISTERED_FOR_EVENT" && result.walkInOffered && adapter.walkIn && (
+            <>
+              <p>Walk-ins are on for this run and a place is free. Add this member as a walk-in and check them in.</p>
+              <Button onClick={() => void addWalkIn()}>Add as walk-in</Button>
+            </>
+          )}
           {wait > 0 && <p>You can scan again in {wait} seconds.</p>}
           {restricted ? (
             <ServiceFeedback
@@ -207,6 +227,7 @@ export default function ScannerScreen({
             <Button
               disabled={wait > 0}
               onClick={() => {
+                lastScan.current = "";
                 setResult(null);
                 setPhase("idle");
                 lock.current.release();

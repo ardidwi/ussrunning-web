@@ -3,7 +3,7 @@ import {
   getManagedEventDetail,
   getManagedEventList,
 } from "@/lib/events/event-actions";
-import { scanEventPass } from "@/lib/checkin/check-in-actions";
+import { scanEventPass, addWalkInScan } from "@/lib/checkin/check-in-actions";
 import type { ContextResult, ScannerResult } from "../model";
 export async function readScannerContext(
   eventId: string,
@@ -37,4 +37,10 @@ export async function submitCheckIn(
   value: string,
 ): Promise<ScannerResult> {
   return scanEventPass({ eventId, value });
+}
+export async function submitWalkIn(
+  eventId: string,
+  value: string,
+): Promise<ScannerResult> {
+  return addWalkInScan({ eventId, value });
 }

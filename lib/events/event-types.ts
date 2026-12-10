@@ -23,6 +23,8 @@ export interface EventContent {
     checkinEnabled: boolean;
     checkinOpensAt: string | null;
     checkinClosesAt: string | null;
+    /** Walk-ins (migration 033): staff may add a confirmed walk-in at check-in. Default off; capacity still applies. */
+    allowWalkIns: boolean;
     visibility: EventVisibility;
     coverMediaId: string | null;
 }
@@ -34,7 +36,7 @@ export interface EventDTO extends EventContent {
     cover?: MediaRecord | null;
 }
 /** Capacity is configuration, never a claim about remaining slots or registration eligibility. */
-export type PublicEventDTO = Omit<EventDTO, "version" | "visibility" | "coverMediaId" | "cover" | "checkinEnabled" | "checkinOpensAt" | "checkinClosesAt"> & {
+export type PublicEventDTO = Omit<EventDTO, "version" | "visibility" | "coverMediaId" | "cover" | "checkinEnabled" | "checkinOpensAt" | "checkinClosesAt" | "allowWalkIns"> & {
     /** Public CMS cover (purpose='cms', active, public) or null. Never a member avatar. */
     cover: Pick<MediaAsset, "url" | "altText" | "width" | "height"> | null;
 };

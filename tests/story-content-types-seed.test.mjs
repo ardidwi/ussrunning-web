@@ -40,7 +40,7 @@ test("upgrade from 031: existing rows are kept exactly as the operator left them
   const db = database();
   await migrate(db.adapter, migrations.filter(m => m.version < "032"));
   await db.query("INSERT INTO uss.story_content_types(code,name,is_active) VALUES('news','Club News',false),('editorial','Editorial',true)");
-  const result = await migrate(db.adapter, migrations);
+  const result = await migrate(db.adapter, migrations.filter(m => m.version <= "032"));
   assert.deepEqual(result.executed, ["032_story_content_types_seed.sql"]);
   const rows = Object.fromEntries((await types(db.query)).map(t => [t.code, [t.name, t.is_active]]));
   assert.deepEqual(rows.news, ["Club News", false], "an existing row is not renamed or re-activated");
@@ -77,5 +77,5 @@ test("System Health: 032 is detected through the seeded race-report type", async
   await db.query("DELETE FROM uss.story_content_types WHERE code='race-report'");
   const missing = await run();
   assert.equal(missing.state, "failing");
-  assert.match(missing.summary, /applied through 031; repository expects 032/);
+  assert.match(missing.summary, /applied through 031; repository expects \d{3}\./);
 });

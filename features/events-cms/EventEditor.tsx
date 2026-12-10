@@ -86,7 +86,8 @@ export function EventEditor({ initial, initialCover, coverUnavailable = false, s
         <Checkbox label="Enable waitlist" hint="Eligible runners may join the waitlist when confirmed places are filled." checked={draft.waitlistEnabled} onChange={e => set("waitlistEnabled", e.target.checked)} disabled={busy} />
       </FormSection>
       <FormSection title="CHECK-IN" description="Staff can check runners in with their Event Pass only while check-in is enabled and the window is open. Leave the window blank to use the Event start and end.">
-        <Checkbox label="Enable check-in" hint="Required before the scanner accepts Event Passes for this Event." checked={draft.checkinEnabled} onChange={e => set("checkinEnabled", e.target.checked)} disabled={busy} />
+        <Checkbox label="Enable check-in" hint="Required before staff can check members in with their Member Card." checked={draft.checkinEnabled} onChange={e => set("checkinEnabled", e.target.checked)} disabled={busy} />
+        <Checkbox label="Allow walk-ins" hint="Staff can add a verified member who has not registered, while check-in is open and a place is free. Off by default." checked={draft.allowWalkIns} onChange={e => set("allowWalkIns", e.target.checked)} disabled={busy} />
         <div className="uss-event-field-grid">{field("checkinOpensAt", "Check-in opens", "Optional. Uses the event start time if blank.")}{field("checkinClosesAt", "Check-in closes", "Optional. Uses the event end time if blank.")}</div>
       </FormSection>
       <FormSection title="LOCATION" description="Public meeting details for runners.">{field("venueName", "Venue name", "Name of the meeting point.", false, 201)}{field("locationText", "Location details", "Address, city or directions to the meeting point.", false, 501)}{field("mapUrl", "Map link", "Optional secure HTTPS link to the meeting point on a map.", false, 2048)}</FormSection>

@@ -49,6 +49,10 @@ export const scanMessages: Record<CheckInCode | "NETWORK_ERROR", string> = {
   NOT_REGISTERED_FOR_EVENT: "Not registered for this run.",
   PROFILE_INCOMPLETE:
     "This member's profile is not complete yet. Ask them to finish their USS ID before check-in.",
+  WALK_INS_OFF: "Walk-ins are off for this run. Only registered members can check in.",
+  EVENT_FULL: "This run is full. The walk-in was not added.",
+  ALREADY_REGISTERED: "This member already has a registration for this run. Scan their Member Card again.",
+  EVENT_NOT_ELIGIBLE: "Walk-ins cannot be added to this run.",
 };
 export function blockedCode(code: string) {
   return [
