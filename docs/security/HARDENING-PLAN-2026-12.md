@@ -57,7 +57,7 @@ Implement `TurnstileVerifier implements BotVerifier` behind the existing seam. N
 | `auth.register.network` | 10/h → **5/h** (coarse bucket 100/h). |
 | `auth.register.domain` (new) | Per normalized email domain: **10/h and 30/day**. Large public mail providers go on a reviewed allowlist with high ceilings (for example 300/h), so legitimate bursts at event launches aren't blocked. |
 | `auth.register.email` (new) | Per normalized email: 3/day, which catches retry loops. |
-| Disposable domains | Phase 1 blocklist (Step 2), checked **before** the provider signup call, so no member number or email is used. |
+| Disposable domains | Phase 1 blocklist (Step 2), checked **before** the provider signup call, so no member number or email is used. Since incident 2026-12-11 the same check also runs at account provisioning, which catches sign-ups made directly at the auth provider: a new identity on a listed domain gets no account, number or role. Both blocks write a `security.signup_blocked` audit row (scope `auth.register` or `auth.provision`, domain only, keyed network digest). |
 
 All limits run before the provider call, and the public reply stays neutral. Bucket subjects are hashed, as the existing `identitySubject` does.
 

@@ -9,14 +9,17 @@ import { subjectHash } from "./client-key";
  * probing leaves a durable, queryable trace and not only platform logs.
  *
  * Stored: kind, scope/permission/route, status, public code, optional actor id, request id and the keyed
- * network digest (n1:<hex>). Never stored: a raw IP, an email, a name or any request body.
+ * network digest (n1:<hex>). A blocked sign-up (signup_blocked) also stores the email DOMAIN, never the address.
+ * Never stored: a raw IP, an email, a name or any request body.
  *
  * The writer limits itself per (kind, scope, network/actor) so a flood of denials cannot flood the table: after
  * AUDIT_BURST rows in an hour the rest are counted in logs only. It never throws and never changes the denial.
  */
 export type SecurityDenial = Readonly<{
-  kind: "rate_limited" | "access_denied" | "challenge_failed";
+  kind: "rate_limited" | "access_denied" | "challenge_failed" | "signup_blocked";
   status: 403 | 429;
+  /** signup_blocked only: the email's domain (lowercase ASCII). Any other shape is dropped. */
+  domain?: string | null;
   scope: string;
   code: string;
   actorId?: string | null;
@@ -31,6 +34,7 @@ const CODE = /^[A-Z][A-Z0-9_]{0,63}$/;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const REQUEST_ID = /^[A-Za-z0-9:_-]{8,128}$/;
 const DIGEST = /^n1:[0-9a-f]{64}$/;
+const DOMAIN = /^(?=.{3,253}$)[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)+$/;
 
 export type DenialWriter = (row: Readonly<{ action: string; actor: string | null; summary: Record<string, unknown>; requestId: string | null; digest: string | null }>) => Promise<void>;
 export type DenialThrottle = (subject: string) => Promise<boolean>;
@@ -49,12 +53,14 @@ const databaseThrottle: DenialThrottle = async (subject) => {
 
 /** Validates every field to its expected shape; anything else becomes null (or the denial is not recorded). */
 export function denialRow(denial: SecurityDenial) {
-  if (!["rate_limited", "access_denied", "challenge_failed"].includes(denial.kind) || (denial.status !== 403 && denial.status !== 429)) return null;
+  if (!["rate_limited", "access_denied", "challenge_failed", "signup_blocked"].includes(denial.kind) || (denial.status !== 403 && denial.status !== 429)) return null;
+  if (denial.kind === "signup_blocked" && denial.status !== 403) return null;
   if (!SCOPE.test(denial.scope) || !CODE.test(denial.code)) return null;
+  const domain = denial.kind === "signup_blocked" && typeof denial.domain === "string" && DOMAIN.test(denial.domain) ? denial.domain : null;
   return {
     action: "security." + denial.kind,
     actor: denial.actorId && UUID.test(denial.actorId) ? denial.actorId : null,
-    summary: { scope: denial.scope, status: denial.status, code: denial.code },
+    summary: { scope: denial.scope, status: denial.status, code: denial.code, ...(domain ? { domain } : {}) },
     requestId: denial.requestId && REQUEST_ID.test(denial.requestId) ? denial.requestId : null,
     digest: denial.networkDigest && DIGEST.test(denial.networkDigest) ? denial.networkDigest : null,
   };

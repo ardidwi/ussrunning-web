@@ -250,3 +250,31 @@ test('provider names/IDs containing SQL syntax remain data and no passwords exis
   assert.equal((await query("SELECT count(*)::int AS n FROM information_schema.columns WHERE table_schema='uss' AND column_name ILIKE '%password%'"))[0].n,0);
   assert.equal((await query('SELECT count(*)::int AS n FROM uss.roles'))[0].n,3);
 });
+test('incident 2026-12-11: a NEW identity on a disposable domain is refused before any number, row or role',async()=>{
+  // A sign-up made directly at the auth provider skips /join; provisioning is the last gate before membership.
+  const counter=async()=>BigInt((await query('SELECT last_value FROM uss.member_number_sequence'))[0].last_value);
+  const accounts=async()=>(await query('SELECT count(*)::int AS n FROM uss.accounts'))[0].n;
+  await repository.provisionAuthenticatedIdentity(user('disposable-baseline'));
+  const [startCounter,startAccounts]=[await counter(),await accounts()];
+  const blocked=[];
+  for (const email of ['probe@euploading.com','Probe@Inbox.MAILINATOR.com.'])
+    await assert.rejects(repository.provisionAuthenticatedIdentity(user('disposable-'+blocked.length,email),async d=>{blocked.push(d);}),codeIs('ACCOUNT_NOT_PROVISIONED'));
+  assert.deepEqual(blocked,['euploading.com','inbox.mailinator.com'],'the audit hook receives the domain only, never the address');
+  assert.equal(await counter(),startCounter,'no member number is used');assert.equal(await accounts(),startAccounts);
+  assert.equal((await query("SELECT count(*)::int n FROM uss.accounts WHERE auth_provider_user_id IN ('disposable-0','disposable-1','disposable-session')"))[0].n,0);
+  // The session-based entry point refuses the same way.
+  setSession(user('disposable-session','x@yopmail.com'));
+  await assert.rejects(provisioning.getCurrentAccount(),codeIs('ACCOUNT_NOT_PROVISIONED'));
+  assert.equal(await counter(),startCounter);
+});
+test('incident 2026-12-11: an EXISTING account on a disposable domain still loads (containment is by status, not lockout)',async()=>{
+  await query("INSERT INTO uss.accounts(auth_provider_user_id,email,display_name) VALUES ('disposable-existing','old@euploading.com','Old')");
+  let audited=0;
+  const account=await repository.provisionAuthenticatedIdentity(user('disposable-existing','old@euploading.com'),async()=>{audited++;});
+  assert.equal(account.email,'old@euploading.com');assert.equal(audited,0,'existing accounts are not reported as blocks');
+  assert.equal(await count('member_profiles',account.id),1,'repair still runs for the existing account');
+});
+test('incident 2026-12-11: a failing audit hook never turns a block into an account',async()=>{
+  await assert.rejects(repository.provisionAuthenticatedIdentity(user('disposable-hook-fails','a@mailinator.com'),async()=>{throw new Error('audit down');}),codeIs('ACCOUNT_NOT_PROVISIONED'));
+  assert.equal((await query("SELECT count(*)::int n FROM uss.accounts WHERE auth_provider_user_id='disposable-hook-fails'"))[0].n,0);
+});

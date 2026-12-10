@@ -2,6 +2,8 @@ import "server-only";
 import { getSql } from "@/lib/db";
 import type { AccountRow } from "@/lib/db/types";
 import { AccountError } from "./errors";
+import { emailDomain, isDisposableEmail } from "./disposable-email";
+import { recordSecurityDenial } from "@/lib/security/security-audit";
 import type { AuthenticatedUser, CurrentAccount, SqlStatement } from "./types";
 const columns = "id,auth_provider_user_id,email,member_id,barcode_value,status,email_verified_at,display_name,created_at,updated_at,last_login_at";
 /** Fresh READ COMMITTED snapshots after provider-key lock; unique constraints are final protection.
@@ -35,10 +37,24 @@ export function toCurrentAccount(row: AccountRow): CurrentAccount {
   return { id: row.id, email: row.email, memberId: row.member_id, barcodeValue: row.barcode_value,
     displayName: row.display_name, status: row.status, emailVerifiedAt: row.email_verified_at ? new Date(row.email_verified_at).toISOString() : null };
 }
-/** Internal server adapter: identity must come from getAuthenticatedUser, not a request body. */
-export async function provisionAuthenticatedIdentity(user: AuthenticatedUser): Promise<CurrentAccount> {
+/** Reports a refused provisioning to the durable security audit: domain + keyed network digest, never the address. */
+export type ProvisioningBlockAudit = (domain: string) => Promise<unknown>;
+const auditBlockedProvisioning: ProvisioningBlockAudit = domain =>
+  recordSecurityDenial({ kind: "signup_blocked", status: 403, scope: "auth.provision", code: "DISPOSABLE_EMAIL", domain });
+/** Internal server adapter: identity must come from getAuthenticatedUser, not a request body.
+ * Incident 2026-12-11: a sign-up made directly at the auth provider never passes /join, so its disposable-domain
+ * block is repeated here, before the insert: a NEW identity on a disposable domain gets no account, no member number
+ * (nextval is never evaluated) and no role. Existing accounts still load; they are contained by their status. */
+export async function provisionAuthenticatedIdentity(user: AuthenticatedUser, onBlocked: ProvisioningBlockAudit = auditBlockedProvisioning): Promise<CurrentAccount> {
   try {
     const sql = getSql();
+    if (isDisposableEmail(user.email)) {
+      const [existing] = await sql.transaction([sql.query("SELECT 1 FROM uss.accounts WHERE auth_provider_user_id=$1", [user.providerUserId])], { isolationLevel: "ReadCommitted" });
+      if (!(existing as unknown[]).length) {
+        try { await onBlocked(emailDomain(user.email) ?? "unknown"); } catch { /* the audit never changes the refusal */ }
+        throw new AccountError("ACCOUNT_NOT_PROVISIONED");
+      }
+    }
     const results = await sql.transaction(provisioningStatements(user).map(s => sql.query(s.text,s.params)), { isolationLevel: "ReadCommitted" });
     const account = (results[results.length-1] as AccountRow[])[0];
     if (!account) throw new AccountError("PROVISIONING_FAILED");

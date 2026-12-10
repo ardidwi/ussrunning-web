@@ -134,3 +134,18 @@ test("export route: a cross-site request and a 403/429 result are audited; succe
     if (saved.S === undefined) delete process.env.NEON_AUTH_COOKIE_SECRET; else process.env.NEON_AUTH_COOKIE_SECRET = saved.S;
   }
 });
+
+test("signup_blocked rows keep the domain only (validated), never the address; 403 only", async () => {
+  const blocked = { kind: "signup_blocked", status: 403, scope: "auth.provision", code: "DISPOSABLE_EMAIL", domain: "euploading.com", requestId: REQ, networkDigest: DIGEST };
+  assert.deepEqual(audit.denialRow(blocked), { action: "security.signup_blocked", actor: null, summary: { scope: "auth.provision", status: 403, code: "DISPOSABLE_EMAIL", domain: "euploading.com" }, requestId: REQ, digest: DIGEST });
+  assert.equal(audit.denialRow({ ...blocked, status: 429 }), null, "a block is a 403");
+  for (const bad of ["probe@euploading.com", "Euploading.com", "nodot", "a..b.com", "x".repeat(260) + ".com"])
+    assert.equal(audit.denialRow({ ...blocked, domain: bad }).summary.domain, undefined, "an unexpected domain shape is dropped: " + bad.slice(0, 30));
+  assert.equal(audit.denialRow({ ...base, domain: "x.example" }).summary.domain, undefined, "other kinds never carry a domain");
+  assert.equal(await audit.recordSecurityDenial(blocked), "recorded");
+  // Read by action rather than by timestamp: a same-microsecond marker must not hide the row.
+  const [row] = (await pg.query("SELECT action,request_id,ip_hash,change_summary FROM uss.audit_logs WHERE action='security.signup_blocked'")).rows;
+  assert.equal(row.action, "security.signup_blocked"); assert.equal(row.ip_hash, DIGEST); assert.equal(row.request_id, REQ);
+  assert.deepEqual(row.change_summary, { scope: "auth.provision", status: 403, code: "DISPOSABLE_EMAIL", domain: "euploading.com" });
+  assert.ok(!JSON.stringify(row).includes("@"), "no address in the row");
+});

@@ -91,3 +91,19 @@ test("DISPOSABLE_EMAIL is a first-class code with a clear message, and the form 
   // Fields are disabled while pending; focus moves only once the form is enabled again (browser-checked in e2e).
   assert.match(ui, /if \(pending \|\| !focusAfterSubmit\.current\) return;[\s\S]{0,200}\.focus\(\);[\s\S]{0,10}\}, \[pending\]\)/);
 });
+
+test("incident 2026-12-11: a blocked /join sign-up is reported to the durable audit with the domain only", async () => {
+  const reported = [];
+  const { deps, calls, order } = spyDeps({ signupBlocked: async (domain) => { reported.push(domain); order.push("audit"); } });
+  const result = await executeAuthFlow("register", registration("Runner@Inbox.Mailinator.com"), undefined, deps);
+  assert.deepEqual(result, { state: "error", code: "DISPOSABLE_EMAIL" });
+  assert.deepEqual(reported, ["inbox.mailinator.com"]);
+  assert.deepEqual(order, ["rateLimit:register", "audit"]);
+  for (const side of ["signup", "login", "account", "consent", "resend"]) assert.equal(calls[side], 0, side);
+  // A failing audit never changes the answer.
+  const failing = spyDeps({ signupBlocked: async () => { throw new Error("down"); } });
+  assert.deepEqual(await executeAuthFlow("register", registration("a@yopmail.com"), undefined, failing.deps), { state: "error", code: "DISPOSABLE_EMAIL" });
+  // Allowed domains are never reported.
+  const ok = spyDeps({ signupBlocked: async () => { throw new Error("must not be called"); } });
+  assert.notEqual((await executeAuthFlow("register", registration("a@gmail.com"), undefined, ok.deps)).code, "DISPOSABLE_EMAIL");
+});

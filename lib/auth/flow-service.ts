@@ -7,7 +7,7 @@ import { outboxIsHolding } from "@/lib/email/outbox";
 import type { EmailStatus } from "./contract";
 import { logEvent } from "@/lib/observability/logger";
 import { normalizeAuthCode } from "./auth-errors";
-import { isDisposableEmail, registerDomainCheck } from "./disposable-email";
+import { emailDomain, isDisposableEmail, registerDomainCheck } from "./disposable-email";
 import { getClientAuthPolicy } from "./policy";
 import { validateAuth } from "./validation";
 import { eventReturnPath, safeReturnPath } from "./return-path";
@@ -25,6 +25,8 @@ export type AuthFlowDependencies = {
   login(email: string, password: string): Promise<Reply>;
   signup(email: string, password: string, name: string): Promise<Reply>;
   account(): Promise<CurrentAccount | null>;
+  /** Durable record of a blocked disposable sign-up: domain only. Optional for older test doubles. */
+  signupBlocked?(domain: string): Promise<unknown>;
   consent(account: CurrentAccount): Promise<void>;
   resend(returnTo?: string): Promise<VerificationResult>;
   /** Automatic send on sign-in of a pending account: only when no unexpired link exists. Optional for older test doubles. */
@@ -70,6 +72,10 @@ const production: AuthFlowDependencies = {
   async rateLimit(operation, email) {
     const context = await currentRequestContext();
     return enforceRateLimits(authRateLimitChecks(operation, context.clientKey, email), context.requestId);
+  },
+  async signupBlocked(domain) {
+    const context = await currentRequestContext();
+    return recordSecurityDenial({ kind: "signup_blocked", status: 403, scope: "auth.register", code: "DISPOSABLE_EMAIL", domain, requestId: context.requestId, networkDigest: context.networkDigest });
   },
   async challenge(operation, email, token) {
     const context = await currentRequestContext();
@@ -204,6 +210,7 @@ export async function executeAuthFlow(operation: AuthOperation, form: FormData, 
     // member number, consent record or email exists. Existing accounts are unaffected (register only).
     if (operation === "register" && isDisposableEmail(input.email!)) {
       logEvent("warn", "security.disposable_signup_blocked", {});
+      try { await deps.signupBlocked?.(emailDomain(input.email!) ?? "unknown"); } catch { /* the audit never changes the answer */ }
       return fail("DISPOSABLE_EMAIL");
     }
     if (operation === "resend") {
