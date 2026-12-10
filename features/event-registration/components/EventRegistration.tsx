@@ -6,6 +6,7 @@ import type { PublicEventDTO } from "@/lib/events/event-types";
 import { readHistory, registerForEvent } from "../api/actions";
 import {
   restrictedAccount,
+  uncertainResult,
   type HistoryResult,
   type MutationResult,
 } from "../model";
@@ -23,7 +24,9 @@ export function EventRegistration({
   const [result, setResult] = useState(initial),
     [phase, setPhase] = useState<"idle" | "registering" | "loading">("idle"),
     [error, setError] = useState<string | null>(null),
-    [notice, setNotice] = useState<string | null>(null);
+    [notice, setNotice] = useState<string | null>(null),
+    // True after an attempt we could not confirm, until a fresh read of the saved registration succeeds.
+    [unconfirmed, setUnconfirmed] = useState(false);
   const lock = useRef(false),
     router = useRouter(),
     existing = result.ok ? result.data.items[0] : undefined;
@@ -48,6 +51,8 @@ export function EventRegistration({
               : "You are on the waitlist. A place is not confirmed.",
           );
           router.refresh();
+        } else if (uncertainResult(response.code)) {
+          await reconcile();
         } else {
           setError(response.code);
           if (restrictedAccount(response.code)) setResult(response);
@@ -55,7 +60,36 @@ export function EventRegistration({
       }
     } catch {
       if (kind === "reload") setResult({ ok: false, code: "NETWORK_ERROR" });
-      else setError("NETWORK_ERROR");
+      else await reconcile();
+    } finally {
+      lock.current = false;
+      setPhase("idle");
+    }
+  }
+  /**
+   * The register request may have been saved even though no answer came back. Read the saved registration before
+   * offering Register again; the server also never creates a second registration for the same run.
+   */
+  async function reconcile() {
+    setError("RESULT_UNCERTAIN");
+    setUnconfirmed(true);
+    try {
+      const fresh = await adapter.read(null, event.id);
+      if (fresh.ok) {
+        setResult(fresh);
+        setUnconfirmed(false);
+        router.refresh();
+      }
+    } catch {
+      // Still unconfirmed: Register stays hidden; "Check my status" reads again.
+    }
+  }
+  async function checkStatus() {
+    if (lock.current) return;
+    lock.current = true;
+    setPhase("registering");
+    try {
+      await reconcile();
     } finally {
       lock.current = false;
       setPhase("idle");
@@ -83,12 +117,13 @@ export function EventRegistration({
       {error && (
         <RegistrationFeedback
           code={error}
-          retry={() => request("reload")}
+          retry={error === "RESULT_UNCERTAIN" ? (unconfirmed ? () => void checkStatus() : undefined) : () => request("reload")}
+          retryLabel={error === "RESULT_UNCERTAIN" ? "Check my status" : undefined}
           returnTo={returnTo}
         />
       )}
       {existing && <RegistrationList items={[existing]} />}
-      {event.status === "registration_open" &&
+      {unconfirmed ? null : event.status === "registration_open" &&
       (!existing || existing.status === "cancelled") ? (
         <>
           <p>

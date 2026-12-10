@@ -93,3 +93,12 @@ test("event calendar day uses the event timezone, not browser timezone", () => {
   );
   assert.equal(model.eventDate("broken", "broken"), "Date unavailable");
 });
+test("an RSVP or cancellation without a clear answer is reconciled before any retry", () => {
+  const model = loader()("features/event-registration/model.ts");
+  const owner = "We couldn't confirm the result. Check your status before trying again.";
+  assert.equal(model.registrationMessages.RESULT_UNCERTAIN, owner);
+  assert.equal(model.registrationMessages.NETWORK_ERROR, owner);
+  for (const code of ["NETWORK_ERROR", "REGISTRATION_UNAVAILABLE"]) assert.equal(model.uncertainResult(code), true);
+  for (const code of ["EVENT_CAPACITY_FULL", "REGISTRATION_CLOSED", "REGISTRATION_CONFLICT", "UNAUTHENTICATED"])
+    assert.equal(model.uncertainResult(code), false);
+});

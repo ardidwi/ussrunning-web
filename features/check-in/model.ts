@@ -11,6 +11,11 @@ export type ScannerContext = {
 export type ContextResult =
   { ok: true; data: ScannerContext } | { ok: false; code: string };
 export type ScannerResult = ScanResult | { ok: false; code: "NETWORK_ERROR" };
+/** Owner wording when the check-in outcome is unknown. "Check status" re-sends the same card: a repeat is safe. */
+export const UNCERTAIN_SCAN_MESSAGE = "We couldn't confirm the result. Check your status before trying again.";
+export function uncertainScan(code: string) {
+  return code === "CONFLICT" || code === "SERVER_ERROR" || code === "NETWORK_ERROR";
+}
 export const scanMessages: Record<CheckInCode | "NETWORK_ERROR", string> = {
   CHECK_IN_SUCCESS: "Checked in",
   ALREADY_CHECKED_IN: "Already checked in",
@@ -32,12 +37,9 @@ export const scanMessages: Record<CheckInCode | "NETWORK_ERROR", string> = {
   CHECK_IN_NOT_CONFIGURED:
     "Check-in is not available yet. Contact the event lead.",
   FORBIDDEN: "Your account cannot check in participants.",
-  CONFLICT:
-    "The check-in result could not be confirmed. Scan again to check its current state.",
-  SERVER_ERROR:
-    "We could not confirm check-in. Scan again when connected; repeated scans do not create duplicate attendance.",
-  NETWORK_ERROR:
-    "Connection lost. Check-in may have completed. Reconnect and scan again to confirm.",
+  CONFLICT: UNCERTAIN_SCAN_MESSAGE,
+  SERVER_ERROR: UNCERTAIN_SCAN_MESSAGE,
+  NETWORK_ERROR: UNCERTAIN_SCAN_MESSAGE,
   UNAUTHENTICATED: "Sign in with an authorized crew account to continue.",
   EMAIL_NOT_VERIFIED:
     "Verify your crew account email before checking in participants.",

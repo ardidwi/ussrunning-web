@@ -16,6 +16,7 @@ import {
   scanLatch,
   scanMessages,
   scopedResult,
+  uncertainScan,
   type ContextResult,
   type ScannerResult,
 } from "../model";
@@ -89,6 +90,11 @@ export default function ScannerScreen({
     const walkIn = adapter.walkIn;
     if (!walkIn || !lastScan.current || phase !== "result") return;
     await submit(() => walkIn(eventId, lastScan.current));
+  }
+  /** Unknown outcome: ask the server again with the same card before anything else. Never adds a walk-in. */
+  async function checkStatus() {
+    if (!lastScan.current || phase !== "result") return;
+    await submit(() => adapter.scan(eventId, lastScan.current));
   }
   async function submit(run: () => Promise<ScannerResult> | null) {
     setPhase("submitting");
@@ -212,6 +218,9 @@ export default function ScannerScreen({
               <p>Walk-ins are on for this run and a place is free. Add this member as a walk-in and check them in.</p>
               <Button onClick={() => void addWalkIn()}>Add as walk-in</Button>
             </>
+          )}
+          {!result.ok && uncertainScan(result.code) && lastScan.current && (
+            <Button disabled={wait > 0} onClick={() => void checkStatus()}>Check status</Button>
           )}
           {wait > 0 && <p>You can scan again in {wait} seconds.</p>}
           {restricted ? (

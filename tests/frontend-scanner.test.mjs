@@ -311,3 +311,14 @@ test("avatar conflict recovers in place instead of asking for a full reload", as
   assert.match(editor, /const latest = await readVersion\(\)/);
   assert.match(editor, /setConflict\(false\);\s*setCrop\(initialCrop\)/);
 });
+test("unconfirmed check-in outcomes use the owner wording and offer Check status; walk-in codes have copy", () => {
+  const owner = "We couldn't confirm the result. Check your status before trying again.";
+  for (const code of ["CONFLICT", "SERVER_ERROR", "NETWORK_ERROR"]) {
+    assert.equal(model.scanMessages[code], owner);
+    assert.equal(model.uncertainScan(code), true);
+  }
+  for (const code of ["CHECK_IN_SUCCESS", "NOT_REGISTERED_FOR_EVENT", "EVENT_FULL", "CHECK_IN_RATE_LIMITED"])
+    assert.equal(model.uncertainScan(code), false);
+  for (const code of ["WALK_INS_OFF", "EVENT_FULL", "ALREADY_REGISTERED", "EVENT_NOT_ELIGIBLE"])
+    assert.ok(model.scanMessages[code]);
+});

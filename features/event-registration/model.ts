@@ -28,8 +28,18 @@ export function eventDate(value: string, timezone: string) {
     return "Date unavailable";
   }
 }
+/** Owner wording for any change whose outcome we could not confirm (lost response, unavailable service). */
+export const UNCERTAIN_RESULT_MESSAGE = "We couldn't confirm the result. Check your status before trying again.";
+/**
+ * A register/cancel attempt ended without a clear answer: it may or may not have been saved. The screen must read
+ * the saved registration from the server before it offers the action again (no blind retry).
+ */
+export function uncertainResult(code: string) {
+  return code === "NETWORK_ERROR" || code === "REGISTRATION_UNAVAILABLE";
+}
 export const registrationMessages: Record<string, string> = {
-  NETWORK_ERROR: "We couldn’t confirm the result. Reload before trying again.",
+  NETWORK_ERROR: UNCERTAIN_RESULT_MESSAGE,
+  RESULT_UNCERTAIN: UNCERTAIN_RESULT_MESSAGE,
   REGISTRATION_UNAVAILABLE:
     "Registration is temporarily unavailable. Reload to check your saved registration.",
   REGISTRATION_CLOSED: "Registration is closed or has not opened yet.",

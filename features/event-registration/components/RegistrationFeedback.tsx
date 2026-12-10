@@ -6,10 +6,12 @@ import { registrationMessages } from "../model";
 export function RegistrationFeedback({
   code,
   retry,
+  retryLabel = "Try again",
   returnTo = "/dashboard/events",
 }: {
   code: string;
   retry?: () => void;
+  retryLabel?: string;
   returnTo?: string;
 }) {
   const eventPath = eventReturnPath(returnTo);
@@ -32,7 +34,7 @@ export function RegistrationFeedback({
       <p>{message}</p>
       {retry && (
         <Button variant="secondary" onClick={retry}>
-          Try again
+          {retryLabel}
         </Button>
       )}
     </div>

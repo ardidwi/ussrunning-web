@@ -10,7 +10,7 @@ import {
 } from "@/components/ui";
 import type { RegistrationDTO } from "@/lib/registrations/registration-types";
 import { readHistory, requestCancellation } from "../api/actions";
-import { restrictedAccount, type HistoryResult } from "../model";
+import { restrictedAccount, uncertainResult, type HistoryResult } from "../model";
 import { RegistrationFeedback } from "./RegistrationFeedback";
 import { PassEntry } from "@/features/event-pass/components/PassEntry";
 import { RegistrationList } from "./RegistrationList";
@@ -75,15 +75,32 @@ export function RegistrationHistory({
         );
         setNotice("Registration cancelled.");
         router.refresh();
+      } else if (uncertainResult(response.code)) {
+        await reconcile();
       } else {
         setError(response.code);
         if (restrictedAccount(response.code)) setResult(response);
       }
     } catch {
-      setError("NETWORK_ERROR");
+      await reconcile();
     } finally {
       busy.current = false;
       setPhase("idle");
+    }
+  }
+  /** The cancellation may have been saved without an answer: show the saved state before offering it again. */
+  async function reconcile() {
+    setSelected(null);
+    setError("RESULT_UNCERTAIN");
+    try {
+      const fresh = await adapter.read(null);
+      if (fresh.ok) {
+        setResult(fresh);
+        setOlderPage(false);
+        router.refresh();
+      } else setResult(fresh);
+    } catch {
+      setResult({ ok: false, code: "NETWORK_ERROR" });
     }
   }
   if (phase === "loading")
