@@ -3,6 +3,7 @@ import type { MetadataRoute } from "next";
 import { listPublicStories } from "@/lib/stories/story-actions";
 import { getPublicEventList } from "@/lib/events/event-actions";
 import { listPublicGalleries } from "@/lib/gallery/gallery-actions";
+import { canonicalUrl } from "./metadata";
 
 /** Public, indexable pages that always exist. */
 export const STATIC_PUBLIC_PATHS = [
@@ -18,9 +19,6 @@ export const STATIC_PUBLIC_PATHS = [
   "/terms",
 ] as const;
 
-/** Upper bound of pages read per collection, keeping the sitemap request bounded. */
-const MAX_PAGES = 10;
-
 type Page<T> = { items: T[]; nextCursor: string | null };
 type Result<T> = { ok: true; data: Page<T> } | { ok: false; code: string };
 
@@ -28,20 +26,20 @@ async function collect<T>(
   read: (cursor: string | null) => Promise<Result<T>>,
 ): Promise<T[]> {
   const items: T[] = [];
+  const seenCursors = new Set<string>();
   let cursor: string | null = null;
-  for (let page = 0; page < MAX_PAGES; page += 1) {
+  do {
     const result = await read(cursor);
-    // A failing collection is omitted rather than failing the whole sitemap.
     if (!result.ok) break;
     items.push(...result.data.items);
-    if (!result.data.nextCursor) break;
     cursor = result.data.nextCursor;
-  }
+    if (!cursor || seenCursors.has(cursor)) break;
+    seenCursors.add(cursor);
+  } while (cursor);
   return items;
 }
 
-export async function collectPublicSitemapEntries(base: URL): Promise<MetadataRoute.Sitemap> {
-  const url = (path: string) => new URL(path, base).toString();
+export async function collectPublicSitemapEntries(): Promise<MetadataRoute.Sitemap> {
   const [stories, events, galleries] = await Promise.all([
     collect((cursor) => listPublicStories({ limit: 100, ...(cursor ? { cursor } : {}) })),
     collect((cursor) => getPublicEventList({ limit: 50, ...(cursor ? { cursor } : {}) })),
@@ -49,23 +47,23 @@ export async function collectPublicSitemapEntries(base: URL): Promise<MetadataRo
   ]);
   return [
     ...STATIC_PUBLIC_PATHS.map((path) => ({
-      url: url(path),
+      url: canonicalUrl(path),
       changeFrequency: path === "/" ? ("daily" as const) : ("weekly" as const),
       priority: path === "/" ? 1 : 0.7,
     })),
     ...stories.map((story) => ({
-      url: url(`/stories/${encodeURIComponent(story.slug)}`),
+      url: canonicalUrl(`/stories/${encodeURIComponent(story.slug)}`),
       lastModified: story.publishedAt,
       changeFrequency: "monthly" as const,
       priority: 0.6,
     })),
     ...events.map((event) => ({
-      url: url(`/runs/${encodeURIComponent(event.slug)}`),
+      url: canonicalUrl(`/runs/${encodeURIComponent(event.slug)}`),
       changeFrequency: "weekly" as const,
       priority: 0.6,
     })),
     ...galleries.map((gallery) => ({
-      url: url(`/gallery/${encodeURIComponent(gallery.slug)}`),
+      url: canonicalUrl(`/gallery/${encodeURIComponent(gallery.slug)}`),
       lastModified: gallery.publishedAt,
       changeFrequency: "monthly" as const,
       priority: 0.5,

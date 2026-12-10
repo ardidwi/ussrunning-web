@@ -1,6 +1,11 @@
 import type { Metadata } from "next";
 
 export const SITE_NAME = "USS Running";
+const CANONICAL_ORIGIN = "https://www.ussrunning.com";
+
+export function canonicalUrl(path: string): string {
+  return new URL(path, CANONICAL_ORIGIN).href;
+}
 export const SITE_TAGLINE = "Community in Motion";
 export const DEFAULT_DESCRIPTION =
   "USS Running is a free running community in Jakarta. Community runs, stories, race-week moments and one USS ID for every member.";
@@ -13,8 +18,8 @@ export const DEFAULT_OG_IMAGE = {
 } as const;
 
 /**
- * Canonical origin for absolute metadata URLs. APP_BASE_URL is the configured
- * production origin; Vercel system variables cover preview deployments.
+ * Deployment origin for layout metadata and assets. Public canonical URLs and
+ * shared links use canonicalUrl so previews never become the canonical host.
  */
 export function siteUrl(): URL {
   const candidates = [
@@ -55,23 +60,24 @@ export type PageMetadataInput = {
 export function pageMetadata(input: PageMetadataInput): Metadata {
   const description = clampDescription(input.description) ?? DEFAULT_DESCRIPTION;
   const fullTitle = input.title ? `${input.title} — ${SITE_NAME}` : `${SITE_NAME} — ${SITE_TAGLINE}`;
+  const canonical = canonicalUrl(input.path);
   const image = input.image
     ? {
-        url: input.image.url,
+        url: canonicalUrl(input.image.url),
         alt: input.image.alt,
         ...(input.image.width ? { width: input.image.width } : {}),
         ...(input.image.height ? { height: input.image.height } : {}),
       }
-    : DEFAULT_OG_IMAGE;
+    : { ...DEFAULT_OG_IMAGE, url: canonicalUrl(DEFAULT_OG_IMAGE.url) };
   return {
     title: { absolute: fullTitle },
     description,
-    alternates: { canonical: input.path },
+    alternates: { canonical },
     openGraph: {
       type: input.type ?? "website",
       siteName: SITE_NAME,
       locale: "en_US",
-      url: input.path,
+      url: canonical,
       title: fullTitle,
       description,
       images: [image],
