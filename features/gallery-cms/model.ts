@@ -4,6 +4,11 @@ export const GALLERY_PAGE_SIZE = 20;
 export const GALLERY_ITEM_PAGE_SIZE = 100;
 export const GALLERY_STATUSES = ["draft", "published", "archived"] as const;
 export type GalleryStatusFilter = (typeof GALLERY_STATUSES)[number];
+export const GALLERY_STATUS_LABELS: Record<GalleryStatusFilter, string> = {
+  draft: "Draft",
+  published: "Published",
+  archived: "Archived",
+};
 export type GalleryDraft = GalleryContent;
 export const emptyDraft: GalleryDraft = { title: "", description: null, visibility: "private", eventId: null, coverMediaId: null };
 export function galleryDraft(value: ManagedGallery | null): GalleryDraft {

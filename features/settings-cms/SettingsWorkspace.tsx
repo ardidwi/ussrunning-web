@@ -46,7 +46,7 @@ function SettingsShell({ view, children }: { view: View; children: React.ReactNo
     <section className="uss-member-panel uss-settings" aria-labelledby="settings-heading">
       <header className="uss-member-intro">
         <p className="uss-member-kicker">USS CMS / SYSTEM SETTINGS</p>
-        <h1 id="settings-heading">{view === "health" ? "SYSTEM HEALTH." : "SYSTEM SETTINGS."}</h1>
+        <h1 id="settings-heading">{view === "health" ? "System health" : "Settings & health"}</h1>
         <p>
           {view === "health"
             ? "Check the status of sign-in, email, storage and other app services."

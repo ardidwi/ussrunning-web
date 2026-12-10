@@ -16,7 +16,7 @@ export function MembersIntro({ restricted }: { restricted: boolean }) {
   return (
     <header className="uss-member-intro">
       <p className="uss-member-kicker">USS CMS / MEMBERS</p>
-      <h1 id="members-heading">MEMBERS.</h1>
+      <h1 id="members-heading">Members</h1>
       <p>{restricted
         ? "Read-only member directory. Emails are masked and contact details are not shown; account changes are made by super admins."
         : "Find accounts, review their status and change it with a recorded reason."}</p>

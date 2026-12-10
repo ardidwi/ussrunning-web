@@ -3,6 +3,12 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { loader } from "./frontend-loader.mjs";
 const model = loader()("features/events-cms/model.ts");
+
+test("participant status labels display in sentence case without changing filter values", () => {
+  const { PARTICIPANT_STATUSES, PARTICIPANT_STATUS_LABELS, participantsHref } = loader()("features/events-cms/participants-model.ts");
+  assert.deepEqual(PARTICIPANT_STATUSES.map((status) => PARTICIPANT_STATUS_LABELS[status]), ["Pending", "Confirmed", "Waitlisted", "Cancelled", "Rejected"]);
+  assert.match(participantsHref({ status: "waitlisted" }), /[?&]status=waitlisted/);
+});
 const valid = () => ({ ...model.eventDraft(null), title: "City run", slug: "city-run", startsAt: "2026-11-08T06:00:00+07:00" });
 test("Event draft defaults private without fabricated dates or identity", () => { const draft = model.eventDraft(null); assert.equal(draft.visibility, "private"); assert.equal(draft.startsAt, ""); assert.equal(draft.slug, ""); });
 test("valid explicit-offset Event passes presentation checks", () => assert.deepEqual(model.validateEvent(valid(), true), {}));

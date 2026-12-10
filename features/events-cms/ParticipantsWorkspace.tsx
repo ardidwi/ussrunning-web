@@ -2,11 +2,11 @@ import { Badge, Button, EmptyState, Field, LinkButton, Select } from "@/componen
 import { getManagedEventDetail, getManagedEventList } from "@/lib/events/event-actions";
 import { getEventParticipants } from "@/lib/registrations/registration-actions";
 import { text, type Query } from "@/features/history/query";
-import { eventTime } from "./model";
+import { eventStatusLabel, eventTime } from "./model";
 import type { EventDTO } from "@/lib/events/event-types";
 import type { ParticipantDTO, RegistrationPage } from "@/lib/registrations/registration-types";
 import { CancelParticipantButton, ExportParticipantsButton } from "./ParticipantControls";
-import { PARTICIPANTS_MODULE, PARTICIPANT_STATUSES, STAFF_CANCELLABLE, participantMessage, participantTime, participantsHref, statusTone } from "./participants-model";
+import { PARTICIPANTS_MODULE, PARTICIPANT_STATUSES, PARTICIPANT_STATUS_LABELS, STAFF_CANCELLABLE, participantMessage, participantTime, participantsHref, statusTone } from "./participants-model";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -40,7 +40,7 @@ export function ParticipantsView({ event: e, page, status, cursor, module = PART
       <div>
         <p className="uss-member-kicker">USS CMS / PARTICIPANTS</p>
         <h1 id="participants-heading">{e.title}</h1>
-        <p>{eventTime(e.startsAt, e.timezone)} · {e.status.replaceAll("_", " ")} · Capacity {e.capacity ?? "not capped"}</p>
+        <p>{eventTime(e.startsAt, e.timezone)} · {eventStatusLabel(e.status)} · Capacity {e.capacity ?? "not capped"}</p>
       </div>
       <LinkButton href={participantsHref({}, module)} variant="text">All events</LinkButton>
     </header>
@@ -51,7 +51,7 @@ export function ParticipantsView({ event: e, page, status, cursor, module = PART
         <Field label="Registration status" hint="Filter the list and the CSV export.">
           <Select name="status" defaultValue={status}>
             <option value="">All statuses</option>
-            {PARTICIPANT_STATUSES.map(s => <option key={s} value={s}>{s}</option>)}
+            {PARTICIPANT_STATUSES.map(s => <option key={s} value={s}>{PARTICIPANT_STATUS_LABELS[s]}</option>)}
           </Select>
         </Field>
         <Button type="submit" variant="secondary">Apply filter</Button>
@@ -64,7 +64,7 @@ export function ParticipantsView({ event: e, page, status, cursor, module = PART
         const cancellable = STAFF_CANCELLABLE.includes(r.status) && !r.participant.checkedInAt;
         return <li key={r.id}><article>
           <div>
-            <div className="uss-event-status-line"><Badge tone={statusTone(r.status)}>{r.status}</Badge>{r.participant.checkedInAt && <Badge tone="success">checked in</Badge>}{r.participant.passStatus && <span>Pass: {r.participant.passStatus}</span>}</div>
+            <div className="uss-event-status-line"><Badge tone={statusTone(r.status)}>{PARTICIPANT_STATUS_LABELS[r.status]}</Badge>{r.participant.checkedInAt && <Badge tone="success">checked in</Badge>}{r.participant.passStatus && <span>Pass: {r.participant.passStatus}</span>}</div>
             <h2>{name}</h2>
             <p className="uss-ops-muted">{r.participant.memberId ?? "No member ID"} · <span className="uss-ops-email">{r.participant.email ?? "No email"}</span></p>
             <p>Registered {participantTime(r.registeredAt, e.timezone)}{r.cancelledAt ? ` · Cancelled ${participantTime(r.cancelledAt, e.timezone)}` : ""}{r.participant.checkedInAt ? ` · Checked in ${participantTime(r.participant.checkedInAt, e.timezone)}` : ""}</p>
@@ -89,9 +89,9 @@ async function EventPicker({ module, cursor }: { module: string; cursor: string 
 
 export function EventPickerView({ events, nextCursor, module = PARTICIPANTS_MODULE }: { events: EventDTO[]; nextCursor: string | null; module?: string }) {
   return <section className="uss-ops" aria-labelledby="participants-heading">
-    <header className="uss-event-heading"><div><p className="uss-member-kicker">USS CMS / PARTICIPANTS</p><h1 id="participants-heading">PARTICIPANTS.</h1><p>Choose an event to review registrations, cancel a place with a reason, or export a CSV.</p></div></header>
+    <header className="uss-event-heading"><div><p className="uss-member-kicker">USS CMS / PARTICIPANTS</p><h1 id="participants-heading">Participants</h1><p>Choose an event to review registrations, cancel a place with a reason, or export a CSV.</p></div></header>
     {events.length ? <ul className="uss-ops-list" aria-label="Events">
-      {events.map(e => <li key={e.id}><article><div><div className="uss-event-status-line"><Badge tone={e.status === "cancelled" ? "error" : "info"}>{e.status.replaceAll("_", " ")}</Badge><span>{e.visibility}</span></div><h2>{e.title}</h2><p>{eventTime(e.startsAt, e.timezone)}</p></div><LinkButton href={participantsHref({ eventId: e.id }, module)} variant="secondary">View participants</LinkButton></article></li>)}
+      {events.map(e => <li key={e.id}><article><div><div className="uss-event-status-line"><Badge tone={e.status === "cancelled" ? "error" : "info"}>{eventStatusLabel(e.status)}</Badge><span>{e.visibility}</span></div><h2>{e.title}</h2><p>{eventTime(e.startsAt, e.timezone)}</p></div><LinkButton href={participantsHref({ eventId: e.id }, module)} variant="secondary">View participants</LinkButton></article></li>)}
     </ul> : <EmptyState title="No events yet." description="Create an event in the Events module first." />}
     {nextCursor && <div className="uss-event-pagination"><LinkButton variant="secondary" href={participantsHref({ cursor: nextCursor }, module)}>Next page</LinkButton></div>}
   </section>;

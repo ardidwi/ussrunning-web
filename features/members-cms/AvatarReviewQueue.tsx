@@ -95,7 +95,7 @@ export function AvatarReviewQueue({ initial, cursor, review = moderateMemberAvat
     <section className="uss-admin-workspace" aria-labelledby="moderation-heading">
       <header className="uss-member-intro">
         <p className="uss-member-kicker">USS CMS / PHOTO REVIEW</p>
-        <h1 id="moderation-heading">PHOTO REVIEW.</h1>
+        <h1 id="moderation-heading">Photo review</h1>
         <p>Photos appear as soon as they’re uploaded. A rejected photo pauses the member’s card, RSVPs and passes until they upload a replacement.</p>
         <p><Badge tone={remaining ? "warning" : "success"}>{remaining} waiting</Badge></p>
       </header>

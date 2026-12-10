@@ -27,8 +27,8 @@ export function NotificationsView({ result, status, type, cursor, module = NOTIF
   return <section className="uss-ops" aria-labelledby="notifications-heading">
     <header className="uss-event-heading"><div>
       <p className="uss-member-kicker">USS CMS / NOTIFICATIONS</p>
-      <h1 id="notifications-heading">NOTIFICATIONS.</h1>
-      <p>Review queued emails and follow up on failed sends.</p>
+      <h1 id="notifications-heading">Notifications</h1>
+      <p>USS sends activation, welcome, registration and event pass emails. Review welcome and event email delivery here.</p>
     </div></header>
     <form noValidate action="/admin" method="get" className="uss-event-filters">
       <input type="hidden" name="module" value={module} />
@@ -38,7 +38,7 @@ export function NotificationsView({ result, status, type, cursor, module = NOTIF
       {(status || type) && <LinkButton href={notificationsHref({}, module)} variant="text">Clear</LinkButton>}
     </form>
     {!result.ok ? <div className="uss-member-panel" role="alert"><h2>NOTIFICATIONS UNAVAILABLE.</h2><p>{notificationMessage(result.code)}</p><LinkButton href={notificationsHref({}, module)} variant="secondary">Reset</LinkButton></div>
-      : result.data.items.length === 0 ? <EmptyState title="No notifications in this view." description={status || type ? "Change or clear the filters." : "RSVP emails appear here as soon as a registration changes."} />
+      : result.data.items.length === 0 ? <EmptyState title="No notifications in this view." description={status || type ? "Change or clear the filters." : "Welcome and event emails appear here when they are ready to send."} />
       : <ul className="uss-ops-list" aria-label="Notifications">
         {result.data.items.map(n => <li key={n.id}><article>
           <div>

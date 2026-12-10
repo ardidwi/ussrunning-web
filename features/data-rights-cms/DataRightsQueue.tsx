@@ -1,6 +1,7 @@
 import { Badge, Button, FieldLabel, LinkButton, Select } from "@/components/ui";
 import { formatWhen, STATUS_PRESENTATION } from "@/lib/data-rights/data-rights-presentation";
 import { DELETION_STATUSES, type DataRightsResult, type DeletionQueuePage, type DeletionStatus } from "@/lib/data-rights/data-rights-types";
+import { STATUS_LABELS } from "@/features/members-cms/model";
 import { DeletionRequestActions, type QueueAdapters } from "./DeletionRequestActions";
 
 const SUMMARY_LABELS: Record<string, string> = {
@@ -22,7 +23,7 @@ export function DataRightsQueue({ result, status, cursor, adapters }: {
     <section className="uss-member-panel" aria-labelledby="data-rights-heading">
       <header className="uss-member-intro">
         <p className="uss-member-kicker">USS CMS / DATA RIGHTS</p>
-        <h1 id="data-rights-heading">DELETION REQUESTS.</h1>
+        <h1 id="data-rights-heading">Data requests</h1>
         <p>Review requests to delete member accounts. Give a reason when you approve or decline a request. Another Super Admin must review your own request.</p>
       </header>
       <form action="/admin" method="get" className="uss-data-rights-filter">
@@ -55,7 +56,7 @@ export function DataRightsQueue({ result, status, cursor, adapters }: {
                   <Badge tone={p.tone}>{p.label}</Badge>
                 </div>
                 <dl className="uss-data-rights-facts">
-                  <div><dt>Account</dt><dd>{item.subject.email} ({item.subject.accountStatus.replaceAll("_", " ")})</dd></div>
+                  <div><dt>Account</dt><dd>{item.subject.email} ({STATUS_LABELS[item.subject.accountStatus]})</dd></div>
                   <div><dt>Requested</dt><dd>{formatWhen(item.requestedAt)}</dd></div>
                   {item.reason && <div><dt>Member reason</dt><dd>{item.reason}</dd></div>}
                   {item.decidedAt && <div><dt>Reviewed</dt><dd>{formatWhen(item.decidedAt)} by {item.decidedBy?.displayName || "super admin"}</dd></div>}
