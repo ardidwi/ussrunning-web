@@ -191,10 +191,14 @@ test("overview returns real counts for staff, hides metrics without permission",
   for (const status of ["pending_verification", "active", "suspended", "deactivated"]) assert.equal(overview.membersByStatus.value[status], totals[status] ?? 0);
   assert.deepEqual(overview.upcomingEvents, { state: "ok", value: 1 });
   assert.equal(overview.avatarQueue.state, "ok");
+  assert.equal(overview.avatarQueue.value, await queue.countAvatarReviewQueue(), "overview and Photo review use one rule");
+  const complete = (await query("SELECT count(*)::int n FROM uss.accounts a WHERE a.status='active' AND cardinality(uss.member_profile_missing(a.id))=0"))[0].n;
+  assert.deepEqual(overview.activeProfileComplete, { state: "ok", value: complete });
+  assert.ok(complete < overview.membersByStatus.value.active, "fixture has active accounts with incomplete profiles");
   assert.deepEqual(overview.failedNotifications, { state: "ok", value: 0 });
   as(await account("member"));
   const hidden = Object.values(await readAdminOverview()).map(m => m.state);
-  assert.equal(hidden.length, 7);
+  assert.equal(hidden.length, 8);
   assert.ok(hidden.every(state => state === "hidden"));
   as(null);
   await assert.rejects(readAdminOverview(), code("UNAUTHENTICATED"));

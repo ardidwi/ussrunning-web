@@ -18,7 +18,7 @@ for (const [width, height] of [[1440, 900], [390, 844]] as const) {
     await expect(page.getByRole("heading", { name: "Content", exact: true })).toBeVisible();
     await expect(page.getByRole("heading", { name: "Operations", exact: true })).toHaveCount(0);
     await expect(page.getByRole("heading", { name: /Governance/ })).toHaveCount(0);
-    const numbers = page.getByRole("term").filter({ hasText: /Active members|Pending verification|Upcoming events|Check-ins \(30 days\)/ });
+    const numbers = page.getByRole("term").filter({ hasText: /Active accounts|Pending verification|Upcoming events|Check-ins \(30 days\)/ });
     await expect(numbers).toHaveCount(4);
     const styles = await page.locator(".uss-stat-number").first().evaluate(el => {
       const css = getComputedStyle(el);

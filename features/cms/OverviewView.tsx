@@ -7,6 +7,11 @@ import { checkInHref } from "@/features/check-in/model";
 import { cmsModuleHref } from "./navigation";
 import { controlRoomGreeting, CREATE_EVENT_LINK, overviewAttention } from "./overview-model";
 
+/** Active accounts include members still finishing their profile (phone, emergency contact, photo). */
+function activeNote(complete: OverviewMetric<number> | undefined) {
+  return complete?.state === "ok" ? `${complete.value.toLocaleString("en-US")} with a complete profile` : "Accounts that can sign in";
+}
+
 function KeyNumber({ title, metric, note }: {
   title: string; metric: OverviewMetric<number>; note: string;
 }) {
@@ -155,7 +160,7 @@ export function OverviewView({ overview, attention = overviewAttention(overview)
       <NeedsAttention attention={attention} />
       <dl className="uss-control-room-stats" aria-label="Key numbers">
         <PermissionGate permission="members.read">
-          <KeyNumber title="Active members" metric={members.state === "ok" ? { state: "ok", value: members.value.active } : members} note="Active memberships" />
+          <KeyNumber title="Active accounts" metric={members.state === "ok" ? { state: "ok", value: members.value.active } : members} note={activeNote(overview?.activeProfileComplete)} />
           <KeyNumber title="Pending verification" metric={members.state === "ok" ? { state: "ok", value: members.value.pending_verification } : members} note="Awaiting email verification" />
         </PermissionGate>
         <PermissionGate permission="events.manage">

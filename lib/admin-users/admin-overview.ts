@@ -10,6 +10,8 @@ import { logEvent } from '@/lib/observability/logger';
 export type OverviewMetric<T> = { state: 'ok'; value: T } | { state: 'unavailable' } | { state: 'hidden' };
 export interface AdminOverview {
     membersByStatus: OverviewMetric<Record<AccountStatus, number>>;
+    /** Active accounts whose member profile is complete (uss.member_profile_missing is empty). */
+    activeProfileComplete?: OverviewMetric<number>;
     upcomingEvents: OverviewMetric<number>;
     avatarQueue: OverviewMetric<number>;
     failedNotifications: OverviewMetric<number>;
@@ -47,7 +49,7 @@ async function scalar(actor: string, permission: Permission, from: string): Prom
 /** Bounded aggregate reads only; no PII. Each metric fails independently. */
 export async function readAdminOverview(): Promise<AdminOverview> {
     const { account, roles } = await getAuthorization(), actor = account.id;
-    const [membersByStatus, upcomingEvents, avatarQueue, failedNotifications, eventOperations, attendance, openDataRequests] = await Promise.all([
+    const [membersByStatus, upcomingEvents, avatarQueue, failedNotifications, eventOperations, attendance, openDataRequests, activeProfileComplete] = await Promise.all([
         metric(roles, 'members.read', async () => {
             const rows = await query<{ authorized: boolean; status: AccountStatus | null; total: number }>(`WITH authority AS (${authority})
  SELECT EXISTS(SELECT 1 FROM authority) authorized, s.status, s.total FROM (SELECT 1) one
@@ -59,9 +61,8 @@ export async function readAdminOverview(): Promise<AdminOverview> {
         }),
         metric(roles, 'events.manage', () => scalar(actor, 'events.manage',
             `FROM uss.events WHERE starts_at>=now() AND status IN ('published','registration_open','registration_closed')`)),
-        metric(roles, 'members.photo.review', () => scalar(actor, 'members.photo.review',
-            `FROM uss.member_profiles p JOIN uss.media_assets m ON m.id=p.avatar_media_id AND m.uploaded_by=p.account_id AND m.purpose='member_avatar' AND m.status='active'
- WHERE p.avatar_media_id IS NOT NULL AND p.avatar_reviewed_at IS NULL AND p.avatar_status IN ('approved','pending_review')`)),
+        // Same rule as the Photo review queue (one source, so the two counts cannot drift).
+        metric(roles, 'members.photo.review', () => scalar(actor, 'members.photo.review', pendingAvatarSql)),
         metric(roles, 'events.manage', () => scalar(actor, 'events.manage',
             `FROM uss.notification_deliveries WHERE status IN ('failed','bounced') AND cancelled_at IS NULL`)),
         metric(roles, 'events.manage', async () => {
@@ -93,6 +94,8 @@ export async function readAdminOverview(): Promise<AdminOverview> {
         }),
         metric(roles, 'users.manage', () => scalar(actor, 'users.manage',
             `FROM uss.data_deletion_requests WHERE status IN ('pending','approved')`)),
+        metric(roles, 'members.read', () => scalar(actor, 'members.read',
+            `FROM uss.accounts a WHERE a.status='active' AND cardinality(uss.member_profile_missing(a.id))=0`)),
     ]);
-    return { membersByStatus, upcomingEvents, avatarQueue, failedNotifications, eventOperations, attendance, openDataRequests };
+    return { membersByStatus, upcomingEvents, avatarQueue, failedNotifications, eventOperations, attendance, openDataRequests, activeProfileComplete };
 }
