@@ -58,12 +58,12 @@ export default function ScannerScreen({
     >("idle"),
     [result, setResult] = useState<ScannerResult | null>(null),
     [value, setValue] = useState(""),
-    [wait, setWait] = useState(0);
+    [wait, setWait] = useState(0),
+    // The last scanned Member Card / USS ID, kept only until "Scan next" (walk-in confirm and Check status).
+    [lastScan, setLastScan] = useState("");
   const lock = useRef(scanLatch()),
     mounted = useRef(true),
     resultRef = useRef<HTMLDivElement>(null),
-    // The last scanned Member Card / USS ID, kept only until "Scan next" so staff can confirm a walk-in.
-    lastScan = useRef(""),
     inputRef = useRef<HTMLInputElement>(null);
   useEffect(() => {
     mounted.current = true;
@@ -82,19 +82,19 @@ export default function ScannerScreen({
   async function scan(payload: string) {
     if (!context.ok || phase !== "idle" || !lock.current.take()) return;
     setValue("");
-    lastScan.current = payload.trim();
+    setLastScan(payload.trim());
     await submit(() => scanShape(payload) ? adapter.scan(eventId, payload.trim()) : null);
   }
   /** Staff confirmed the walk-in; the server re-checks the setting, capacity and window before adding anyone. */
   async function addWalkIn() {
     const walkIn = adapter.walkIn;
-    if (!walkIn || !lastScan.current || phase !== "result") return;
-    await submit(() => walkIn(eventId, lastScan.current));
+    if (!walkIn || !lastScan || phase !== "result") return;
+    await submit(() => walkIn(eventId, lastScan));
   }
   /** Unknown outcome: ask the server again with the same card before anything else. Never adds a walk-in. */
   async function checkStatus() {
-    if (!lastScan.current || phase !== "result") return;
-    await submit(() => adapter.scan(eventId, lastScan.current));
+    if (!lastScan || phase !== "result") return;
+    await submit(() => adapter.scan(eventId, lastScan));
   }
   async function submit(run: () => Promise<ScannerResult> | null) {
     setPhase("submitting");
@@ -219,7 +219,7 @@ export default function ScannerScreen({
               <Button onClick={() => void addWalkIn()}>Add as walk-in</Button>
             </>
           )}
-          {!result.ok && uncertainScan(result.code) && lastScan.current && (
+          {!result.ok && uncertainScan(result.code) && lastScan && (
             <Button disabled={wait > 0} onClick={() => void checkStatus()}>Check status</Button>
           )}
           {wait > 0 && <p>You can scan again in {wait} seconds.</p>}
@@ -236,7 +236,7 @@ export default function ScannerScreen({
             <Button
               disabled={wait > 0}
               onClick={() => {
-                lastScan.current = "";
+                setLastScan("");
                 setResult(null);
                 setPhase("idle");
                 lock.current.release();

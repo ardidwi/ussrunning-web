@@ -40,4 +40,3 @@ BEGIN
  ON CONFLICT(idempotency_key) DO NOTHING;
  RETURN NEW;
 END;$$;
-
