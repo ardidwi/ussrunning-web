@@ -26,7 +26,7 @@ const benefits = [
   [
     "03",
     "REMEMBER",
-    "Keep your run pass, check-ins and joined sessions together as your USS history grows.",
+    "Keep your check-ins and joined runs together with your Member Card as your USS history grows.",
   ],
 ];
 
@@ -40,7 +40,7 @@ const steps = [
   [
     "03",
     "RSVP & SHOW UP",
-    "Reserve a place when registration is open and bring your run pass.",
+    "Reserve a place when registration is open, then show your Member Card at check-in.",
   ],
   [
     "04",
@@ -66,8 +66,8 @@ export default function MembershipPage() {
         description={
           <>
             USS membership is not a subscription. It is your free community ID
-            for joining runs, keeping your run pass and staying connected to
-            what we build in Jakarta.
+            for joining runs, showing your Member Card at check-in and staying
+            connected to what we build in Jakarta.
           </>
         }
       >
