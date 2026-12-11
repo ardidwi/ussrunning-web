@@ -28,6 +28,7 @@ const sql={query:(text,params=[])=>({text,params}),transaction:async (statements
 const modules=new Map();function load(file){file=resolve(file);if(modules.has(file))return modules.get(file).exports;const m={exports:{}};modules.set(file,m);const code=ts.transpileModule(readFileSync(file,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;const req=s=>{if(s==='server-only')return{};if(s==='@/lib/db')return{query,getSql:()=>sql};if(s==='./account-provisioning')return{getCurrentAccount:async()=>actors.getStore()??current};if(s.startsWith('@/'))return load(resolve(s.slice(2)+'.ts'));if(s.startsWith('.'))return load(resolve(dirname(file),s+'.ts'));return require(s);};vm.runInThisContext('(function(require,module,exports){'+code+'\n})',{filename:file})(req,m,m.exports);return m.exports;}
 const scanApi=load('lib/checkin/check-in-actions.ts');
 const crewApi=load('lib/checkin/event-crew-actions.ts');
+const correctionApi=load('lib/checkin/attendance-correction-actions.ts');
 const api=load('lib/passes/pass-actions.ts'),svc=load('lib/passes/pass-service.ts'),tokens=load('lib/passes/pass-token.ts'),registrations=load('lib/registrations/registration-actions.ts');
 const migrations=await loadMigrations(new URL('../database/migrations/',import.meta.url));
 const adapter={query,transaction:s=>pg.transaction(async tx=>{for(const q of s)await tx.query(q.text,q.params);})};
@@ -400,4 +401,35 @@ test('036: admin scan of a voided check-in reports a correction, re-admits nobod
  assert.deepEqual(status.ok && status.attendance,{state:'corrected'});
  const rows=await query('SELECT voided_at IS NOT NULL voided FROM uss.check_ins WHERE registration_id=$1',[f.r.id]);
  assert.deepEqual(rows.map(r=>r.voided),[true]);
+});
+
+test('036 step 3: only super admins correct attendance; void, restore and paper entry are audited and readable', async () => {
+ const f=await cardFixture();
+ const root=await member('active','super_admin');
+ // An admin with events.manage but not super admin cannot read or write corrections.
+ current=f.staff;
+ assert.equal((await actors.run(f.staff, () => correctionApi.readAttendanceCorrections({eventId:f.e.id}))).code,'FORBIDDEN');
+ const base={eventId:f.e.id,registrationId:f.r.id,reason:'offline - recorded manually by crew',attendedAt:null};
+ assert.equal((await actors.run(f.staff, () => correctionApi.saveAttendanceCorrection({...base,operation:'attend'}))).code,'CORRECTION_FORBIDDEN');
+ current=root;
+ await actors.run(root, async () => {
+  assert.equal(await correctionApi.canCorrectAttendance(),true);
+  assert.equal((await correctionApi.saveAttendanceCorrection({...base,operation:'attend',extra:1})).code,'CORRECTION_INVALID');
+  const future=new Date(Date.now()+3600e3).toISOString();
+  assert.equal((await correctionApi.saveAttendanceCorrection({...base,operation:'attend',attendedAt:future})).code,'CORRECTION_TIME_OUTSIDE_WINDOW');
+  const reported=new Date(Date.now()-20*60e3).toISOString();
+  assert.equal((await correctionApi.saveAttendanceCorrection({...base,operation:'attend',attendedAt:reported})).ok,true);
+  let view=(await correctionApi.readAttendanceCorrections({eventId:f.e.id,value:f.card})).data;
+  assert.deepEqual([view.participant.state,view.participant.timeSource,Date.parse(view.participant.checkedInAt)],['attended','reported',Date.parse(reported)]);
+  assert.equal((await correctionApi.saveAttendanceCorrection({...base,operation:'void',reason:'Wrong member scanned'})).ok,true);
+  assert.equal((await correctionApi.readAttendanceCorrections({eventId:f.e.id,value:f.card})).data.participant.state,'corrected');
+  assert.equal((await correctionApi.saveAttendanceCorrection({...base,operation:'attend',reason:'Restored after review'})).ok,true);
+  view=(await correctionApi.readAttendanceCorrections({eventId:f.e.id,value:f.card})).data;
+  assert.equal(view.participant.state,'attended');
+  assert.deepEqual(view.history.map(h=>[h.operation,h.attendedBefore,h.attendedAfter]),[['attend',false,true],['void',true,false],['attend',false,true]]);
+  assert.ok(view.history.every(h=>h.reason && h.actorMemberId && h.memberId));
+  assert.equal((await correctionApi.readAttendanceCorrections({eventId:f.e.id,value:'USS-999999999'})).code,'NOT_REGISTERED_FOR_EVENT');
+ });
+ const audits=await query("SELECT count(*)::int n FROM uss.audit_logs WHERE action='check_in.corrected' AND change_summary->>'registrationId'=$1",[f.r.id]);
+ assert.equal(audits[0].n,3);
 });

@@ -6,7 +6,9 @@ import { join } from "node:path";
 import test from "node:test";
 
 const files = dir => readdirSync(dir).flatMap(n => { const p = join(dir, n); return statSync(p).isDirectory() ? files(p) : /\.(ts|tsx)$/.test(n) ? [p] : []; });
-const SCANNER_PATH = new Set(["lib/checkin/check-in-repository.ts", "lib/checkin/event-crew-repository.ts", "lib/system-health/checks/platform.ts"].map(p => join(...p.split("/"))));
+const SCANNER_PATH = new Set(["lib/checkin/check-in-repository.ts", "lib/checkin/event-crew-repository.ts", "lib/system-health/checks/platform.ts",
+  // The corrections screen must see voided rows to show them as "corrected"; it never counts them as attended.
+  "lib/checkin/attendance-correction-actions.ts"].map(p => join(...p.split("/"))));
 // One SQL statement fragment per check_ins reference: up to the next statement boundary.
 const reads = [];
 for (const f of [...files("lib"), ...files("features"), ...files("app")]) {

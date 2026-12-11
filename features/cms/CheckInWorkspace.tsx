@@ -1,4 +1,6 @@
 import ScannerScreen from "@/features/check-in/components/ScannerScreen";
+import { AttendanceCorrections } from "@/features/check-in/components/AttendanceCorrections";
+import { canCorrectAttendance } from "@/lib/checkin/attendance-correction-actions";
 import { readScannerContext, readScannerEvents } from "@/features/check-in/api/actions";
 import { checkInHref } from "@/features/check-in/model";
 import { ServiceFeedback } from "@/features/shared/ServiceFeedback";
@@ -9,7 +11,17 @@ import { text, type Query } from "@/features/history/query";
 /** D2.10: event check-in inside /admin. Authority stays events.manage, enforced by the event and check-in services. */
 export async function CheckInWorkspace({ query }: { query: Query }) {
   const eventId = text(query, "event");
-  if (eventId) return <ScannerScreen key={eventId} eventId={eventId} initial={await readScannerContext(eventId)} />;
+  if (eventId && text(query, "corrections") === "1")
+    return <AttendanceCorrections eventId={eventId} value={text(query, "member")} />;
+  if (eventId) {
+    const [initial, corrections] = await Promise.all([readScannerContext(eventId), canCorrectAttendance()]);
+    return (
+      <>
+        <ScannerScreen key={eventId} eventId={eventId} initial={initial} />
+        {corrections && <LinkButton variant="text" href={`${checkInHref(eventId)}&corrections=1`}>Attendance corrections (super admin)</LinkButton>}
+      </>
+    );
+  }
   const cursor = text(query, "cursor");
   const result = await readScannerEvents(cursor || null);
   if (!result.ok) return <ServiceFeedback code={result.code} returnTo={checkInHref()} />;
