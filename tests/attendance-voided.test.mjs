@@ -31,8 +31,8 @@ test("the member's own data export keeps a voided check-in, marked as corrected"
   const src = readFileSync("lib/data-rights/data-rights-repository.ts", "utf8");
   assert.match(src, /'status', CASE WHEN c\.voided_at IS NULL THEN 'attended' ELSE 'corrected_not_attended' END/);
 });
-test("health checks expect 036 and its guarded routines", () => {
-  assert.match(readFileSync("lib/system-health/checks/platform.ts", "utf8"), /REPO_LATEST_MIGRATION = "036"/);
+test("health checks include 036 and its guarded routines", () => {
+  assert.match(readFileSync("lib/system-health/checks/platform.ts", "utf8"), /REPO_LATEST_MIGRATION = "03[6-9]"/);
   const priv = readFileSync("lib/system-health/runtime-privileges.mjs", "utf8");
   assert.match(priv, /uss\.correct_attendance\(uuid,uuid,uuid,text,text,timestamptz\)/);
   assert.match(priv, /uss\.purge_event_crew_history\(boolean,text\)/);

@@ -49,6 +49,11 @@ GRANT EXECUTE ON FUNCTION uss.manage_event_crew_assignment(uuid,uuid,uuid,text,i
 REVOKE INSERT, UPDATE ON uss.check_in_corrections FROM :"app_role";
 GRANT EXECUTE ON FUNCTION uss.correct_attendance(uuid,uuid,uuid,text,text,timestamptz) TO :"app_role";
 GRANT EXECUTE ON FUNCTION uss.purge_event_crew_history(boolean,text) TO :"app_role";
+-- 037: session cutoffs are read-only to the app; the idle clock is not readable at all. Writes go through the guarded routines.
+REVOKE INSERT, UPDATE ON uss.account_session_epochs FROM :"app_role";
+REVOKE SELECT, INSERT, UPDATE ON uss.admin_session_activity FROM :"app_role";
+GRANT EXECUTE ON FUNCTION uss.revoke_account_sessions(uuid) TO :"app_role";
+GRANT EXECUTE ON FUNCTION uss.touch_admin_session(uuid,timestamptz) TO :"app_role";
 
 -- Member Identity: issuance by account provisioning. The bootstrap function remains owner-only.
 GRANT USAGE ON SEQUENCE uss.member_number_sequence TO :"app_role";

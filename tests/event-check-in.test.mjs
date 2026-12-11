@@ -360,7 +360,7 @@ test("036 upgrades 035 additively: existing attendance stays attended and unvoid
     const [event] = await q("INSERT INTO uss.events(slug,title,starts_at) VALUES('isolated-036-run','Synthetic 036 run',now()) RETURNING id");
     const [registration] = await q("INSERT INTO uss.event_registrations(event_id,account_id,status) VALUES($1,$2,'confirmed') RETURNING id", [event.id, account.id]);
     const [previous] = await q("INSERT INTO uss.check_ins(event_id,registration_id,checked_in_by) VALUES($1,$2,$3) RETURNING id,checked_in_at", [event.id, registration.id, account.id]);
-    assert.deepEqual((await migrate(runner, migrations)).executed, ["036_attendance_corrections_crew_retention.sql"]);
+    assert.deepEqual((await migrate(runner, migrations.filter(m => m.version <= "036"))).executed, ["036_attendance_corrections_crew_retention.sql"]);
     const [row] = await q("SELECT checked_in_at,voided_at,voided_by,void_correction_id FROM uss.check_ins WHERE id=$1", [previous.id]);
     assert.equal(+row.checked_in_at, +previous.checked_in_at);
     assert.deepEqual([row.voided_at, row.voided_by, row.void_correction_id], [null, null, null]);

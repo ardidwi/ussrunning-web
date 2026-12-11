@@ -33,7 +33,7 @@ before(async () => {
 after(async () => { await pg.close(); });
 test('fresh migrations create all foundation tables and the expected role seeds', async () => {
   const rows = await query("SELECT tablename FROM pg_tables WHERE schemaname='uss'");
-  assert.equal(rows.length,40); // Prior tables plus event_crew_assignments (035) and check_in_corrections (036).
+  assert.equal(rows.length,42); // Prior tables plus event_crew_assignments (035), check_in_corrections (036), account_session_epochs and admin_session_activity (037).
   for (const table of ['galleries','gallery_revisions','newsletter_subscriptions','media_upload_intents','story_bylines','data_deletion_requests','data_erasure_objects','rate_limit_counters','event_crew_assignments']) assert.ok(rows.some(r=>r.tablename===table));
   assert.deepEqual((await query('SELECT code FROM uss.roles ORDER BY code')).map(r=>r.code),['admin','event_crew','member','super_admin']);
   assert.equal((await query('SELECT * FROM public.legacy_sentinel'))[0].id,1);
