@@ -9,6 +9,7 @@ export const TYPE_LABELS: Record<NotificationType, string> = {
   registration_cancelled: "Registration cancelled",
   event_pass_available: "Event pass available",
   member_welcome: "Welcome to the crew",
+  member_photo_rejected: "Photo needs update",
 };
 
 export function notificationsHref(values: Record<string, string> = {}, module: string = NOTIFICATIONS_MODULE) {

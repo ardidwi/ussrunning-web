@@ -97,6 +97,34 @@ export function welcomeEmail(payload: Record<string, unknown>, origin: string, c
   });
 }
 
+/**
+ * 034 (owner-approved 2026-12-11): "Please upload a new photo", once per rejected photo. Code-owned text, not
+ * CMS-editable. The asset id in the payload is only for the send-time supersede check and is never rendered.
+ */
+export function photoRejectedEmail(payload: Record<string, unknown>, origin: string, footer: EmailFooter): EmailContent {
+  const { displayName, reason, assetId } = payload;
+  if (Object.keys(payload).some(key => !["displayName", "reason", "assetId"].includes(key)) ||
+    typeof assetId !== "string" || !/^[0-9a-f-]{36}$/.test(assetId) ||
+    (displayName !== null && displayName !== undefined && (typeof displayName !== "string" || displayName.length > 160)) ||
+    (reason !== null && reason !== undefined && (typeof reason !== "string" || reason.length > 280))) {
+    throw new NotificationError("NOTIFICATION_INVALID_TEMPLATE");
+  }
+  const name = typeof displayName === "string" ? (displayName.trim().split(/\s+/)[0] ?? "").slice(0, 60) : "";
+  const why = typeof reason === "string" ? reason.trim().replace(/[\s.!?]+$/, "") : "";
+  return brandedEmail({
+    origin,
+    subject: "Please upload a new photo",
+    preheader: "Please upload a clear, recent photo of your face.",
+    category: "MEMBERSHIP",
+    label: "01 / PHOTO",
+    headline: "PLEASE UPLOAD A NEW PHOTO.",
+    introduction: "Hi " + (name || "runner") + ", we couldn’t use your USS Running profile photo" + (why ? ": " + why : "") + ".",
+    story: "Please upload a clear, recent photo of your face in My USS → Profile. Until then your Member Card and new run registrations are paused.",
+    primary: { label: "Upload a new photo", href: new URL("/dashboard/onboarding", origin).href },
+    footer,
+  });
+}
+
 export function brandedEventEmail(
   type: EventNotificationType,
   payload: OperationalPayload,

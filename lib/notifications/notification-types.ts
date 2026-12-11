@@ -1,6 +1,8 @@
-export const NOTIFICATION_TYPES = ['registration_confirmed', 'registration_waitlisted', 'registration_cancelled', 'event_pass_available', 'member_welcome'] as const;
+export const NOTIFICATION_TYPES = ['registration_confirmed', 'registration_waitlisted', 'registration_cancelled', 'event_pass_available', 'member_welcome', 'member_photo_rejected'] as const;
 export type NotificationType = typeof NOTIFICATION_TYPES[number];
-export type EventNotificationType = Exclude<NotificationType, "member_welcome">;
+/** Account-scoped emails: no event, registration or pass; sent only by the protected job. */
+export type MemberNotificationType = "member_welcome" | "member_photo_rejected";
+export type EventNotificationType = Exclude<NotificationType, MemberNotificationType>;
 export type NotificationStatus = 'pending' | 'sending' | 'sent' | 'failed' | 'cancelled';
 export interface OperationalPayload {
     eventName: string;
