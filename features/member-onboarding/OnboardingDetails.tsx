@@ -22,7 +22,7 @@ type DetailsErrors = Partial<Record<DetailsField, string>>;
 const fieldMessages: Record<DetailsField, string> = {
   fullName: "Enter your full name using at least two characters.",
   phone: "Enter a mobile number with 7 to 15 digits.",
-  emergencyContactName: "Enter your emergency contactâ€™s name using at least two characters.",
+  emergencyContactName: "Enter your emergency contact’s name using at least two characters.",
   emergencyContactPhone: "Enter an emergency contact number with 7 to 15 digits.",
 };
 

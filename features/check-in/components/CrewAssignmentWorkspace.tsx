@@ -3,7 +3,9 @@ import { getMemberDirectoryEntry } from "@/lib/admin-users/user-actions";
 import { readEventCrewAssignment } from "@/lib/checkin/event-crew-actions";
 import { text, type Query } from "@/features/history/query";
 import { eventDate } from "@/features/event-registration/model";
-import { readScannerContext, readScannerEvents } from "../api/actions";
+import { getManagedEventDetail } from "@/lib/events/event-actions";
+import { readScannerEvents } from "../api/actions";
+import { crewExpiryDefault } from "../crew-expiry";
 import { CrewAssignmentForm } from "./CrewAssignmentForm";
 
 export async function CrewAssignmentWorkspace({ query }: { query: Query }) {
@@ -16,16 +18,17 @@ export async function CrewAssignmentWorkspace({ query }: { query: Query }) {
     return <EmptyState title="Crew account unavailable" action={<LinkButton href="/admin?module=roles">Roles &amp; access</LinkButton>} />;
 
   if (eventId) {
-    const [run, assignment] = await Promise.all([readScannerContext(eventId), readEventCrewAssignment(accountId, eventId)]);
+    const [run, assignment] = await Promise.all([getManagedEventDetail(eventId), readEventCrewAssignment(accountId, eventId)]);
     if (!run.ok || !assignment.ok)
       return <EmptyState title="Run assignment unavailable" action={<LinkButton href={href}>Choose a run</LinkButton>} />;
     return (
       <section className="uss-member-panel">
         <h1>Event Crew assignment</h1>
-        <p>{member.data.member.memberId} Â· {run.data.title}</p>
+        <p>{member.data.member.memberId} · {run.data.title}</p>
         <p>{eventDate(run.data.startsAt, run.data.timezone)}</p>
         <CrewAssignmentForm key={`${accountId}:${eventId}:${assignment.data.version}`}
-          accountId={accountId} eventId={eventId} assignment={assignment.data} />
+          accountId={accountId} eventId={eventId} assignment={assignment.data}
+          defaultExpiry={crewExpiryDefault(run.data.checkinClosesAt, run.data.endsAt)} />
         <LinkButton href={href} variant="text">Choose another run</LinkButton>
       </section>
     );

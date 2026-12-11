@@ -1,9 +1,10 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button, Field, Input, Textarea } from "@/components/ui";
 import { saveEventCrewAssignment } from "@/lib/checkin/event-crew-actions";
+import { localInputValue } from "../crew-expiry";
 
 const errors: Record<string, string> = {
   CREW_ASSIGNMENT_CONFLICT: "The assignment changed. Refresh it before trying again.",
@@ -13,8 +14,8 @@ const errors: Record<string, string> = {
   CREW_ASSIGNMENT_FORBIDDEN: "You cannot change this assignment.",
 };
 
-export function CrewAssignmentForm({ accountId, eventId, assignment }: {
-  accountId: string; eventId: string;
+export function CrewAssignmentForm({ accountId, eventId, assignment, defaultExpiry = null }: {
+  accountId: string; eventId: string; defaultExpiry?: string | null;
   assignment: { version: number; expiresAt: string | null; revokedAt: string | null; active: boolean };
 }) {
   const router = useRouter();
@@ -22,6 +23,11 @@ export function CrewAssignmentForm({ accountId, eventId, assignment }: {
   const [unconfirmed, setUnconfirmed] = useState(false);
   const [message, setMessage] = useState("");
   const lock = useRef(false);
+  const expiryRef = useRef<HTMLInputElement>(null);
+  // Pre-fill after mount so the value uses the browser's time zone (avoids a server/client mismatch).
+  useEffect(() => {
+    if (defaultExpiry && expiryRef.current && !expiryRef.current.value) expiryRef.current.value = localInputValue(defaultExpiry);
+  }, [defaultExpiry]);
   const operation = assignment.active ? "revoke" : "grant";
 
   return (
@@ -62,13 +68,17 @@ export function CrewAssignmentForm({ accountId, eventId, assignment }: {
       <p>{assignment.active && assignment.expiresAt ? `Assigned until ${new Date(assignment.expiresAt).toISOString()}`
         : assignment.revokedAt ? "Assignment revoked." : assignment.version ? "Assignment expired." : "No assignment."}</p>
       {operation === "grant" && (
-        <Field id="crew-expiry" label="Access expires (your local time)">
-          <Input id="crew-expiry" name="expiry" type="datetime-local" required />
+        <Field id="crew-expiry" label="Access expires (your local time)"
+          hint={defaultExpiry ? "Suggested: 3 hours after check-in closes. You can change it." : "Choose when this crew member's access ends."}>
+          <Input ref={expiryRef} id="crew-expiry" name="expiry" type="datetime-local" required />
         </Field>
       )}
       <Field id="crew-reason" label={operation === "grant" ? "Reason for access" : "Reason for revocation"}>
         <Textarea id="crew-reason" name="reason" required minLength={5} maxLength={500} />
       </Field>
+      {operation === "grant" && (
+        <p className="uss-crew-account-note">Assign each crew member on their own personal USS account. Never share a login: every check-in is recorded under the account that made it.</p>
+      )}
       {message && <p role="status">{message}</p>}
       {unconfirmed
         ? <Button type="button" variant="secondary" onClick={() => window.location.reload()}>Refresh assignment</Button>
