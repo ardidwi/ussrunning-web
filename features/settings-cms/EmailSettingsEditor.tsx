@@ -1,4 +1,5 @@
 "use client";
+import { redirectForReauth } from "@/lib/auth/reauth-redirect";
 
 import { useState, useTransition } from "react";
 import { Button, Field, Input, Select, Textarea } from "@/components/ui";
@@ -101,7 +102,7 @@ function TemplateEditor({ initial, defaults, adapters }: { initial: Template; de
             setCopy(result.copy);
             setServerIssues({});
             setNotice({ tone: "success", text: `Published version ${result.version}. New emails use this copy; emails already queued keep theirs.` });
-          } else {
+          } else if (!redirectForReauth(result.code)) {
             setServerIssues(result.issues ?? {});
             setNotice({ tone: "error", text: RESULT_MESSAGES[result.code] ?? RESULT_MESSAGES.SETTINGS_UNAVAILABLE });
           }

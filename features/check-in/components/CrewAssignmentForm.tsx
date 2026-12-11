@@ -1,4 +1,5 @@
 "use client";
+import { redirectForReauth } from "@/lib/auth/reauth-redirect";
 
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -54,7 +55,7 @@ export function CrewAssignmentForm({ accountId, eventId, assignment, defaultExpi
           setMessage("Assignment saved. Refreshing…");
           router.refresh();
         } else {
-          setMessage(errors[result.code] ?? "The assignment could not be changed.");
+          if (!redirectForReauth(result.code)) setMessage(errors[result.code] ?? "The assignment could not be changed.");
           if (result.code === "CREW_ASSIGNMENT_CONFLICT" || result.code === "SERVER_ERROR") setUnconfirmed(true);
         }
       } catch {

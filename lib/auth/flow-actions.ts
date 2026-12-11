@@ -9,6 +9,7 @@ import { currentRequestContext } from "@/lib/observability/request-context";
 import { query } from "@/lib/db";
 import { requireActiveAccount } from "./guards";
 import { AccountError } from "./errors";
+import { requireRecentSignIn } from "@/lib/authz/reauth";
 /** Sanitized failure codes only: never the email, password, token or a provider message. */
 const quietFailures = new Set(["VALIDATION_ERROR"]);
 export async function runAuthOperation(operation: AuthOperation, input: FormData, returnTo?: string): Promise<AuthResult> {
@@ -43,6 +44,7 @@ export async function signOutEverywhere(): Promise<{ ok: false; code: string }> 
   let accountId: string;
   try {
     accountId = (await requireActiveAccount()).id;
+    await requireRecentSignIn();
   } catch (error) {
     return { ok: false, code: error instanceof AccountError ? error.code : "SERVER_ERROR" };
   }

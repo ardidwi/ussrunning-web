@@ -1,5 +1,6 @@
 export const authMessages = {
   UNAUTHENTICATED: "Your session has expired. Sign in again to continue.",
+  REAUTH_REQUIRED: "Please sign in again to confirm it's you, then repeat this action.",
   INVALID_CREDENTIALS:
     "We couldn't sign you in. Check your email and password and try again.",
   ACCOUNT_NOT_PROVISIONED:

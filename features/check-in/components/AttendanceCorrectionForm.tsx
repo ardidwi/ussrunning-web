@@ -1,4 +1,5 @@
 "use client";
+import { redirectForReauth } from "@/lib/auth/reauth-redirect";
 
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -48,7 +49,7 @@ export function AttendanceCorrectionForm({ eventId, registrationId, state, canRe
           attendedAt: local ? new Date(local).toISOString() : null,
         });
         if (result.ok) { setDone(true); setMessage("Correction saved and audited. Refreshing…"); router.refresh(); }
-        else setMessage(errors[result.code] ?? "The correction could not be saved. Refresh before trying again.");
+        else if (!redirectForReauth(result.code)) setMessage(errors[result.code] ?? "The correction could not be saved. Refresh before trying again.");
       } catch {
         setDone(true);
         setMessage("The result is unconfirmed. Refresh to see the current attendance before trying again.");

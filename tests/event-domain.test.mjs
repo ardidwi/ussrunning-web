@@ -14,7 +14,7 @@ const query=async(text,params=[])=>{if(failDb)throw Error('secret database and P
 const sql={query:(text,params=[])=>({text,params}),transaction:(statements,options)=>{assert.equal(options.isolationLevel,'ReadCommitted');return pg.transaction(async tx=>{const rows=[];for(let i=0;i<statements.length;i++){if(i===4&&writeRace){await writeRace(tx);writeRace=null;}rows.push((await tx.query(statements[i].text,statements[i].params)).rows);}return rows;});}};
 const modules=new Map();
 function load(file){file=resolve(file);if(modules.has(file))return modules.get(file).exports;const module={exports:{}};modules.set(file,module);const code=ts.transpileModule(readFileSync(file,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
- const localRequire=s=>{if(s==='server-only')return{};if(s==='@/lib/db')return{query,getSql:()=>sql};if(s==='./account-provisioning')return{getCurrentAccount:async()=>current};if(s.startsWith('@/'))return load(resolve(s.slice(2)+'.ts'));if(s.startsWith('.'))return load(resolve(dirname(file),s+'.ts'));return require(s);};
+ const localRequire=s=>{if(s==='server-only')return{};if(s==='@/lib/auth/session')return{getSessionStartedAt:async()=>globalThis.__ussSessionStart===undefined?new Date().toISOString():globalThis.__ussSessionStart};if(s==='@/lib/db')return{query,getSql:()=>sql};if(s==='./account-provisioning')return{getCurrentAccount:async()=>current};if(s.startsWith('@/'))return load(resolve(s.slice(2)+'.ts'));if(s.startsWith('.'))return load(resolve(dirname(file),s+'.ts'));return require(s);};
  vm.runInThisContext('(function(require,module,exports){'+code+'\n})',{filename:file})(localRequire,module,module.exports);return module.exports;
 }
 const events=load('lib/events/event-actions.ts');
@@ -68,3 +68,14 @@ test('AUDIT-03: managers configure check-in (enabled + optional window) with aud
  const [log]=await query("SELECT change_summary FROM uss.audit_logs WHERE entity_id=$1 AND action='event.updated' ORDER BY created_at DESC LIMIT 1",[e.id]);assert.deepEqual(log.change_summary.changedFields.sort(),['checkinClosesAt','checkinEnabled','checkinOpensAt']);
  e=await change(e,'published');current=null;const p=await good(await events.getPublicEventDetail(e.slug));for(const k of ['checkinEnabled','checkinOpensAt','checkinClosesAt'])assert.equal(p[k],undefined,k);
  await principal('member');assert.equal((await update(e,{checkinEnabled:false})).code,'INSUFFICIENT_PERMISSION');});
+
+// 037 step 3: cancelling or archiving an event needs a recent sign-in; publishing does not.
+test('re-auth: cancel and archive need a sign-in from the last 10 minutes; other lifecycle changes do not',async()=>{
+ await principal();let e=await make();
+ try{
+  globalThis.__ussSessionStart=new Date(Date.now()-11*60e3).toISOString();
+  e=await change(e,'published');
+  for(const status of ['cancelled','archived'])assert.deepEqual(await events.changeEventLifecycle({id:e.id,expectedVersion:e.version,status}),{ok:false,code:'REAUTH_REQUIRED'},status);
+ }finally{globalThis.__ussSessionStart=undefined;}
+ e=await change(e,'cancelled');assert.equal(e.status,'cancelled');
+});

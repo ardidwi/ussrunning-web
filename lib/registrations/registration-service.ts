@@ -11,6 +11,7 @@ import { REGISTRATION_POLICY } from './registration-policy';
 import { csvDocument } from './participant-csv';
 import { hasPermission } from '@/lib/authz/permissions';
 import { maskEmail } from '@/lib/admin-users/email-mask';
+import { requireRecentSignIn } from "@/lib/authz/reauth";
 /** K-03/D2.3: participant emails are full only for users.manage (super_admin); other events.manage staff see a mask. */
 async function emailView() { const context = await requirePermission('events.manage'); const full = hasPermission(context.roles, 'users.manage'); return (email: string | null) => email == null ? null : full ? email : maskEmail(email); }
 function own({ accountId: _owner, ...dto }: ManagedRegistrationDTO): RegistrationDTO { return dto; }
@@ -60,7 +61,9 @@ export const PARTICIPANT_CSV_HEADER = ['member_id', 'name', 'email', 'registrati
 /** D2.5 bounded, permission-checked, audited CSV export. Cells are CSV-injection safe. */
 export async function exportEventParticipants(value: unknown): Promise<ParticipantExport> {
     return registrationOperation(async () => {
-        const a = await actor(true), v = participantExport(value), max = REGISTRATION_POLICY.maxExportRows, row = await exportParticipants(a.id, v.eventId, v.status, max);
+        const a = await actor(true);
+        await requireRecentSignIn();
+        const v = participantExport(value), max = REGISTRATION_POLICY.maxExportRows, row = await exportParticipants(a.id, v.eventId, v.status, max);
         permission(row);
         if (!row.found) throw new RegistrationError('REGISTRATION_NOT_AVAILABLE');
         const items = row.items.slice(0, max), email = await emailView();

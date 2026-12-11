@@ -4,6 +4,7 @@ import { RoleError, roleOperation } from './role-errors';
 import { roleMutation } from './role-validation';
 import * as repo from './role-repository';
 import { MANAGED_ELEVATED_ROLES, type RoleMutationResult, type RoleOperation, type RolePolicyDTO } from './role-types';
+import { requireRecentSignIn } from "@/lib/authz/reauth";
 
 export function rolePolicy(): RolePolicyDTO {
   return {
@@ -16,6 +17,7 @@ export function rolePolicy(): RolePolicyDTO {
 async function change(input: unknown, operation: RoleOperation): Promise<RoleMutationResult> {
   return roleOperation(async () => {
     const { account } = await requirePermission('roles.manage');
+    await requireRecentSignIn();
     const mutation = roleMutation(input);
     if (mutation.id === account.id) throw new RoleError('ROLE_SELF_ACTION_FORBIDDEN');
     await repo.mutateRole(account.id, mutation.id, operation, mutation.role, mutation.expectedVersion, mutation.reason);

@@ -1,4 +1,5 @@
 "use client";
+import { redirectForReauth } from "@/lib/auth/reauth-redirect";
 import { useRef, useState, type FormEvent } from "react";
 import { Badge, Button, Checkbox, Field, Input, Modal, Textarea } from "@/components/ui";
 import { cancelOwnDeletion, getOwnDeletionStatus, requestOwnDeletion } from "@/lib/data-rights/data-rights-actions";
@@ -49,7 +50,7 @@ function ExportPanel({ adapter }: { adapter: DataRightsAdapters["exportData"] })
       if (result.ok) {
         saveBlob(result.blob, result.filename);
         setNotice({ tone: "success", text: `Downloaded ${result.filename}. Keep it somewhere safe: it contains your personal data.` });
-      } else {
+      } else if (!redirectForReauth(result.code)) {
         setNotice({ tone: "error", text: result.code === "DATA_RIGHTS_RATE_LIMITED"
           ? "You can download your data up to 3 times per hour. Please try again later." : dataRightsMessage(result.code) });
       }

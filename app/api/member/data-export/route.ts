@@ -9,7 +9,7 @@ export const dynamic = "force-dynamic";
 const headers = { "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff", "Referrer-Policy": "no-referrer" };
 const STATUS: Record<string, number> = {
   UNAUTHENTICATED: 401, EMAIL_NOT_VERIFIED: 403, ACCOUNT_SUSPENDED: 403, ACCOUNT_DEACTIVATED: 403,
-  ACCOUNT_NOT_PROVISIONED: 403, DATA_RIGHTS_FORBIDDEN: 403, DATA_RIGHTS_RATE_LIMITED: 429,
+  ACCOUNT_NOT_PROVISIONED: 403, DATA_RIGHTS_FORBIDDEN: 403, DATA_RIGHTS_RATE_LIMITED: 429, REAUTH_REQUIRED: 401,
 };
 
 /** POST only (no link/prefetch-triggered exports) and same-origin only. Body is ignored. */

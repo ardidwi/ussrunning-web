@@ -1,4 +1,5 @@
 "use client";
+import { redirectForReauth } from "@/lib/auth/reauth-redirect";
 import { useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Button, Field, Modal, Textarea } from "@/components/ui";
@@ -40,7 +41,7 @@ export function ExportParticipantsButton({ eventId, status }: { eventId: string;
     if (pending) return;
     start(async () => {
       const result = await exportParticipants(status ? { eventId, status } : { eventId });
-      if (!result.ok) { setFailed(true); setMessage(participantMessage(result.code)); return; }
+      if (!result.ok) { if (redirectForReauth(result.code)) return; setFailed(true); setMessage(participantMessage(result.code)); return; }
       const url = URL.createObjectURL(new Blob([result.data.csv], { type: "text/csv;charset=utf-8" }));
       const anchor = link.current!;
       anchor.href = url; anchor.download = result.data.filename; anchor.click();

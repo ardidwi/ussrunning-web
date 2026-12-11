@@ -18,7 +18,7 @@ function load(file){
   file=resolve(file);if(modules.has(file))return modules.get(file).exports;
   const m={exports:{}};modules.set(file,m);
   const code=ts.transpileModule(readFileSync(file,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
-  const req=s=>{if(s==='server-only')return{};if(s==='@/lib/db')return{query};if(s==='./account-provisioning')return{getCurrentAccount:async()=>current};if(s.startsWith('@/'))return load(resolve(s.slice(2)+'.ts'));if(s.startsWith('.'))return load(resolve(dirname(file),s+'.ts'));return require(s);};
+  const req=s=>{if(s==='server-only')return{};if(s==='@/lib/auth/session')return{getSessionStartedAt:async()=>globalThis.__ussSessionStart===undefined?new Date().toISOString():globalThis.__ussSessionStart};if(s==='@/lib/db')return{query};if(s==='./account-provisioning')return{getCurrentAccount:async()=>current};if(s.startsWith('@/'))return load(resolve(s.slice(2)+'.ts'));if(s.startsWith('.'))return load(resolve(dirname(file),s+'.ts'));return require(s);};
   vm.runInThisContext('(function(require,module,exports){'+code+'\n})',{filename:file})(req,m,m.exports);return m.exports;
 }
 const service=load('lib/admin-roles/role-service.ts'),actions=load('lib/admin-roles/role-actions.ts'),validation=load('lib/admin-roles/role-validation.ts'),repo=load('lib/admin-roles/role-repository.ts');

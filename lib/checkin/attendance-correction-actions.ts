@@ -7,6 +7,7 @@ import { requirePermission } from "@/lib/authz/guards";
 import { AccountError } from "@/lib/auth/errors";
 import { AuthorizationError } from "@/lib/authz/errors";
 import { query } from "@/lib/db";
+import { requireRecentSignIn } from "@/lib/authz/reauth";
 import { logEvent } from "@/lib/observability/logger";
 import { PassError } from "@/lib/passes/pass-errors";
 import { memberScan } from "@/lib/passes/pass-validation";
@@ -93,6 +94,7 @@ export async function readAttendanceCorrections(input: { eventId: string; value?
 export async function saveAttendanceCorrection(input: unknown): Promise<CorrectionResult<{ correctionId: string; state: AttendanceState }>> {
   try {
     const { account } = await requirePermission("events.manage");
+    await requireRecentSignIn();
     if (!input || typeof input !== "object" || Array.isArray(input)) return { ok: false, code: "CORRECTION_INVALID" };
     const v = input as Record<string, unknown>;
     const keys = Object.keys(v).sort().join(",");

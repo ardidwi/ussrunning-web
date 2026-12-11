@@ -13,6 +13,7 @@ import {
   createSiteContentDraft, getManagedSiteContent, getPublicSiteContent, publishSiteContent, updateSiteContentDraft,
 } from "@/lib/site-content/site-service";
 import { SiteError } from "@/lib/site-content/site-errors";
+import { requireRecentSignIn } from "@/lib/authz/reauth";
 
 /**
  * D2.9 System Settings (Super Admin, settings.manage).
@@ -126,6 +127,7 @@ export async function previewEmail(template: unknown, input: unknown): Promise<E
 
 export async function publishEmailCopy(template: unknown, expectedVersion: unknown, input: unknown) {
   const { account } = await authorize();
+  await requireRecentSignIn();
   let key: EditableEmailTemplate;
   try { key = editableEmailTemplate(template); } catch { throw new SettingsError("SETTINGS_INVALID"); }
   const issues = copyIssues(key, input);
@@ -159,6 +161,7 @@ const OPTIONAL_CONTACT_FIELDS = ["whatsappChannel", "whatsappContact"] as const;
  */
 export async function saveContactLinks(input: unknown, expectedVersion: unknown) {
   await authorize();
+  await requireRecentSignIn();
   if (!input || typeof input !== "object" || Array.isArray(input) || Object.keys(input).some(key => !([...CONTACT_FIELDS, ...OPTIONAL_CONTACT_FIELDS] as readonly string[]).includes(key))) {
     throw new SettingsError("SETTINGS_INVALID");
   }

@@ -12,6 +12,7 @@ import * as repo from "./data-rights-repository";
 import { DATA_EXPORT_SCHEMA_VERSION } from "./data-rights-types";
 import type { DataExport, DeletionQueuePage, DeletionRequestDTO, ExecutionResult, OwnDeletionStatus } from "./data-rights-types";
 import { decisionInput, deletionRequestInput, encodeQueueCursor, executionInput, queueFilters, requestRef } from "./data-rights-validation";
+import { requireRecentSignIn } from "@/lib/authz/reauth";
 
 export interface DataRightsDependencies {
   storage: StorageProvider;
@@ -58,6 +59,7 @@ export function createDataRightsService(deps: DataRightsDependencies) {
     async exportOwnData(audit?: Partial<repo.ExportAuditContext>): Promise<{ filename: string; data: DataExport }> {
       return dataRightsOperation(async () => {
         const { account } = await requirePermission(DATA_RIGHTS_PERMISSIONS.export);
+        await requireRecentSignIn();
         const row = await repo.exportOwnData(account.id, rolesFor("export"), exportAuditContext(audit));
         checkOutcome(row?.out_code);
         if (!row.out_data?.account) throw new DataRightsError("DATA_RIGHTS_UNAVAILABLE");
@@ -119,7 +121,9 @@ export function createDataRightsService(deps: DataRightsDependencies) {
 
     async decideDeletionRequest(input: unknown): Promise<DeletionRequestDTO> {
       return dataRightsOperation(async () => {
-        const { account } = await requirePermission(DATA_RIGHTS_PERMISSIONS.manage), v = decisionInput(input);
+        const { account } = await requirePermission(DATA_RIGHTS_PERMISSIONS.manage);
+        await requireRecentSignIn();
+        const v = decisionInput(input);
         const row = await repo.decideDeletion(account.id, rolesFor("manage"), v.id, v.decision, v.expectedVersion, v.reason);
         checkOutcome(row?.out_code);
         return row.out_data!;
@@ -132,7 +136,9 @@ export function createDataRightsService(deps: DataRightsDependencies) {
      */
     async executeDeletionRequest(input: unknown): Promise<ExecutionResult> {
       return dataRightsOperation(async () => {
-        const { account } = await requirePermission(DATA_RIGHTS_PERMISSIONS.manage), v = executionInput(input);
+        const { account } = await requirePermission(DATA_RIGHTS_PERMISSIONS.manage);
+        await requireRecentSignIn();
+        const v = executionInput(input);
         const row = await repo.executeDeletion(account.id, v.id, v.expectedVersion);
         checkOutcome(row?.out_code);
         const outcome = row.out_data!;

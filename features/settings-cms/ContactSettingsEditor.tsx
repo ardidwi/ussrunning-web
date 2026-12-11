@@ -1,4 +1,5 @@
 "use client";
+import { redirectForReauth } from "@/lib/auth/reauth-redirect";
 
 import { useState } from "react";
 import { Button, Field, Input, LinkButton } from "@/components/ui";
@@ -55,7 +56,7 @@ export function ContactSettingsEditor({ initial, save = saveContactSettings }: {
         setVersion(result.version);
         setLinks(result.contact);
         setNotice({ tone: "success", text: "Saved and published to the website footer." });
-      } else setNotice({ tone: "error", text: MESSAGES[result.code] ?? MESSAGES.SETTINGS_UNAVAILABLE });
+      } else if (!redirectForReauth(result.code)) setNotice({ tone: "error", text: MESSAGES[result.code] ?? MESSAGES.SETTINGS_UNAVAILABLE });
     } catch {
       setNotice({ tone: "error", text: "The request did not complete. Nothing was saved. Check your connection and try again." });
     } finally {

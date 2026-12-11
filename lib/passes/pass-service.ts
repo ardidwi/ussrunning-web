@@ -9,6 +9,7 @@ import { reference, revocation, resolution, memberScan } from './pass-validation
 import { candidate, present } from './pass-token';
 import type { PassEffect } from './pass-repository';
 import { passTransaction, issueJobPass, memberScanTarget } from './pass-repository';
+import { requireRecentSignIn } from "@/lib/authz/reauth";
 async function actor(managed:boolean) { return managed ? (await requirePermission('events.manage')).account : await requireActiveAccount(); }
 function check(code:string) {
  if(code==='INSUFFICIENT_PERMISSION') throw new AuthorizationError('INSUFFICIENT_PERMISSION');
@@ -21,7 +22,9 @@ function check(code:string) {
  * configuration error is raised only for an eligible registration without an already-issued pass.
  */
 async function card(value:unknown,managed:boolean,issue:boolean):Promise<EventPassDTO> {
- const a=await actor(managed),v=reference(value);
+ const a=await actor(managed);
+ if(managed&&issue) await requireRecentSignIn();
+ const v=reference(value);
  let signing:ReturnType<typeof candidate>|undefined,configError:PassError|undefined;
  if(issue){try{signing=candidate(v.eventId,v.registrationId);}catch(error){if(!(error instanceof PassError)) throw error;configError=error;}}
  const result=await passTransaction({actorId:a.id,managed,...v,mode:issue?'issue':'read',candidate:signing});
@@ -34,7 +37,8 @@ export async function issueManagedPass(value:unknown) { return passOperation(()=
 export async function getManagedPass(value:unknown) { return passOperation(()=>card(value,true,false)); }
 export async function revokeManagedPass(value:unknown) {
  return passOperation(async()=>{
-  const a=await actor(true),v=revocation(value),r=await passTransaction({actorId:a.id,managed:true,...v,mode:'revoke'});
+  const a=await actor(true);await requireRecentSignIn();
+  const v=revocation(value),r=await passTransaction({actorId:a.id,managed:true,...v,mode:'revoke'});
   check(r.code);if(!r.data) throw new PassError('EVENT_PASS_UNAVAILABLE');
   return {id:r.data.id,registrationId:r.data.registrationId,eventId:r.data.eventId,status:'revoked' as const,revokedAt:r.data.revokedAt,reason:r.data.revokedReason};
  });

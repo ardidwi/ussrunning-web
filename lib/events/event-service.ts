@@ -7,6 +7,7 @@ import { CONTENT_KEYS, validateContent, filters, object, uuid, slug, version, in
 import { readPublic, readAdmin, listEvents, writeEvent } from "./event-repository";
 import { resolveMediaAsset } from "@/lib/media/media-service";
 import type { EventDTO, PublicEventDTO, EventPage, EventContent } from "./event-types";
+import { requireRecentSignIn } from "@/lib/authz/reauth";
 async function publicDTO(dto: EventDTO): Promise<PublicEventDTO> {
     const { visibility: _visibility, coverMediaId: _cover, checkinEnabled: _checkin, checkinOpensAt: _opens, checkinClosesAt: _closes, allowWalkIns: _walkIns, ...content } = validateContent(contentFrom(dto));
     let cover: PublicEventDTO["cover"] = null;
@@ -67,6 +68,8 @@ export async function transitionEvent(value: unknown): Promise<EventDTO> {
             invalid();
         if (!EVENT_STATUSES.includes(v.status as never))
             invalid();
+        if (v.status === 'cancelled' || v.status === 'archived')
+            await requireRecentSignIn();
         const existing = await readAdmin(account.id, uuid(v.id));
         authorized(existing);
         if (!existing.data)

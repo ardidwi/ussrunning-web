@@ -8,6 +8,7 @@ import { UserError, type UserCode } from './user-errors';
 import { query } from '@/lib/db';
 import * as repo from './user-repository';
 import type { UserRecord, ManagedUserDTO, UserOperation, RestrictedMemberDTO, MemberDirectoryEntry, MemberDirectoryPage, MemberDirectoryDetail } from './user-types';
+import { requireRecentSignIn } from "@/lib/authz/reauth";
 const timestamp = (v: string | null) => v ? new Date(v).toISOString() : null;
 function dto(r: UserRecord): ManagedUserDTO {
     return {
@@ -26,7 +27,9 @@ export async function listManagedUsers(input: unknown = {}) {
 export async function getManagedUser(input: unknown) { return userOperation(async () => { const { account } = await requirePermission('users.manage'); return dto(await repo.readUser(account.id, userRef(input).id)); }); }
 async function change(input: unknown, operation: UserOperation) {
     return userOperation(async () => {
-        const { account } = await requirePermission('users.manage'), v = userMutation(input);
+        const { account } = await requirePermission('users.manage');
+        await requireRecentSignIn();
+        const v = userMutation(input);
         await repo.mutateUser(account.id, v.id, operation, v.expectedVersion, v.reason);
         return { id: v.id, code: 'USER_STATUS_UPDATED' as const };
         // Do not perform an unguarded post-commit read or pretend provider sessions were revoked.
@@ -39,7 +42,9 @@ const SESSION_CODES: Record<string, UserCode> = { SESSION_FORBIDDEN: 'USER_FORBI
 /** 037: a super admin signs a member out on every device. Reason required; audited as admin-initiated. */
 export async function signOutUserEverywhere(input: unknown) {
     return userOperation(async () => {
-        const { account } = await requirePermission('users.manage'), v = userSessionRevocation(input);
+        const { account } = await requirePermission('users.manage');
+        await requireRecentSignIn();
+        const v = userSessionRevocation(input);
         if (v.id === account.id) throw new UserError('USER_SELF_ACTION_FORBIDDEN');
         const [row] = await query<{ code: string }>('SELECT code FROM uss.revoke_account_sessions($1,$2,$3)', [account.id, v.id, v.reason]);
         if (row?.code !== 'OK') throw new UserError(SESSION_CODES[row?.code ?? ''] ?? 'USER_UNAVAILABLE');

@@ -1,4 +1,5 @@
 "use client";
+import { redirectForReauth } from "@/lib/auth/reauth-redirect";
 import { useRef, useState } from "react";
 import { Button, Modal } from "@/components/ui";
 import { signOutEverywhere } from "@/lib/auth/flow-actions";
@@ -19,7 +20,7 @@ export function SignOutEverywhere({ action = signOutEverywhere }: { action?: () 
     lock.current = true; setBusy(true); setError("");
     try {
       const result = await action();
-      if (result && !result.ok) setError(MESSAGES[result.code] ?? "We couldn't sign you out everywhere. Nothing was changed; try again.");
+      if (result && !result.ok && !redirectForReauth(result.code)) setError(MESSAGES[result.code] ?? "We couldn't sign you out everywhere. Nothing was changed; try again.");
     } catch (thrown) {
       // A successful sign-out ends in a server redirect, which Next delivers by throwing; let it through.
       if (thrown && typeof thrown === "object" && "digest" in thrown) throw thrown;

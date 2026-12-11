@@ -12,6 +12,7 @@ import { recordSecurityDenial } from "@/lib/security/security-audit";
 import { CheckInConfigError } from "./check-in-config";
 import { crewRun, crewRuns, findCrewParticipant } from "./event-crew-repository";
 import type { CrewAttendance, CrewParticipant, CrewResult } from "./event-crew-types";
+import { requireRecentSignIn } from "@/lib/authz/reauth";
 
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 function validId(value: unknown): value is string {
@@ -107,6 +108,7 @@ export async function readEventCrewAssignment(accountId: string, eventId: string
 export async function saveEventCrewAssignment(input: unknown): Promise<CrewResult<{version:number}>> {
   try {
     const { account } = await requirePermission("roles.manage");
+    await requireRecentSignIn();
     if (!input || typeof input !== "object" || Array.isArray(input)) return { ok:false, code:"CREW_ASSIGNMENT_INVALID" };
     const data = input as Record<string, unknown>;
     const { accountId, eventId, operation, version, expiresAt, reason } = data;

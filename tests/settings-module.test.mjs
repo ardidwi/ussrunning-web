@@ -27,6 +27,8 @@ function load(file) {
   const code = ts.transpileModule(readFileSync(file, "utf8"), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, esModuleInterop: true } }).outputText;
   const req = s => {
     if (s === "server-only") return {};
+    // 037: signed in just now unless a test sets globalThis.__ussSessionStart.
+    if (s === "@/lib/auth/session") return { getSessionStartedAt: async () => globalThis.__ussSessionStart===undefined?new Date().toISOString():globalThis.__ussSessionStart };
     if (s === "@/lib/db") return { query, getSql: () => sql };
     if (s === "./account-provisioning") return { getCurrentAccount: async () => current };
     if (s.startsWith("@/")) return load(resolve(s.slice(2) + ".ts"));

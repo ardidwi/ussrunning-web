@@ -1,4 +1,5 @@
 "use client";
+import { redirectForReauth } from "@/lib/auth/reauth-redirect";
 import { useRouter } from "next/navigation";
 import { useRef, useState, type FormEvent } from "react";
 import { Button, Field, Input, Textarea } from "@/components/ui";
@@ -39,7 +40,7 @@ export function DeletionRequestActions({ request, adapters = serverAdapters }: {
       if (result.ok) {
         setNotice({ tone: "success", text: result.data.status === "approved" ? "Request approved. You can now erase the account data." : "Request declined. The member can see your reason." });
         setMode("idle"); setReason(""); refresh();
-      } else setNotice({ tone: "error", text: dataRightsMessage(result.code) });
+      } else if (!redirectForReauth(result.code)) setNotice({ tone: "error", text: dataRightsMessage(result.code) });
     });
   }
   async function execute(event: FormEvent) {
@@ -55,7 +56,7 @@ export function DeletionRequestActions({ request, adapters = serverAdapters }: {
         parts.push(sessions === "revoked" ? "Provider sessions revoked." : "Access is blocked; provider session revocation was unavailable.");
         setNotice({ tone: objects.pending ? "error" : "success", text: parts.join(" ") });
         setMode("idle"); setConfirm(""); refresh();
-      } else setNotice({ tone: "error", text: dataRightsMessage(result.code) });
+      } else if (!redirectForReauth(result.code)) setNotice({ tone: "error", text: dataRightsMessage(result.code) });
     });
   }
 

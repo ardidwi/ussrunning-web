@@ -1,4 +1,5 @@
 "use client";
+import { redirectForReauth } from "@/lib/auth/reauth-redirect";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { Badge, Button, Checkbox, Field, FormActions, FormSection, Input, LinkButton, Modal, Select, Textarea } from "@/components/ui";
@@ -49,7 +50,7 @@ export function EventEditor({ initial, initialCover, coverUnavailable = false, s
     if (!event || !transition || lock.current || dirty) return;
     lock.current = true; setPhase("submitting"); setNotice("");
     try { const result = await api.transitionEditorEvent({ id: event.id, expectedVersion: event.version, status: transition });
-      if (!result.ok) { failed(result.code); return; }
+      if (!result.ok) { if (!redirectForReauth(result.code)) failed(result.code); return; }
       adopt(result.data); setTransition(null); setNotice(`Event is now ${result.data.status.replaceAll("_", " ")}.`); setPhase("success");
     } catch { failed("EVENT_UNAVAILABLE"); } finally { lock.current = false; }
   }

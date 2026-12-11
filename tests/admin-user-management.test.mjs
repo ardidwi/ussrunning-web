@@ -4,7 +4,7 @@ import {readFileSync} from 'node:fs';import {resolve,dirname} from 'node:path';i
 import {PGlite} from '@electric-sql/pglite';import {citext} from '@electric-sql/pglite/contrib/citext';import {pgcrypto} from '@electric-sql/pglite/contrib/pgcrypto';import {loadMigrations,migrate} from '../scripts/database/migrations.mjs';
 const require=createRequire(import.meta.url),ts=require('typescript'),pg=new PGlite({extensions:{citext,pgcrypto}});let current=null,root;
 const query=async(t,p=[])=>(await pg.query(t,p)).rows;
-const modules=new Map();function load(file){file=resolve(file);if(modules.has(file))return modules.get(file).exports;const m={exports:{}};modules.set(file,m);const code=ts.transpileModule(readFileSync(file,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;const req=s=>{if(s==='server-only')return{};if(s==='@/lib/db')return{query};if(s==='./account-provisioning')return{getCurrentAccount:async()=>current};if(s.startsWith('@/'))return load(resolve(s.slice(2)+'.ts'));if(s.startsWith('.'))return load(resolve(dirname(file),s+'.ts'));return require(s);};vm.runInThisContext('(function(require,module,exports){'+code+'\n})',{filename:file})(req,m,m.exports);return m.exports;}
+const modules=new Map();function load(file){file=resolve(file);if(modules.has(file))return modules.get(file).exports;const m={exports:{}};modules.set(file,m);const code=ts.transpileModule(readFileSync(file,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;const req=s=>{if(s==='server-only')return{};if(s==='@/lib/auth/session')return{getSessionStartedAt:async()=>globalThis.__ussSessionStart===undefined?new Date().toISOString():globalThis.__ussSessionStart};if(s==='@/lib/db')return{query};if(s==='./account-provisioning')return{getCurrentAccount:async()=>current};if(s.startsWith('@/'))return load(resolve(s.slice(2)+'.ts'));if(s.startsWith('.'))return load(resolve(dirname(file),s+'.ts'));return require(s);};vm.runInThisContext('(function(require,module,exports){'+code+'\n})',{filename:file})(req,m,m.exports);return m.exports;}
 const service=load('lib/admin-users/user-service.ts'),actions=load('lib/admin-users/user-actions.ts'),validation=load('lib/admin-users/user-validation.ts'),guards=load('lib/auth/guards.ts'),repo=load('lib/admin-users/user-repository.ts');
 const migrations=await loadMigrations(new URL('../database/migrations/',import.meta.url));const adapter={query,transaction:s=>pg.transaction(async tx=>{for(const q of s)await tx.query(q.text,q.params);})};
 async function account(role='member',status='active',verified=status==='active') {const a=(await query("INSERT INTO uss.accounts(auth_provider_user_id,email,display_name,status,email_verified_at) VALUES($1,$2,'Crew Person',$3,CASE WHEN $4 THEN now() END) RETURNING *",[randomUUID(),randomUUID()+'@example.test',status,verified]))[0];await query('INSERT INTO uss.account_roles(account_id,role_id) SELECT $1,id FROM uss.roles WHERE code=$2',[a.id,role]);return a;}
@@ -54,3 +54,23 @@ test('upgrade preserves pre018 account identity status and unknown historical li
 test('runtime invoker grant works without destructive or role privileges',async()=>{const a=await account();await query('CREATE ROLE be17_runtime');const grants=readFileSync('database/runtime-grants.sql','utf8').split('\n').filter(x=>!x.trim().startsWith('--')).join('\n').replaceAll(':"app_role"','be17_runtime');await pg.exec(grants);await query('SET ROLE be17_runtime');try{assert.equal((await query('SELECT * FROM uss.manage_account($1,$2,$3,$4,$5)',[root.id,a.id,'suspend',1,'Runtime safe reason']))[0].code,'OK');await assert.rejects(query('DELETE FROM uss.accounts WHERE id=$1',[a.id]));await assert.rejects(query("UPDATE uss.audit_logs SET action='changed'"));}finally{await query('RESET ROLE');}});
 
 test('failed018 migration rolls back metadata indexes and ledger then recovers',async()=>{const db=new PGlite({extensions:{citext,pgcrypto}}),q=async(t,p=[])=>(await db.query(t,p)).rows,ad={query:q,transaction:s=>db.transaction(async tx=>{for(const x of s)await tx.query(x.text,x.params);})};try{await migrate(ad,migrations.filter(m=>m.version<'018'));const broken=migrations.map(m=>m.version==='018'?{...m,statements:[...m.statements,'SELECT deliberately_missing_be17()']}:m);await assert.rejects(migrate(ad,broken));assert.equal((await q("SELECT count(*)::int n FROM information_schema.columns WHERE table_schema='uss' AND table_name='accounts' AND column_name='version'"))[0].n,0);assert.equal((await q("SELECT count(*)::int n FROM uss_migrations.schema_migrations WHERE version='018'"))[0].n,0);const recovered=await migrate(ad,migrations);assert.deepEqual(recovered.executed,migrations.filter(m=>m.version>='018').map(m=>m.filename));}finally{await db.close();}});
+
+// 037 step 3: sensitive actions need a sign-in from the last 10 minutes. Permission is checked first.
+test('re-auth: suspend and admin sign-out need a recent sign-in; nothing changes otherwise; unknown start fails closed',async()=>{
+ const a=await account(),before=await row(a.id);
+ try{
+  globalThis.__ussSessionStart=new Date(Date.now()-11*60e3).toISOString();
+  await assert.rejects(service.suspendUser(await ref(a)),code('REAUTH_REQUIRED'));
+  await assert.rejects(service.signOutUserEverywhere({id:a.id,reason:'Operational review reason'}),code('REAUTH_REQUIRED'));
+  assert.deepEqual(await actions.suspendUser(await ref(a)),{ok:false,code:'REAUTH_REQUIRED'});
+  const after=await row(a.id);assert.equal(after.status,before.status);assert.equal(after.version,before.version);
+  assert.equal((await query('SELECT count(*)::int n FROM uss.account_session_epochs WHERE account_id=$1',[a.id]))[0].n,0);
+  globalThis.__ussSessionStart=null;
+  await assert.rejects(service.suspendUser(await ref(a)),code('REAUTH_REQUIRED'),'unknown sign-in time fails closed');
+  as(await account('admin'));globalThis.__ussSessionStart=new Date(Date.now()-11*60e3).toISOString();
+  await assert.rejects(service.suspendUser(await ref(a)),code('USER_FORBIDDEN'),'no permission is refused, not asked to sign in');
+ }finally{globalThis.__ussSessionStart=undefined;as(root);}
+ globalThis.__ussSessionStart=new Date(Date.now()-9*60e3).toISOString();
+ try{await service.suspendUser(await ref(a));}finally{globalThis.__ussSessionStart=undefined;}
+ assert.equal((await row(a.id)).status,'suspended');
+});

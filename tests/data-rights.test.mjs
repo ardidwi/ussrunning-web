@@ -23,6 +23,8 @@ let current = null;
 const load = loader({
   "@/lib/db": { query, getSql: () => sql },
   "./account-provisioning": { getCurrentAccount: async () => current },
+  // 037: signed in just now unless a test sets globalThis.__ussSessionStart.
+  "@/lib/auth/session": { getSessionStartedAt: async () => globalThis.__ussSessionStart===undefined?new Date().toISOString():globalThis.__ussSessionStart },
   "@/lib/media/storage/neon-s3-provider": { createConfiguredStorage: () => null, storageConfigFromEnv: () => null },
   "@/lib/auth/server": { isAuthConfigured: () => false, getAuth: () => { throw new Error("not configured"); } },
 });

@@ -1,4 +1,5 @@
 "use client";
+import { redirectForReauth } from "@/lib/auth/reauth-redirect";
 
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -91,7 +92,7 @@ export function AccountActions({
         setNotice(`${pendingCopy(pending).label} saved. The audit history records your reason.`);
         setPending(null);
         router.refresh();
-      } else {
+      } else if (!redirectForReauth(result.code)) {
         setError({ code: result.code, message: messageFor(pending.kind === "role" ? ROLE_MESSAGES : USER_MESSAGES, result.code) });
       }
     } catch {
