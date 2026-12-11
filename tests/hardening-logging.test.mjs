@@ -123,6 +123,7 @@ test("instrumented flows log code-only events and no source logs raw values with
     "lib/email/service.ts": /"email\.provider_accepted"[\s\S]*"email\.provider_timeout"[\s\S]*"email\.delivery_state_uncertain"/,
     "lib/notifications/notification-job.ts": /'notification\.delivery_step_failed'/,
     "app/api/jobs/notifications/route.ts": /"notification\.job_completed"[\s\S]*"notification\.job_failed"/,
+    "app/api/jobs/event-crew-retention/route.ts": /"retention\.job_completed"[\s\S]*"retention\.job_failed"/,
     "lib/media/media-service.ts": /'storage\.failure'/,
     "lib/checkin/check-in-service.ts": /'scanner\.failure'/,
     "lib/db/client.ts": /"db\.connectivity_failure"/,

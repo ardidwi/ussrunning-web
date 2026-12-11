@@ -111,7 +111,7 @@ test('batch is bounded and time budget defers remaining work',async()=>{await dr
 test('SQL job claim rejects invalid parameters and is not executable by PUBLIC',async()=>{for(const args of [['bad','fake',300,3],['a'.repeat(64),'BAD PROVIDER',300,3],['a'.repeat(64),'fake',5,3],['a'.repeat(64),'fake',300,9]])await assert.rejects(query('SELECT * FROM uss.claim_notification_for_job($1,$2,$3,$4,$5)',[randomUUID(),...args]));
  const acl=(await query("SELECT proacl::text acl FROM pg_proc WHERE proname IN ('claim_notification_for_job','issue_event_pass_for_job')")).map(r=>r.acl??'');for(const a of acl)assert.ok(!/(^|[{,])=X/.test(a),a);});
 
-test('vercel.json schedules the authenticated job every 5 minutes',()=>{const v=JSON.parse(readFileSync('vercel.json','utf8'));assert.deepEqual(v.crons,[{path:'/api/jobs/notifications',schedule:'*/5 * * * *'}]);});
+test('vercel.json schedules the notification job every 5 minutes and Event Crew retention daily at 02:30 WIB',()=>{const v=JSON.parse(readFileSync('vercel.json','utf8'));assert.deepEqual(v.crons,[{path:'/api/jobs/notifications',schedule:'*/5 * * * *'},{path:'/api/jobs/event-crew-retention',schedule:'30 19 * * *'}]);});
 
 test('template pass link carries only trusted ids and stays HTML-escaped',async()=>{const f=await register('confirmed');const n=(await intents(f.r))[0];const v=templates.renderNotification(n.notification_type,n.payload,delivery.baseUrl,n.template_version,{eventId:f.e.id,passReady:true});assert.match(v.html,/Open Member Card/);assert.throws(()=>templates.renderNotification(n.notification_type,n.payload,delivery.baseUrl,n.template_version,{eventId:'../../admin',passReady:true}));const w=templates.renderNotification('registration_waitlisted',{...n.payload,registrationStatus:'waitlisted'},delivery.baseUrl,n.template_version,{passReady:true});assert.doesNotMatch(w.text,/Event Pass/);await drain();});
 
@@ -135,3 +135,25 @@ test('one verified activation queues and sends exactly one welcome message', asy
  assert.match(calls[0].text, /Complete your USS ID: https:\/\/uss\.example\.test\/dashboard\/onboarding/);
  assert.doesNotMatch(calls[0].text, /USS-EVENT:|USS-[0-9a-f-]{36}/);
 });
+
+// 036 step 4: Event Crew retention job. Same CRON_SECRET gate; one summary audit row per run.
+const retention=load('lib/retention/event-crew-retention.ts'),retentionRoute=load('app/api/jobs/event-crew-retention/route.ts');
+const retentionReq=(authorization)=>new Request('https://uss.example.test/api/jobs/event-crew-retention',{headers:authorization===undefined?{}:{authorization}});
+const summaries=()=>query("SELECT action,change_summary s FROM uss.audit_logs WHERE action LIKE 'retention.event_crew_%' ORDER BY created_at,id");
+test('retention route rejects a missing or wrong secret before any database access',async()=>{process.env.CRON_SECRET=SECRET;const before=dbCalls;
+ for(const h of [undefined,'Bearer wrong',`Bearer ${SECRET}x`]){const res=await retentionRoute.GET(retentionReq(h));assert.equal(res.status,401);}
+ delete process.env.CRON_SECRET;assert.equal((await retentionRoute.GET(retentionReq('Bearer '+SECRET))).status,503);
+ assert.equal(dbCalls,before,'no database access');});
+test('retention is report-only for its first 30 days, then deletes; every run leaves one summary audit row',async()=>{process.env.CRON_SECRET=SECRET;
+ assert.equal(retention.RETENTION_DELETES_FROM,'2027-01-10T19:30:00.000Z');
+ assert.equal(retention.retentionIsReportOnly(Date.parse('2026-12-11T19:30:00Z')),true);
+ assert.equal(retention.retentionIsReportOnly(Date.parse('2027-01-10T19:30:00Z')),false);
+ const id=retention.retentionJobRunId('dpl_ABC/../x','req 1;drop',new Date('2026-12-12T00:00:00Z'));
+ assert.match(id,/^[A-Za-z0-9_.:-]{1,100}$/);assert.equal(id,'dpl_ABC..x:2026-12-12:req1drop');
+ const before=(await summaries()).length;
+ const res=await retentionRoute.GET(retentionReq('Bearer '+SECRET));assert.equal(res.status,200);
+ const body=await res.json();assert.equal(body.dryRun,true);assert.equal(typeof body.assignments,'number');assert.match(body.jobRunId,/^local:\d{4}-\d{2}-\d{2}:/);
+ const after=await summaries();assert.equal(after.length,before+1);assert.equal(after.at(-1).action,'retention.event_crew_reported');
+ assert.equal(after.at(-1).s.jobRunId,body.jobRunId);assert.ok(after.at(-1).s.cutoff);
+ const real=await retention.runEventCrewRetention('test-real-run',Date.parse('2027-02-01T00:00:00Z'));assert.equal(real.dryRun,false);
+ const last=(await summaries()).at(-1);assert.equal(last.action,'retention.event_crew_purged');assert.equal(last.s.jobRunId,'test-real-run');});
