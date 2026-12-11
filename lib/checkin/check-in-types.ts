@@ -2,7 +2,7 @@ import type { AvatarDTO } from "@/lib/member/profile-types";
 import type { PrivateAvatarRecord } from "@/lib/member/identity-repository";
 export type ScannerDTO = {
  event:{id:string;title:string;timezone:string};
- member:{memberId:string;displayName:string;photo?:AvatarDTO|null};
+ member:{memberId:string;displayName:string;photo?:AvatarDTO|null;photoVerified?:boolean};
  registration:{id:string;status:'confirmed'};
  checkIn:{id:string;passId:string|null;checkedInAt:string;status:'checked_in'};
 };

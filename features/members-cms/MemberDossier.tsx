@@ -2,6 +2,7 @@ import { Badge, EmptyState } from "@/components/ui";
 import type { MemberDossierDTO } from "@/lib/admin-users/member-dossier-service";
 import { ContactReveal, type ContactRevealAdapter } from "./ContactReveal";
 import { STATUS_LABELS, formatDate, statusTone } from "./model";
+import { PhotoStatus, PhotoVerifiedMark } from "@/features/member-card/components/PhotoStatus";
 
 const REGISTRATION_LABELS: Record<string, string> = {
   pending: "Pending", confirmed: "Confirmed", waitlisted: "Waitlisted", cancelled: "Cancelled", rejected: "Rejected",
@@ -31,6 +32,8 @@ export function MemberDossier({ dossier, reveal }: { dossier: MemberDossierDTO; 
               ? <img src={dossier.photo.url} alt={`Approved photo of ${name}`} width={dossier.photo.width ?? undefined} height={dossier.photo.height ?? undefined}
                   referrerPolicy="no-referrer" loading="lazy" decoding="async" />
               : <div className="uss-dossier-photo-empty" role="img" aria-label="No approved photo">No approved photo</div>}
+            {dossier.photo && dossier.photoVerification.state === "verified" && <PhotoVerifiedMark />}
+            <figcaption><PhotoStatus verification={dossier.photoVerification} audience="admin" /></figcaption>
           </figure>
           <dl className="uss-admin-facts">
             {facts.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}

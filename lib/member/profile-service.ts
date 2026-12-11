@@ -20,7 +20,7 @@ export async function getCurrentMemberProfile(): Promise<MemberProfileDTO> {
       fullName: nullable("full_name"),phone: nullable("phone"),birthDate: nullable("birth_date"),gender: nullable("gender"),city: nullable("city"),
       emergencyContactName: nullable("emergency_contact_name"),emergencyContactPhone: nullable("emergency_contact_phone"),instagramHandle: nullable("instagram_handle"),jerseySize: nullable("jersey_size"),
       runningPreferences: validatePreferences(p.running_preferences),avatar: await signedAvatar(record.avatar), avatarStatus: nullable("avatar_status") as AvatarStatus | null,
-      avatarRejectionReason: nullable("avatar_rejection_reason"),marketingConsent: p.marketing_consent === true,
+      avatarRejectionReason: nullable("avatar_rejection_reason"), avatarReviewedAt: nullable("avatar_reviewed_at"),marketingConsent: p.marketing_consent === true,
       marketingConsentAt: timestamp("marketing_consent_at"),privacyConsentAt: timestamp("privacy_consent_at"),updatedAt: timestamp("updated_at")!,version: record.version!,
     };
     return { account: { id: record.id,email: record.email,memberId: record.member_id,status: record.status,emailVerified: record.email_verified_at !== null,displayName: record.display_name }, profile, completion: profileCompletion(record.missing_fields) };
@@ -43,6 +43,8 @@ export async function updateCurrentMemberProfile(value: unknown): Promise<Member
 }
 /** BE-04 compatibility adapter; canonical presentation contract is owned by BE-05. */
 export async function getCurrentMemberCard(): Promise<MemberCardDTO> {
-  const { barcode, ...card } = await getCurrentMemberCardPresentation();
+  // Exact BE-04 shape: the photo status (UI Phase 1) belongs to the presentation contract only.
+  const { barcode, photo: _photo, ...card } = await getCurrentMemberCardPresentation();
+  void _photo;
   return { ...card, barcodeValue: barcode.value };
 }

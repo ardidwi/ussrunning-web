@@ -149,7 +149,7 @@ const lookupQuotaUsed = `(SELECT count(*) FROM uss.audit_logs WHERE actor_accoun
           AND created_at>statement_timestamp()-interval '1 minute'
           AND created_at>clock_timestamp()-interval '1 minute')>=30`;
 type LookupRow = {code: string; data: {
-    photo: PrivateAvatarRecord | null; name: string; memberId: string; status: AccountStatus;
+    photo: PrivateAvatarRecord | null; photoVerified: boolean; name: string; memberId: string; status: AccountStatus;
   } | null};
 
 export function findMemberByBarcode(actor: string, barcode: string | null) {
@@ -162,7 +162,8 @@ export function findMemberByBarcode(actor: string, barcode: string | null) {
     ), found AS MATERIALIZED (
       SELECT a.id, jsonb_build_object('name',COALESCE(NULLIF(btrim(p.full_name),''),a.display_name,'USS member'),
         'memberId',uss.format_member_number(a.member_number),'status',a.status,
-        'photo',CASE WHEN m.id IS NOT NULL THEN ${avatarSql} END) AS data
+        'photo',CASE WHEN m.id IS NOT NULL THEN ${avatarSql} END,
+        'photoVerified',(m.id IS NOT NULL AND p.avatar_reviewed_at IS NOT NULL)) AS data
       FROM uss.accounts a LEFT JOIN uss.member_profiles p ON p.account_id=a.id
       LEFT JOIN uss.media_assets m ON m.id=p.avatar_media_id AND p.avatar_status='approved'
         AND m.uploaded_by=a.id AND m.purpose='member_avatar' AND m.status='active'
@@ -189,7 +190,8 @@ export function findMemberByNumber(actor: string, memberNumber: string | null) {
     ), found AS MATERIALIZED (
       SELECT a.id, jsonb_build_object('name',COALESCE(NULLIF(btrim(p.full_name),''),a.display_name,'USS member'),
         'memberId',uss.format_member_number(a.member_number),'status',a.status,
-        'photo',CASE WHEN m.id IS NOT NULL THEN ${avatarSql} END) AS data
+        'photo',CASE WHEN m.id IS NOT NULL THEN ${avatarSql} END,
+        'photoVerified',(m.id IS NOT NULL AND p.avatar_reviewed_at IS NOT NULL)) AS data
       FROM uss.accounts a LEFT JOIN uss.member_profiles p ON p.account_id=a.id
       LEFT JOIN uss.media_assets m ON m.id=p.avatar_media_id AND p.avatar_status='approved'
         AND m.uploaded_by=a.id AND m.purpose='member_avatar' AND m.status='active'

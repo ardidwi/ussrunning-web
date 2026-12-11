@@ -299,7 +299,7 @@ test("scanner authorizes staff, isolates DTO, and audits hits and misses without
   const scan = value => identityResult(() => identity.lookupMember(value));
   const result = await scan(member.barcode_value);
   assert.equal(result.ok, true);
-  assert.deepEqual(Object.keys(result.data).sort(), ["memberId", "name", "photo", "status"]);
+  assert.deepEqual(Object.keys(result.data).sort(), ["memberId", "name", "photo", "photoVerified", "status"]);
   assert.match(result.data.photo, /^https:\/\/private-storage\.example\.test\//);
   assert.equal((await scan(result.data.memberId)).code, "BARCODE_INVALID");
   assert.equal((await scan(`USS-${randomUUID().toUpperCase()}`)).code, "MEMBER_NOT_FOUND");
@@ -347,7 +347,7 @@ test("downloadable card data carries no email, phone or emergency contact", asyn
   assert.equal((await identityResult(() => identity.uploadOwnAvatar(photo))).ok, true);
   const card = await getOwnMemberCardPresentation();
   assert.equal(card.ok, true);
-  assert.deepEqual(Object.keys(card.data).sort(), ["avatar", "barcode", "displayName", "memberId", "status"]);
+  assert.deepEqual(Object.keys(card.data).sort(), ["avatar", "barcode", "displayName", "memberId", "photo", "status"]);
   assert.match(card.data.memberId, /^USS-\d{6,}$/);
   const serialized = JSON.stringify(card);
   for (const secret of [member.email, "+12025550100", "+12025550101", "Synthetic Contact"]) assert.ok(!serialized.includes(secret), secret);

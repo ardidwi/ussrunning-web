@@ -34,7 +34,7 @@ test("overview projects only allowed identity and server completion", () => {
   assert.equal(result.data.completion.percentage, 20);
   assert.equal(
     Object.keys(result.data).sort().join(),
-    "avatar,completion,displayName,emailVerified,memberId,status",
+    "avatar,completion,displayName,emailVerified,memberId,photo,status",
   );
   for (const secret of [
     "private-account",

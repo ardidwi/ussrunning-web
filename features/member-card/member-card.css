@@ -103,3 +103,57 @@
     flex-direction: column;
   }
 }
+
+/* UI Phase 1: photo verification. The corner check is decorative; the text beside the photo carries the meaning. */
+.uss-card-avatar,
+.uss-dossier-photo {
+  position: relative;
+}
+.uss-scanner-photo {
+  overflow: visible;
+}
+.uss-scanner-photo img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.uss-photo-verified-mark {
+  position: absolute;
+  right: -6px;
+  bottom: -6px;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border: 2px solid var(--uss-bg, #000);
+  border-radius: 50%;
+  background: var(--uss-success-text, #8ee59b);
+  color: #070707;
+}
+.uss-photo-status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2, 0.5rem);
+  margin: var(--space-2, 0.5rem) 0 0;
+  font-size: var(--uss-type-label, 0.875rem);
+  color: var(--uss-text-muted, #a3a3a3);
+}
+.uss-photo-status-verified {
+  color: var(--uss-success-text, #8ee59b);
+}
+.uss-photo-status .uss-photo-verified-mark {
+  position: static;
+  width: 18px;
+  height: 18px;
+  border: 0;
+}
+.uss-photo-status-rejected {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-1, 0.25rem);
+  color: var(--uss-attention, #ff8a78);
+}
+.uss-photo-status-rejected span {
+  color: var(--uss-text, #fff);
+}

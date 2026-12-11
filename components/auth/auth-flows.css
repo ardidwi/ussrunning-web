@@ -262,7 +262,7 @@
 .uss-auth-page .uss-control {
   min-height: 52px;
   background: #141414;
-  border-color: #525252;
+  border-color: #737373; /* 3.89:1 on the #141414 fill (was #525252, 2.36:1); auth is always dark */
 }
 .uss-auth-page .uss-control[aria-invalid="true"] {
   border: 1px solid var(--uss-attention);

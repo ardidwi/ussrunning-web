@@ -314,7 +314,7 @@ test("member scanner shows explicit guidance when a lookup has no photo, without
   assert.match(scanner, /!result\.data\.photo && \(/);
   assert.match(scanner, /Photo unavailable — verify the member another way\./);
   const types = readFileSync("lib/member/identity-types.ts", "utf8");
-  assert.match(types, /MembershipLookup = \{ photo: string \| null; name: string; memberId: string; status: AccountStatus \}/);
+  assert.match(types, /MembershipLookup = \{ photo: string \| null; photoVerified\?: boolean; name: string; memberId: string; status: AccountStatus \}/);
 });
 test("avatar conflict recovers in place instead of asking for a full reload", async () => {
   const { readFileSync } = await import("node:fs");

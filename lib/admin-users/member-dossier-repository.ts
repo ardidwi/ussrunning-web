@@ -29,6 +29,7 @@ export type DossierRow = {
     fullName: string | null; city: string | null; jerseySize: string | null; instagram: string | null;
     hasPhone: boolean; hasEmergencyContact: boolean;
     photo: PrivateAvatarRecord | null;
+    avatarStatus: string | null; avatarReviewedAt: string | null; avatarRejectionReason: string | null;
     events: DossierEventRow[];
   };
 };
@@ -58,7 +59,8 @@ export function readMemberDossier(actor: string, target: string) {
         NULLIF(btrim(COALESCE(p.phone,'')),'') IS NOT NULL AS has_phone,
         (NULLIF(btrim(COALESCE(p.emergency_contact_name,'')),'') IS NOT NULL
           OR NULLIF(btrim(COALESCE(p.emergency_contact_phone,'')),'') IS NOT NULL) AS has_emergency,
-        CASE WHEN m.id IS NOT NULL THEN ${avatarSql} END AS photo
+        CASE WHEN m.id IS NOT NULL THEN ${avatarSql} END AS photo,
+        p.avatar_status, p.avatar_reviewed_at::text AS avatar_reviewed_at, p.avatar_rejection_reason
       FROM uss.accounts a LEFT JOIN uss.member_profiles p ON p.account_id=a.id
       LEFT JOIN uss.media_assets m ON m.id=p.avatar_media_id AND p.avatar_status='approved'
         AND m.uploaded_by=a.id AND m.purpose='member_avatar' AND m.status='active'
@@ -77,7 +79,7 @@ export function readMemberDossier(actor: string, target: string) {
       WHEN NOT EXISTS (SELECT 1 FROM member) THEN 'USER_NOT_FOUND' ELSE 'OK' END AS code,
       (SELECT jsonb_build_object('id',id,'memberId',member_id,'status',status,'displayName',display_name,'createdAt',created_at,
         'fullName',full_name,'city',city,'jerseySize',jersey_size,'instagram',instagram_handle,
-        'hasPhone',has_phone,'hasEmergencyContact',has_emergency,'photo',photo,'events',(SELECT items FROM events))
+        'hasPhone',has_phone,'hasEmergencyContact',has_emergency,'photo',photo,'avatarStatus',avatar_status,'avatarReviewedAt',avatar_reviewed_at,'avatarRejectionReason',avatar_rejection_reason,'events',(SELECT items FROM events))
        FROM member) AS data`, [target]);
 }
 

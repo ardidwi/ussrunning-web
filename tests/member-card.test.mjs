@@ -49,7 +49,7 @@ test('active owner card protocol is stable, opaque and excludes contact/session 
  const first=await cards.getOwnMemberCardPresentation(),second=await cards.getOwnMemberCardPresentation();
  assert.deepEqual(first,second);assert.equal(first.code,'MEMBER_CARD_AVAILABLE');assert.equal(first.data.memberId,`USS-${String(a.member_number).padStart(6,"0")}`);
  assert.deepEqual(first.data.barcode,{value:a.barcode_value,formatVersion:1});
- assert.deepEqual(Object.keys(first.data).sort(),['displayName','memberId','barcode','status','avatar'].sort());
+ assert.deepEqual(Object.keys(first.data).sort(),['displayName','memberId','barcode','status','avatar','photo'].sort());
  for(const secret of [a.email,a.auth_provider_user_id,'12025550100'])assert.ok(!JSON.stringify(first).includes(secret));
  assert.ok(!first.data.barcode.value.includes('Runner'));assert.notEqual(first.data.barcode.value,first.data.memberId);
 });

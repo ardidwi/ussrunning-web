@@ -1,5 +1,6 @@
 import { Badge, LinkButton } from "@/components/ui";
 import { MemberAvatar } from "@/features/member-card/components/MemberAvatar";
+import { PhotoStatus } from "@/features/member-card/components/PhotoStatus";
 import { completionGuidance, type DashboardMember } from "../model";
 import { DashboardSection, DashboardUnavailable } from "./DashboardSection";
 import { DashboardRegistrations } from "@/features/event-registration/components/DashboardRegistrations";
@@ -39,10 +40,12 @@ export function DashboardOverview({
             <MemberAvatar
               avatar={member.avatar}
               displayName={member.displayName}
+              verified={member.photo.state === "verified"}
             />
             <div>
               <h2>{member.displayName}</h2>
               <Badge tone="success">Active · Email verified</Badge>
+              <PhotoStatus verification={member.photo} audience="member" />
             </div>
           </div>
           <dl>

@@ -22,6 +22,7 @@ import {
   type ScannerResult,
 } from "../model";
 import CameraScanner from "./CameraScanner";
+import { PhotoStatus, PhotoVerifiedMark } from "@/features/member-card/components/PhotoStatus";
 export type ScannerAdapter = {
   read: typeof readScannerContext;
   scan: typeof submitCheckIn;
@@ -36,13 +37,16 @@ const production: ScannerAdapter = {
   walkIn: submitWalkIn,
 };
 /** Falls back to the explicit "no photo" mark when the signed URL is rejected or has expired. */
-function CheckInPhoto({ photo }: { photo: AvatarDTO | null }) {
+function CheckInPhoto({ photo, verified }: { photo: AvatarDTO | null; verified: boolean }) {
   const [failed, setFailed] = useState(false);
   if (!photo || failed)
     return <span className="uss-card-avatar uss-scanner-no-photo" role="img" aria-label="No photo available">?</span>;
   return (
-    <img className="uss-card-avatar" src={photo.url} alt="Runner photo on file" width={84} height={84}
-      referrerPolicy="no-referrer" onError={() => setFailed(true)} />
+    <span className="uss-card-avatar uss-scanner-photo">
+      <img src={photo.url} alt="Runner photo on file" width={84} height={84}
+        referrerPolicy="no-referrer" onError={() => setFailed(true)} />
+      {verified && <PhotoVerifiedMark />}
+    </span>
   );
 }
 
@@ -235,9 +239,12 @@ export default function ScannerScreen({
                   authorized scan; it leaves the DOM on "Scan next". Check-in for the selected run only: the
                   Member Card identifies the runner, the server confirms the registration. */}
               <div className="uss-card-identity">
-                <CheckInPhoto key={result.data.checkIn.id} photo={result.data.member.photo ?? null} />
+                <CheckInPhoto key={result.data.checkIn.id} photo={result.data.member.photo ?? null}
+                  verified={result.data.member.photoVerified === true} />
                 <div>
                   <h3>{result.data.member.displayName}</h3>
+                  {result.data.member.photo && <PhotoStatus audience="staff"
+                    verification={{ state: result.data.member.photoVerified ? "verified" : "review", reason: null }} />}
                   <p>Member ID: {result.data.member.memberId}</p>
                 </div>
               </div>

@@ -266,7 +266,8 @@ test("manual Member ID lookup returns the scanner DTO and is authorized like bar
   for (const variant of [memberId, memberId.toLowerCase(), memberId.replace("-", ""), `USS-${Number(memberId.slice(4))}`]) {
     const result = await identityResult(() => identity.lookupMemberById(variant));
     assert.equal(result.ok, true, variant);
-    assert.deepEqual(Object.keys(result.data).sort(), ["memberId", "name", "photo", "status"]);
+    // UI Phase 1: photoVerified (boolean, reviewed-or-not) is the only addition; never the rejection reason.
+    assert.deepEqual(Object.keys(result.data).sort(), ["memberId", "name", "photo", "photoVerified", "status"]);
     assert.equal(result.data.memberId, memberId);
   }
   assert.equal((await identityResult(() => identity.lookupMemberById("USS-12A"))).code, "MEMBER_ID_INVALID");

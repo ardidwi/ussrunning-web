@@ -4,6 +4,7 @@ import type {
   ProfileResult,
   ProfileErrorCode,
 } from "@/lib/member/profile-types";
+import { photoVerification, type PhotoVerification } from "@/lib/member/photo-verification";
 /** Small owner-only presentation; contact data, version and barcode never enter the overview. */
 export type DashboardMember = {
   displayName: string;
@@ -11,6 +12,7 @@ export type DashboardMember = {
   status: "active";
   emailVerified: true;
   avatar: AvatarDTO | null;
+  photo: PhotoVerification;
   completion: MemberProfileDTO["completion"];
 };
 export type DashboardErrorCode =
@@ -65,6 +67,7 @@ export function dashboardProjection(
       status: "active",
       emailVerified: true,
       avatar: profile.avatar,
+      photo: photoVerification(profile.avatarStatus, profile.avatarReviewedAt, profile.avatarRejectionReason),
       completion: {
         percentage: completion.percentage,
         missingFields: [...completion.missingFields],

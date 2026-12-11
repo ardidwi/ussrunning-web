@@ -54,7 +54,8 @@ export function attendanceEffect(countAttempt = true):PassEffect<ScanEffect>{
  SELECT c.* FROM uss.check_ins c JOIN registration r ON r.id=c.registration_id WHERE NOT EXISTS(SELECT 1 FROM attendance_insert))`,
  resultSql:`SELECT jsonb_build_object('code',sd.code,'retryAfterSeconds',${rateSeconds(secs)},
  'data',(SELECT jsonb_build_object('event',jsonb_build_object('id',e.id,'title',e.title,'timezone',e.timezone),
- 'member',jsonb_build_object('memberId',a.member_id,'displayName',COALESCE(NULLIF(trim(a.display_name),''),a.member_id)),
+ 'member',jsonb_build_object('memberId',a.member_id,'displayName',COALESCE(NULLIF(trim(a.display_name),''),a.member_id),
+   'photoVerified',EXISTS(SELECT 1 FROM uss.member_profiles mp WHERE mp.account_id=a.id AND mp.avatar_status='approved' AND mp.avatar_reviewed_at IS NOT NULL)),
  'avatar',(SELECT ${avatarSql} FROM uss.member_profiles mp JOIN uss.media_assets m ON m.id=mp.avatar_media_id
    WHERE mp.account_id=a.id AND mp.avatar_status='approved' AND m.uploaded_by=a.id AND m.status='active'
      AND m.visibility='private' AND m.purpose='member_avatar'),

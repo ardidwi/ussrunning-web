@@ -4,6 +4,7 @@ import { downloadMemberCard } from "../utils/download-card";
 import type { MemberCardPresentationDTO } from "@/lib/member/member-card-types";
 import { Badge, Button } from "@/components/ui";
 import { MemberAvatar } from "./MemberAvatar";
+import { PhotoStatus } from "./PhotoStatus";
 import { MemberBarcode } from "./MemberBarcode";
 export function MemberCard({ card }: { card: MemberCardPresentationDTO }) {
   const lock = useRef(false);
@@ -28,10 +29,11 @@ export function MemberCard({ card }: { card: MemberCardPresentationDTO }) {
         <span>COMMUNITY IN MOTION</span>
       </div>
       <div className="uss-card-identity">
-        <MemberAvatar avatar={card.avatar} displayName={card.displayName} />
+        <MemberAvatar avatar={card.avatar} displayName={card.displayName} verified={card.photo?.state === "verified"} />
         <div>
           <h2>{card.displayName}</h2>
           <Badge tone="success">Active · Email verified</Badge>
+          {card.photo && <PhotoStatus verification={card.photo} audience="member" />}
         </div>
       </div>
       <dl>

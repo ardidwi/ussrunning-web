@@ -13,7 +13,7 @@ export interface MemberProfileDTO {
   account: { id: string; email: string; memberId: string; status: AccountStatus; emailVerified: boolean; displayName: string | null };
   profile: { fullName: string | null; phone: string | null; birthDate: string | null; gender: string | null; city: string | null;
     emergencyContactName: string | null; emergencyContactPhone: string | null; instagramHandle: string | null; jerseySize: string | null;
-    runningPreferences: RunningPreferences; avatar: AvatarDTO | null; avatarStatus?: import('./identity-types').AvatarStatus | null; avatarRejectionReason?: string | null; marketingConsent: boolean; marketingConsentAt: string | null;
+    runningPreferences: RunningPreferences; avatar: AvatarDTO | null; avatarStatus?: import('./identity-types').AvatarStatus | null; avatarRejectionReason?: string | null; avatarReviewedAt?: string | null; marketingConsent: boolean; marketingConsentAt: string | null;
     privacyConsentAt: string | null; updatedAt: string; version: string };
   completion: { percentage: number; missingFields: string[] };
 }

@@ -6,6 +6,7 @@ import CameraScanner from "@/features/check-in/components/CameraScanner";
 import { ServiceFeedback } from "@/features/shared/ServiceFeedback";
 import { lookupMemberBarcode, lookupMemberId } from "@/lib/member/identity-actions";
 import type { IdentityResult, MembershipLookup } from "@/lib/member/identity-types";
+import { PhotoStatus, PhotoVerifiedMark } from "@/features/member-card/components/PhotoStatus";
 
 const scannerErrors: Record<string, string> = {
   BARCODE_INVALID: "Enter the barcode from a USS Member Card.",
@@ -118,10 +119,15 @@ export function MemberScanner({ lookup = lookupMemberBarcode, lookupById = looku
               <>
                 <div className="uss-card-identity">
                   {result.data.photo
-                    ? <img className="uss-card-avatar" src={result.data.photo} alt="" width="84" height="84" referrerPolicy="no-referrer" />
+                    ? <span className="uss-card-avatar uss-scanner-photo">
+                        <img src={result.data.photo} alt="" width="84" height="84" referrerPolicy="no-referrer" />
+                        {result.data.photoVerified && <PhotoVerifiedMark />}
+                      </span>
                     : <span className="uss-card-avatar uss-scanner-no-photo" aria-hidden="true">?</span>}
                   <div>
                     <h2>{result.data.name}</h2>
+                    {result.data.photo && <PhotoStatus audience="staff"
+                      verification={{ state: result.data.photoVerified ? "verified" : "review", reason: null }} />}
                     <p>{result.data.memberId}</p>
                     <p>Account status: {result.data.status.replaceAll("_", " ")}</p>
                   </div>

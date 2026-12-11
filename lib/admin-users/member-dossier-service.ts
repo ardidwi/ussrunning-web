@@ -1,4 +1,5 @@
 import 'server-only';
+import { photoVerification, type PhotoVerification } from "@/lib/member/photo-verification";
 import { requirePermission } from '@/lib/authz/guards';
 import { signedAvatar } from '@/lib/member/avatar-storage';
 import { currentRequestContext } from '@/lib/observability/request-context';
@@ -23,6 +24,8 @@ export interface MemberDossierDTO {
     contact: { hasPhone: boolean; hasEmergencyContact: boolean };
     /** Approved photo only, as a short-lived (at most 5 minutes) signed URL; null when none or storage is unavailable. */
     photo: AvatarDTO | null;
+    /** Moderation status of the current photo (existing columns only). */
+    photoVerification: PhotoVerification;
     events: { eventTitle: string; eventSlug: string; startsAt: string; status: string; registeredAt: string; checkedInAt: string | null }[];
 }
 export interface MemberContactDTO { phone: string | null; emergencyContactName: string | null; emergencyContactPhone: string | null }
@@ -53,6 +56,7 @@ export async function getMemberDossier(input: unknown): Promise<MemberDossierDTO
             instagram: handle && INSTAGRAM.test(handle) ? '@' + handle.replace(/^@/, '') : (handle || null),
             contact: { hasPhone: d.hasPhone, hasEmergencyContact: d.hasEmergencyContact },
             photo: await signedAvatar(d.photo),
+            photoVerification: photoVerification(d.avatarStatus, d.avatarReviewedAt, d.avatarRejectionReason),
             events: d.events.map(e => ({ ...e, startsAt: iso(e.startsAt)!, registeredAt: iso(e.registeredAt)!, checkedInAt: iso(e.checkedInAt) })),
         };
     });

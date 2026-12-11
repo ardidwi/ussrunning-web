@@ -37,6 +37,7 @@ export default function DashboardReference({
       memberId: "USS-PREVIEW",
       status: "active",
       emailVerified: true,
+      photo: { state: scenario === "photo-review" ? "review" : "verified", reason: null },
       avatar:
         scenario === "avatar-error"
           ? {
