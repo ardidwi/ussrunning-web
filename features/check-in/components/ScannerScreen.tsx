@@ -20,6 +20,7 @@ import {
   uncertainScan,
   type ContextResult,
   type ScannerResult,
+  CORRECTED_ATTENDANCE_MESSAGE,
 } from "../model";
 import CameraScanner from "./CameraScanner";
 import { PhotoStatus, PhotoVerifiedMark } from "@/features/member-card/components/PhotoStatus";
@@ -194,6 +195,7 @@ export default function ScannerScreen({
   const retryScan = attendance?.state === "not_checked_in" && attendance.retryAllowed;
   const offerWalkIn = attendance?.state === "not_registered" && attendance.walkInOffered;
   const statusTitle = attendance?.state === "checked_in" ? "Checked in"
+    : attendance?.state === "corrected" ? "Attendance corrected"
     : attendance?.state === "not_checked_in" ? "Not checked in"
     : attendance?.state === "not_registered" ? "Not registered for this run" : null;
   return (
@@ -272,6 +274,7 @@ export default function ScannerScreen({
           {attendance?.state === "checked_in" && (
             <p>Recorded {eventDate(attendance.checkedInAt, event.timezone)}.</p>
           )}
+          {attendance?.state === "corrected" && <p>{CORRECTED_ATTENDANCE_MESSAGE}</p>}
           {status && !status.ok && !restricted && (
             <p>{status.code === "CHECK_IN_RATE_LIMITED"
               ? scanMessages.CHECK_IN_RATE_LIMITED

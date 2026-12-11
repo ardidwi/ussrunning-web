@@ -70,7 +70,7 @@ async function crewAttendance(value: unknown, operation: {kind:"status"} | {kind
     const input = memberScan(value);
     const result = await findCrewParticipant(account.id,input.eventId,input,operation);
     if (!result.ok) return result;
-    return { ok:true, data:{ checkedInAt:result.data.checkedInAt, eligible:result.data.eligible } };
+    return { ok:true, data:{ checkedInAt:result.data.checkedInAt, eligible:result.data.eligible, corrected:result.data.corrected } };
   } catch (error) {
     return failure(error,"crew_attendance");
   }

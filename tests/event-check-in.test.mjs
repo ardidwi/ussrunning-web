@@ -244,7 +244,7 @@ test('crew sees only live assigned runs and exact registered participants, witho
   assert.equal(participant.registrationStatus,'confirmed');
   assert.equal(participant.checkedInAt,null);
   assert.equal(participant.eligible,true);
-  assert.deepEqual(Object.keys(participant).sort(),['checkedInAt','eligible','memberId','name','photo','registrationId','registrationStatus']);
+  assert.deepEqual(Object.keys(participant).sort(),['checkedInAt','corrected','eligible','memberId','name','photo','registrationId','registrationStatus']);
   assert.equal((await query('SELECT count(*)::int n FROM uss.check_ins WHERE event_id=$1',[f.e.id]))[0].n,0);
   assert.equal((await query('SELECT count(*)::int n FROM uss.event_passes WHERE event_id=$1',[f.e.id]))[0].n,0);
  });
@@ -261,7 +261,7 @@ test('crew confirmation needs a matching registration and converges under concur
   assert.ok(good(first).checkedInAt);
   assert.equal(good(first).checkedInAt,good(second).checkedInAt);
   await query('UPDATE uss.events SET checkin_enabled=false WHERE id=$1',[f.e.id]);
-  assert.deepEqual(good(await crewApi.readAssignedAttendance(typed)),{checkedInAt:good(first).checkedInAt,eligible:false});
+  assert.deepEqual(good(await crewApi.readAssignedAttendance(typed)),{checkedInAt:good(first).checkedInAt,eligible:false,corrected:false});
   assert.equal((await crewApi.confirmAssignedAttendance(typed,match.registrationId)).code,'CHECK_IN_CLOSED');
  });
  const [record]=await attendance(f);
@@ -365,4 +365,39 @@ test("036 upgrades 035 additively: existing attendance stays attended and unvoid
     assert.deepEqual([row.voided_at, row.voided_by, row.void_correction_id], [null, null, null]);
     assert.equal((await q("SELECT count(*)::int n FROM uss.check_in_corrections"))[0].n, 0);
   } finally { await local.close(); }
+});
+
+test('036: a voided check-in shows as corrected to crew and is never re-admitted', async () => {
+ const f=await crewFixture();
+ assert.equal(good(await f.assign()).version,1);
+ const typed={eventId:f.e.id,value:'USS-'+f.num};
+ const match=await actors.run(f.crew, async () => good(await crewApi.lookupAssignedParticipant(typed)));
+ const first=await actors.run(f.crew, () => crewApi.confirmAssignedAttendance(typed,match.registrationId));
+ assert.ok(good(first).checkedInAt);
+ const [fix]=await query("SELECT * FROM uss.correct_attendance($1,$2,$3,'void','Wrong member scanned at the start line',NULL)",[f.root.id,f.e.id,match.registrationId]);
+ assert.equal(fix.code,'OK');
+ await actors.run(f.crew, async () => {
+  const again=good(await crewApi.lookupAssignedParticipant(typed));
+  assert.deepEqual([again.checkedInAt,again.eligible,again.corrected],[null,false,true]);
+  assert.deepEqual(good(await crewApi.readAssignedAttendance(typed)),{checkedInAt:null,eligible:false,corrected:true});
+  assert.equal((await crewApi.confirmAssignedAttendance(typed,match.registrationId)).code,'ATTENDANCE_CORRECTED');
+ });
+ const [row]=await query('SELECT count(*)::int n, bool_and(voided_at IS NOT NULL) voided FROM uss.check_ins WHERE registration_id=$1',[match.registrationId]);
+ assert.deepEqual([row.n,row.voided],[1,true]);
+});
+
+test('036: admin scan of a voided check-in reports a correction, re-admits nobody and status says corrected', async () => {
+ const f=await cardFixture();current=f.staff;
+ assert.equal((await cardScan(f,f.card)).code,'CHECK_IN_SUCCESS');
+ const root=await member('active','super_admin');
+ const [fix]=await query("SELECT * FROM uss.correct_attendance($1,$2,$3,'void','Did not start; scanned by mistake',NULL)",[root.id,f.e.id,f.r.id]);
+ assert.equal(fix.code,'OK');
+ current=f.staff;
+ const again=await cardScan(f,f.card);
+ assert.equal(again.code,'ATTENDANCE_CORRECTED');
+ assert.equal(again.ok,false);
+ const status=await scanApi.readCheckInStatus({eventId:f.e.id,value:f.card});
+ assert.deepEqual(status.ok && status.attendance,{state:'corrected'});
+ const rows=await query('SELECT voided_at IS NOT NULL voided FROM uss.check_ins WHERE registration_id=$1',[f.r.id]);
+ assert.deepEqual(rows.map(r=>r.voided),[true]);
 });

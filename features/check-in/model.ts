@@ -12,6 +12,7 @@ export type ContextResult =
   { ok: true; data: ScannerContext } | { ok: false; code: string };
 export type ScannerResult = ScanResult | { ok: false; code: "NETWORK_ERROR" };
 /** Owner wording when the check-in outcome is unknown. Reconcile before offering a retry. */
+export const CORRECTED_ATTENDANCE_MESSAGE = "Attendance was corrected by an admin. Do not check in again; ask a super admin to restore it.";
 export const UNCERTAIN_SCAN_MESSAGE = "We couldn't confirm the result. Check your status before trying again.";
 export function uncertainScan(code: string) {
   return code === "CONFLICT" || code === "SERVER_ERROR" || code === "NETWORK_ERROR";
@@ -19,6 +20,7 @@ export function uncertainScan(code: string) {
 export const scanMessages: Record<CheckInCode | "NETWORK_ERROR", string> = {
   CHECK_IN_SUCCESS: "Checked in",
   ALREADY_CHECKED_IN: "Already checked in",
+  ATTENDANCE_CORRECTED: CORRECTED_ATTENDANCE_MESSAGE,
   PASS_INVALID: "This Event Pass is not valid. Scan the runner's Member Card instead.",
   PASS_REVOKED: "This Event Pass is no longer valid.",
   PASS_EXPIRED: "This Event Pass has expired.",

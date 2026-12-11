@@ -72,7 +72,8 @@ export async function findCrewParticipant(actor: string, eventId: string, input:
       ${scanRate("$1", "$2", "$5", "$6")},
       match AS MATERIALIZED (
         SELECT a.id, a.display_name, a.member_number, r.id AS registration_id,
-          r.status AS registration_status, r.cancelled_at, c.checked_in_at, e.accepting,
+          r.status AS registration_status, r.cancelled_at, CASE WHEN c.voided_at IS NULL THEN c.checked_in_at END AS checked_in_at,
+          c.voided_at IS NOT NULL AS corrected, e.accepting,
           a.status='active' AND a.email_verified_at IS NOT NULL AND
             CASE WHEN p.id IS NULL THEN cardinality(uss.member_profile_missing(a.id))=0
               ELSE p.status='active' AND p.format_version=1
@@ -91,6 +92,7 @@ export async function findCrewParticipant(actor: string, eventId: string, input:
           WHEN EXISTS(SELECT 1 FROM scan_rate WHERE attempts>$5) THEN 'CHECK_IN_RATE_LIMITED'
           WHEN $7<>'status' AND NOT EXISTS(SELECT 1 FROM event WHERE accepting) THEN 'CHECK_IN_CLOSED'
           WHEN NOT EXISTS(SELECT 1 FROM match) THEN 'NOT_REGISTERED_FOR_EVENT'
+          WHEN $7='confirm' AND EXISTS(SELECT 1 FROM match WHERE corrected) THEN 'ATTENDANCE_CORRECTED'
           WHEN $7='confirm' AND EXISTS(SELECT 1 FROM match WHERE checked_in_at IS NULL AND
             (registration_status<>'confirmed' OR cancelled_at IS NOT NULL)) THEN 'REGISTRATION_NOT_CONFIRMED'
           WHEN $7='confirm' AND EXISTS(SELECT 1 FROM match WHERE checked_in_at IS NULL AND NOT eligible) THEN 'ACCOUNT_INELIGIBLE'
@@ -117,7 +119,8 @@ export async function findCrewParticipant(actor: string, eventId: string, input:
          'name',COALESCE(NULLIF(trim(x.display_name),''),uss.format_member_number(x.member_number)),
          'memberId',uss.format_member_number(x.member_number),'registrationStatus',x.registration_status,
          'checkedInAt',COALESCE((SELECT checked_in_at FROM recorded),x.checked_in_at),
-         'eligible',x.accepting AND x.eligible AND x.registration_status='confirmed' AND x.cancelled_at IS NULL,
+         'eligible',x.accepting AND x.eligible AND x.registration_status='confirmed' AND x.cancelled_at IS NULL AND NOT x.corrected,
+         'corrected',x.corrected,
          'avatar',(SELECT ${avatarSql} FROM uss.member_profiles mp JOIN uss.media_assets m ON m.id=mp.avatar_media_id
            WHERE $7='lookup' AND x.eligible AND x.registration_status='confirmed' AND x.cancelled_at IS NULL AND mp.account_id=x.id AND mp.avatar_status='approved'
             AND m.uploaded_by=x.id AND m.status='active' AND m.visibility='private' AND m.purpose='member_avatar'))

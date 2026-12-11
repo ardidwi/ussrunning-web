@@ -8,7 +8,7 @@ import { confirmAssignedAttendance, lookupAssignedParticipant, readAssignedAtten
 import type { CrewParticipant, CrewRun } from "@/lib/checkin/event-crew-types";
 import { eventDate } from "@/features/event-registration/model";
 import { parseMemberIdInput } from "@/lib/member/member-id-contract";
-import { blockedCode, memberCardShape, scanMessages } from "../model";
+import { blockedCode, CORRECTED_ATTENDANCE_MESSAGE, memberCardShape, scanMessages } from "../model";
 import CameraScanner from "./CameraScanner";
 
 export function CrewScanner({ run }: { run: CrewRun }) {
@@ -80,7 +80,7 @@ export function CrewScanner({ run }: { run: CrewRun }) {
       if (outcome.ok) {
         setParticipant({ ...participant, ...outcome.data });
         setUncertain(false);
-        if (readOnly && !outcome.data.checkedInAt) setMessage("No attendance was recorded.");
+        if (readOnly && !outcome.data.checkedInAt) setMessage(outcome.data.corrected ? CORRECTED_ATTENDANCE_MESSAGE : "No attendance was recorded.");
       } else if (outcome.code === "SERVER_ERROR" || outcome.code === "CONFLICT") {
         setUncertain(true);
         setMessage("We couldn't confirm the result. Check the attendance status before trying again.");
@@ -130,7 +130,8 @@ export function CrewScanner({ run }: { run: CrewRun }) {
           </div>
           {!participant.checkedInAt && (!participant.photo || photoFailed) && <p>Photo unavailable. Verify the runner another way before checking them in.</p>}
           <p>Registration: {participant.registrationStatus[0].toUpperCase() + participant.registrationStatus.slice(1)}</p>
-          {!participant.eligible && !participant.checkedInAt && <p>Check-in is unavailable for this registration.</p>}
+          {participant.corrected && <p role="status">{CORRECTED_ATTENDANCE_MESSAGE}</p>}
+          {!participant.corrected && !participant.eligible && !participant.checkedInAt && <p>Check-in is unavailable for this registration.</p>}
           {participant.checkedInAt && <p role="status">Checked in {eventDate(participant.checkedInAt, run.timezone)}</p>}
           <div className="uss-admin-button-row">
             {uncertain

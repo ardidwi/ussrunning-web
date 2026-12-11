@@ -42,6 +42,7 @@ export function attendanceEffect(countAttempt = true):PassEffect<ScanEffect>{
  OR (SELECT COALESCE(checkin_closes_at,ends_at)<=COALESCE(checkin_opens_at,starts_at) FROM event) THEN 'CHECK_IN_WINDOW_UNCONFIGURED'
  WHEN clock_timestamp()<(SELECT COALESCE(checkin_opens_at,starts_at) FROM event) THEN 'CHECK_IN_NOT_OPEN'
  WHEN clock_timestamp()>=(SELECT COALESCE(checkin_closes_at,ends_at) FROM event) THEN 'CHECK_IN_CLOSED'
+ WHEN EXISTS(SELECT 1 FROM uss.check_ins c JOIN registration r ON c.registration_id=r.id WHERE c.voided_at IS NOT NULL) THEN 'ATTENDANCE_CORRECTED'
  WHEN EXISTS(SELECT 1 FROM uss.check_ins c JOIN registration r ON c.registration_id=r.id) THEN 'ALREADY_CHECKED_IN'
  ELSE 'CHECK_IN_SUCCESS' END code FROM decision d)`,ctes:`
  attendance_insert AS (INSERT INTO uss.check_ins(registration_id,event_id,event_pass_id,checked_in_by,checked_in_at)
@@ -113,13 +114,14 @@ export async function readAttendanceStatus(lookup: StatusLookup): Promise<Attend
    ), registration AS MATERIALIZED (
     SELECT r.* FROM uss.event_registrations r JOIN allowed e ON e.id=r.event_id JOIN target t ON t.id=r.account_id
    ), attendance AS MATERIALIZED (
-    SELECT c.checked_in_at FROM uss.check_ins c JOIN registration r ON r.id=c.registration_id AND r.event_id=c.event_id
+    SELECT c.checked_in_at, c.voided_at IS NOT NULL AS corrected FROM uss.check_ins c JOIN registration r ON r.id=c.registration_id AND r.event_id=c.event_id
    ), decision AS MATERIALIZED (
     SELECT CASE
      WHEN NOT EXISTS(SELECT 1 FROM authority) THEN 'FORBIDDEN'
      WHEN NOT EXISTS(SELECT 1 FROM event) THEN 'EVENT_NOT_ELIGIBLE'
      WHEN NOT EXISTS(SELECT 1 FROM allowed) THEN 'CHECK_IN_RATE_LIMITED'
      WHEN NOT EXISTS(SELECT 1 FROM target) THEN CASE WHEN $6::text IS NOT NULL THEN 'PASS_INVALID' ELSE 'MEMBER_NOT_FOUND' END
+     WHEN EXISTS(SELECT 1 FROM attendance WHERE corrected) THEN 'corrected'
      WHEN EXISTS(SELECT 1 FROM attendance) THEN 'checked_in'
      WHEN EXISTS(SELECT 1 FROM registration) THEN 'not_checked_in'
      ELSE 'not_registered'
@@ -133,6 +135,7 @@ export async function readAttendanceStatus(lookup: StatusLookup): Promise<Attend
     WHEN d.code='checked_in' THEN jsonb_build_object('ok',true,'eventId',$3::uuid,'attendance',
      jsonb_build_object('state',d.code,'checkedInAt',
       (SELECT to_char(checked_in_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') FROM attendance)))
+    WHEN d.code='corrected' THEN jsonb_build_object('ok',true,'eventId',$3::uuid,'attendance',jsonb_build_object('state',d.code))
     WHEN d.code='not_checked_in' THEN jsonb_build_object('ok',true,'eventId',$3::uuid,'attendance',
      jsonb_build_object('state',d.code,'retryAllowed',EXISTS(
        SELECT 1 FROM allowed e,target t,registration r WHERE e.accepting AND t.active
@@ -147,7 +150,7 @@ export async function readAttendanceStatus(lookup: StatusLookup): Promise<Attend
        SELECT 1 FROM allowed e,target t WHERE e.accepting AND e.allow_walk_ins AND t.active AND $9::boolean
        AND cardinality(uss.member_profile_missing(t.id))=0 AND (e.capacity IS NULL OR (
         SELECT count(*) FROM uss.event_registrations r WHERE r.event_id=e.id AND
-         (r.status='confirmed' OR EXISTS(SELECT 1 FROM uss.check_ins c WHERE c.registration_id=r.id))
+         (r.status='confirmed' OR EXISTS(SELECT 1 FROM uss.check_ins c WHERE c.registration_id=r.id AND c.voided_at IS NULL))
        )<e.capacity)
      )))
     WHEN d.code='CHECK_IN_RATE_LIMITED' THEN jsonb_build_object('ok',false,'code',d.code,'retryAfterSeconds',${rateSeconds('$8')})
