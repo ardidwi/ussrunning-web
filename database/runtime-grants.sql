@@ -42,6 +42,10 @@ GRANT EXECUTE ON FUNCTION uss.manage_account(uuid,uuid,text,integer,text) TO :"a
 -- BE-18 runtime role management is intentionally narrow. Bootstrap remains DB-owner-only.
 GRANT EXECUTE ON FUNCTION uss.manage_role(uuid,uuid,text,text,integer,text) TO :"app_role";
 
+-- Event Crew assignments are read for scoped lookups and changed only by the guarded routine.
+REVOKE INSERT, UPDATE ON uss.event_crew_assignments FROM :"app_role";
+GRANT EXECUTE ON FUNCTION uss.manage_event_crew_assignment(uuid,uuid,uuid,text,integer,timestamptz,text) TO :"app_role";
+
 -- Member Identity: issuance by account provisioning. The bootstrap function remains owner-only.
 GRANT USAGE ON SEQUENCE uss.member_number_sequence TO :"app_role";
 
