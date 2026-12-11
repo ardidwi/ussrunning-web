@@ -1,13 +1,14 @@
 import 'server-only';
 import {resolveManagedPassWithEffect,checkInMemberWithEffect} from '@/lib/passes/pass-service';
-import {LEGACY_PASS_PREFIX} from '@/lib/passes/pass-validation';
+import {requirePermission} from '@/lib/authz/guards';
+import {LEGACY_PASS_PREFIX, memberScan, resolution} from '@/lib/passes/pass-validation';
 import {PassError} from '@/lib/passes/pass-errors';
 import {AccountError} from '@/lib/auth/errors';
 import {AuthorizationError} from '@/lib/authz/errors';
 import {CheckInConfigError} from './check-in-config';
 import {signedAvatar} from "@/lib/member/avatar-storage";
-import {attendanceEffect} from './check-in-repository';
-import type {CheckInCode,ScanEffect,ScanResult} from './check-in-types';
+import {attendanceEffect, readAttendanceStatus} from './check-in-repository';
+import type {AttendanceStatusResult,CheckInCode,ScanEffect,ScanResult} from './check-in-types';
 import {logEvent} from '@/lib/observability/logger';
 import {walkInOffered} from './walk-in-repository';
 const passCodes:Record<string,CheckInCode>={
@@ -29,6 +30,25 @@ export async function checkInScan(value:unknown):Promise<ScanResult>{
 export async function checkInEventPass(value:unknown):Promise<ScanResult>{
  return checkIn(async()=>({...(await resolveManagedPassWithEffect(value,attendanceEffect)),malformed:false}));
 }
+export async function checkInStatus(value:unknown):Promise<AttendanceStatusResult> {
+ try {
+  const {account} = await requirePermission('events.manage');
+  const raw = value && typeof value === 'object' ? (value as {value?:unknown}).value : undefined;
+  const lookup = typeof raw === 'string' && raw.trim().toUpperCase().startsWith(LEGACY_PASS_PREFIX)
+   ? resolution(value) : memberScan(value);
+  const status = await readAttendanceStatus({...lookup, actorId:account.id});
+  return 'malformed' in lookup && lookup.malformed && !status.ok && status.code === 'MEMBER_NOT_FOUND'
+   ? {ok:false,code:'MEMBER_BARCODE_INVALID'} : status;
+ } catch (error) {
+  return scannerFailure(error, 'attendance_status');
+ }
+}
+
+/** Completes an admitted walk-in. The protected admission transaction already spent the scanner quota. */
+export async function completeAdmittedWalkIn(value:unknown):Promise<ScanResult> {
+ return checkIn(() => checkInMemberWithEffect(value, () => attendanceEffect(false)));
+}
+
 async function checkIn(run:()=>Promise<{effect:ScanEffect|null;malformed:boolean}>):Promise<ScanResult>{
  try {
   const r=await run(),e=r.effect;
@@ -41,7 +61,12 @@ async function checkIn(run:()=>Promise<{effect:ScanEffect|null;malformed:boolean
   }
   if(r.malformed&&e.code==='MEMBER_NOT_FOUND')return {ok:false,code:'MEMBER_BARCODE_INVALID'};
   return {ok:false,code:e.code};
- }catch(e){
+ } catch (error) {
+  return scannerFailure(error, 'check_in');
+ }
+}
+
+function scannerFailure(e: unknown, stage: 'check_in' | 'attendance_status'): {ok:false;code:CheckInCode} {
   if(e instanceof CheckInConfigError)return {ok:false,code:'CHECK_IN_NOT_CONFIGURED'};
   if(e instanceof PassError)return {ok:false,code:passCodes[e.code]??'SERVER_ERROR'};
   if(e instanceof AccountError){
@@ -50,7 +75,6 @@ async function checkIn(run:()=>Promise<{effect:ScanEffect|null;malformed:boolean
   }
   if(e instanceof AuthorizationError)return {ok:false,code:e.code==='INSUFFICIENT_PERMISSION'?'FORBIDDEN':'SERVER_ERROR'};
   // D5.3: unexpected scanner failure; sanitized cause only (never the scanned token or member data).
-  logEvent('error','scanner.failure',{stage:'check_in',cause:e});
+  logEvent('error','scanner.failure',{stage,cause:e});
   return {ok:false,code:'SERVER_ERROR'};
- }
 }

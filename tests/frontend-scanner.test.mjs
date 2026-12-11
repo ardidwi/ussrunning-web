@@ -139,6 +139,20 @@ test("manual adapter delegates exactly eventId and untouched value", async () =>
   assert.deepEqual(await api.submitCheckIn(eventId, token), success);
   assert.deepEqual(received, { eventId, value: token });
 });
+test("status adapter uses a dedicated action with the selected event and exact credential", async () => {
+  let received;
+  const status = { ok: true, eventId, attendance: { state: "not_checked_in", retryAllowed: true } };
+  const api = loader({
+    "@/lib/checkin/check-in-actions": {
+      readCheckInStatus: async (input) => ((received = input), status),
+      scanEventPass: () => assert.fail("status must never check in a participant"),
+      addWalkInScan: () => assert.fail("status must never add a walk-in"),
+    },
+    "@/lib/events/event-actions": {},
+  })("features/check-in/api/actions.ts");
+  assert.deepEqual(await api.readAttendanceStatus(eventId, token), status);
+  assert.deepEqual(received, { eventId, value: token });
+});
 test("trusted managed context is projected without unrelated fields", async () => {
   const api = loader({
     "@/lib/checkin/check-in-actions": {},

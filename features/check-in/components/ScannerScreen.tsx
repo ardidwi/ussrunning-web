@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
+import type { AttendanceStatusResult } from "@/lib/checkin/check-in-types";
 import type { AvatarDTO } from "@/lib/member/profile-types";
 import { Button, LinkButton } from "@/components/ui/Button";
 import { Field } from "@/components/ui/Field";
@@ -7,7 +8,7 @@ import { Input } from "@/components/ui/Input";
 import { ServiceFeedback } from "@/features/shared/ServiceFeedback";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { eventDate } from "@/features/event-registration/model";
-import { readScannerContext, submitCheckIn, submitWalkIn } from "../api/actions";
+import { readAttendanceStatus, readScannerContext, submitCheckIn, submitWalkIn } from "../api/actions";
 import {
   blockedCode,
   checkInHref,
@@ -24,12 +25,14 @@ import CameraScanner from "./CameraScanner";
 export type ScannerAdapter = {
   read: typeof readScannerContext;
   scan: typeof submitCheckIn;
+  status?: typeof readAttendanceStatus;
   /** Walk-in (migration 033); optional so reference adapters without it never show the button. */
   walkIn?: typeof submitWalkIn;
 };
 const production: ScannerAdapter = {
   read: readScannerContext,
   scan: submitCheckIn,
+  status: readAttendanceStatus,
   walkIn: submitWalkIn,
 };
 /** Falls back to the explicit "no photo" mark when the signed URL is rejected or has expired. */
@@ -54,14 +57,17 @@ export default function ScannerScreen({
 }) {
   const [context, setContext] = useState(initial),
     [phase, setPhase] = useState<
-      "idle" | "submitting" | "result" | "refreshing"
+      "idle" | "submitting" | "reconciling" | "result" | "refreshing"
     >("idle"),
     [result, setResult] = useState<ScannerResult | null>(null),
+    [status, setStatus] = useState<AttendanceStatusResult | null>(null),
+    [lastAction, setLastAction] = useState<"scan" | "walk-in">("scan"),
     [value, setValue] = useState(""),
     [wait, setWait] = useState(0),
     // The last scanned Member Card / USS ID, kept only until "Scan next" (walk-in confirm and Check status).
     [lastScan, setLastScan] = useState("");
   const lock = useRef(scanLatch()),
+    pending = useRef(false),
     mounted = useRef(true),
     resultRef = useRef<HTMLDivElement>(null),
     inputRef = useRef<HTMLInputElement>(null);
@@ -83,28 +89,51 @@ export default function ScannerScreen({
     if (!context.ok || phase !== "idle" || !lock.current.take()) return;
     setValue("");
     setLastScan(payload.trim());
+    setLastAction("scan");
     await submit(() => scanShape(payload) ? adapter.scan(eventId, payload.trim()) : null);
   }
   /** Staff confirmed the walk-in; the server re-checks the setting, capacity and window before adding anyone. */
   async function addWalkIn() {
     const walkIn = adapter.walkIn;
-    if (!walkIn || !lastScan || phase !== "result") return;
+    if (!walkIn || !lastScan || phase !== "result" || pending.current) return;
+    setLastAction("walk-in");
     await submit(() => walkIn(eventId, lastScan));
   }
-  /** Unknown outcome: ask the server again with the same card before anything else. Never adds a walk-in. */
   async function checkStatus() {
-    if (!lastScan || phase !== "result") return;
-    await submit(() => adapter.scan(eventId, lastScan));
+    const read = adapter.status;
+    if (!read || !lastScan || phase !== "result" || wait || pending.current) return;
+    pending.current = true;
+    setPhase("reconciling");
+    let outcome: AttendanceStatusResult;
+    try {
+      const response = await read(eventId, lastScan);
+      outcome = response.ok && response.eventId !== eventId
+        ? { ok: false, code: "SERVER_ERROR" }
+        : response;
+    } catch {
+      outcome = { ok: false, code: "SERVER_ERROR" };
+    } finally {
+      pending.current = false;
+    }
+    if (!mounted.current) return;
+    setStatus(outcome);
+    setWait(outcome.ok ? 0 : retrySeconds(outcome));
+    setPhase("result");
   }
   async function submit(run: () => Promise<ScannerResult> | null) {
+    if (pending.current) return;
+    pending.current = true;
     setPhase("submitting");
     setResult(null);
+    setStatus(null);
     let outcome: ScannerResult;
     try {
-      const pending = run();
-      outcome = pending ? scopedResult(await pending, eventId) : { ok: false, code: "MEMBER_BARCODE_INVALID" };
+      const request = run();
+      outcome = request ? scopedResult(await request, eventId) : { ok: false, code: "MEMBER_BARCODE_INVALID" };
     } catch {
       outcome = { ok: false, code: "NETWORK_ERROR" };
+    } finally {
+      pending.current = false;
     }
     if (!mounted.current) return;
     setResult(outcome);
@@ -151,8 +180,18 @@ export default function ScannerScreen({
         returnTo={checkInHref(eventId)}
       />
     );
-  const event = context.data,
-    restricted = result && !result.ok && blockedCode(result.code);
+  const event = context.data;
+  const attendance = status?.ok ? status.attendance : null;
+  const confirmed = attendance?.state === "checked_in";
+  const walkInSaved = result && !result.ok && "walkInSaved" in result && result.walkInSaved;
+  const uncertain = result && !result.ok && (walkInSaved || uncertainScan(result.code));
+  const restricted = status && !status.ok && blockedCode(status.code) ? status.code
+    : result && !result.ok && blockedCode(result.code) ? result.code : null;
+  const retryScan = attendance?.state === "not_checked_in" && attendance.retryAllowed;
+  const offerWalkIn = attendance?.state === "not_registered" && attendance.walkInOffered;
+  const statusTitle = attendance?.state === "checked_in" ? "Checked in"
+    : attendance?.state === "not_checked_in" ? "Not checked in"
+    : attendance?.state === "not_registered" ? "Not registered for this run" : null;
   return (
     <div className="uss-scanner">
       <header className="uss-member-panel">
@@ -167,25 +206,29 @@ export default function ScannerScreen({
           Change event
         </LinkButton>
       </header>
+      {phase === "reconciling" && <p role="status">Checking attendance statusâ€¦</p>}
       {phase === "result" && result ? (
         <div
           ref={resultRef}
           tabIndex={-1}
           role="status"
           aria-live="polite"
-          className={`uss-member-panel uss-scanner-result ${result.ok ? "is-success" : "is-error"}`}
+          className={`uss-member-panel uss-scanner-result ${result.ok || confirmed ? "is-success" : "is-error"}`}
         >
           <p className="uss-member-kicker">
-            {result.ok
+            {confirmed ? "EXISTING ATTENDANCE" : result.ok
               ? result.code === "ALREADY_CHECKED_IN"
                 ? "EXISTING ATTENDANCE"
                 : "ATTENDANCE CONFIRMED"
-              : "CHECK-IN NOT CONFIRMED"}
+              : walkInSaved ? "WALK-IN REGISTRATION SAVED" : "CHECK-IN NOT CONFIRMED"}
           </p>
           <h2>
-            {scanMessages[result.code] ??
+            {statusTitle ?? scanMessages[result.code] ??
               "Check-in is unavailable. Contact the event lead."}
           </h2>
+          {walkInSaved && !confirmed && (
+            <p>The registration is saved and holds a place. Check attendance status before retrying check-in.</p>
+          )}
           {result.ok && (
             <>
               {/* D4.2: identity photo is a short-lived (<=300s) signed private URL issued only for an
@@ -219,25 +262,45 @@ export default function ScannerScreen({
               <Button onClick={() => void addWalkIn()}>Add as walk-in</Button>
             </>
           )}
-          {!result.ok && uncertainScan(result.code) && lastScan && (
+          {attendance?.state === "checked_in" && (
+            <p>Recorded {eventDate(attendance.checkedInAt, event.timezone)}.</p>
+          )}
+          {status && !status.ok && !restricted && (
+            <p>{status.code === "CHECK_IN_RATE_LIMITED"
+              ? scanMessages.CHECK_IN_RATE_LIMITED
+              : "Attendance status is unavailable. The check-in is still unconfirmed."}</p>
+          )}
+          {uncertain && !attendance && !restricted && lastScan && adapter.status && (
             <Button disabled={wait > 0} onClick={() => void checkStatus()}>Check status</Button>
           )}
-          {wait > 0 && <p>You can scan again in {wait} seconds.</p>}
-          {restricted ? (
+          {retryScan && (
+            <Button onClick={() => {
+              setLastAction("scan");
+              void submit(() => adapter.scan(eventId, lastScan));
+            }}>Retry check-in</Button>
+          )}
+          {attendance?.state === "not_checked_in" && !retryScan && (
+            <p>Check-in is unavailable for this registration. Contact the event lead.</p>
+          )}
+          {offerWalkIn && adapter.walkIn && (
+            <Button onClick={() => void addWalkIn()}>
+              {lastAction === "walk-in" ? "Retry adding walk-in" : "Add as walk-in"}
+            </Button>
+          )}
+          {wait > 0 && <p>You can try again in {wait} seconds.</p>}
+          {restricted && (
             <ServiceFeedback
-              code={
-                result.code === "FORBIDDEN"
-                  ? "INSUFFICIENT_PERMISSION"
-                  : result.code
-              }
+              code={restricted === "FORBIDDEN" ? "INSUFFICIENT_PERMISSION" : restricted}
               returnTo={checkInHref(eventId)}
             />
-          ) : (
+          )}
+          {!restricted && (!uncertain || attendance) && (
             <Button
               disabled={wait > 0}
               onClick={() => {
                 setLastScan("");
                 setResult(null);
+                setStatus(null);
                 setPhase("idle");
                 lock.current.release();
                 setTimeout(() => inputRef.current?.focus(), 0);
@@ -248,7 +311,7 @@ export default function ScannerScreen({
           )}
         </div>
       ) : null}
-      <div className="uss-scanner-grid" hidden={phase === "result"}>
+      <div className="uss-scanner-grid" hidden={phase === "result" || phase === "reconciling"}>
         <CameraScanner
           enabled={phase === "idle"}
           onDecode={(payload) => void scan(payload)}

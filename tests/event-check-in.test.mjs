@@ -6,17 +6,26 @@ import {resolve,dirname} from 'node:path';
 import {createRequire} from 'node:module';
 import {randomUUID,randomBytes,createHash} from 'node:crypto';
 import vm from 'node:vm';
+import { AsyncLocalStorage } from 'node:async_hooks';
 import {PGlite} from '@electric-sql/pglite';
 import {citext} from '@electric-sql/pglite/contrib/citext';
 import {pgcrypto} from '@electric-sql/pglite/contrib/pgcrypto';
 import {migrate,loadMigrations} from '../scripts/database/migrations.mjs';
 const require=createRequire(import.meta.url),ts=require('typescript'),pg=new PGlite({extensions:{citext,pgcrypto}});
-let current=null,race=null,failDb=false;const traces=[];
+let current=null,race=null,failDb=false,afterAdmission=null;const traces=[];
+const actors = new AsyncLocalStorage();
 const key1=randomBytes(32).toString('hex'),key2=randomBytes(32).toString('hex');
 process.env.EVENT_PASS_TOKEN_KEYS=JSON.stringify({first:key1,second:key2});process.env.EVENT_PASS_TOKEN_KEY_ID='first';
 const query=async(text,params=[])=>{if(failDb)throw Error('PRIVATE EMAIL TOKEN SQL');return(await pg.query(text,params)).rows;};
-const sql={query:(text,params=[])=>({text,params}),transaction:(statements,opts)=>{assert.equal(opts.isolationLevel,'ReadCommitted');if(failDb)throw Error('PRIVATE EMAIL TOKEN SQL');traces.push(statements);return pg.transaction(async tx=>{const results=[];for(let i=0;i<statements.length;i++){if(i===4&&race){const fn=race;race=null;await fn(tx);}results.push((await tx.query(statements[i].text,statements[i].params)).rows);}return results;});}};
-const modules=new Map();function load(file){file=resolve(file);if(modules.has(file))return modules.get(file).exports;const m={exports:{}};modules.set(file,m);const code=ts.transpileModule(readFileSync(file,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;const req=s=>{if(s==='server-only')return{};if(s==='@/lib/db')return{query,getSql:()=>sql};if(s==='./account-provisioning')return{getCurrentAccount:async()=>current};if(s.startsWith('@/'))return load(resolve(s.slice(2)+'.ts'));if(s.startsWith('.'))return load(resolve(dirname(file),s+'.ts'));return require(s);};vm.runInThisContext('(function(require,module,exports){'+code+'\n})',{filename:file})(req,m,m.exports);return m.exports;}
+const sql={query:(text,params=[])=>({text,params}),transaction:async (statements,opts)=>{assert.equal(opts.isolationLevel,'ReadCommitted');if(failDb)throw Error('PRIVATE EMAIL TOKEN SQL');traces.push(statements);const results = await pg.transaction(async tx=>{const results=[];for(let i=0;i<statements.length;i++){if(i===4&&race){const fn=race;race=null;await fn(tx);}results.push((await tx.query(statements[i].text,statements[i].params)).rows);}return results;});
+ if (afterAdmission && statements.at(-1).text.includes("'registration.walk_in_added'") && results.at(-1)[0].code === 'OK') {
+  const afterCommit = afterAdmission;
+  afterAdmission = null;
+  await afterCommit();
+ }
+ return results;
+}};
+const modules=new Map();function load(file){file=resolve(file);if(modules.has(file))return modules.get(file).exports;const m={exports:{}};modules.set(file,m);const code=ts.transpileModule(readFileSync(file,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;const req=s=>{if(s==='server-only')return{};if(s==='@/lib/db')return{query,getSql:()=>sql};if(s==='./account-provisioning')return{getCurrentAccount:async()=>actors.getStore()??current};if(s.startsWith('@/'))return load(resolve(s.slice(2)+'.ts'));if(s.startsWith('.'))return load(resolve(dirname(file),s+'.ts'));return require(s);};vm.runInThisContext('(function(require,module,exports){'+code+'\n})',{filename:file})(req,m,m.exports);return m.exports;}
 const scanApi=load('lib/checkin/check-in-actions.ts');
 const api=load('lib/passes/pass-actions.ts'),svc=load('lib/passes/pass-service.ts'),tokens=load('lib/passes/pass-token.ts'),registrations=load('lib/registrations/registration-actions.ts');
 const migrations=await loadMigrations(new URL('../database/migrations/',import.meta.url));
@@ -123,4 +132,82 @@ test('walk-in refuses closed check-in, incomplete profile, an existing cancelled
  const d=await walkInFixture();current=d.owner;assert.equal((await walkIn(d,d.guestCard)).code,'FORBIDDEN');current=null;assert.equal((await walkIn(d,d.guestCard)).code,'UNAUTHENTICATED');assert.equal((await regsOf(d,d.guest.id)).length,0);
  const e=await walkInFixture();assert.equal((await walkIn(e,'USS-'+randomUUID().toUpperCase())).code,'MEMBER_NOT_FOUND');assert.equal((await walkIn(e,'<script>')).code,'MEMBER_BARCODE_INVALID');});
 test('walk-ins switched off after the offer are refused under lock',async()=>{const f=await walkInFixture();race=tx=>tx.query('UPDATE uss.events SET allow_walk_ins=false WHERE id=$1',[f.e.id]);assert.deepEqual(await walkIn(f,f.guestCard),{ok:false,code:'WALK_INS_OFF'});assert.equal((await regsOf(f,f.guest.id)).length,0);});
-test('runtime role can add a walk-in',async()=>{const f=await walkInFixture();await pg.exec('CREATE ROLE walkin_runtime');await pg.exec(readFileSync('database/runtime-grants.sql','utf8').replaceAll(':"app_role"','walkin_runtime'));try{await pg.exec('SET ROLE walkin_runtime');assert.equal((await walkIn(f,f.guestCard)).code,'CHECK_IN_SUCCESS');}finally{await pg.exec('RESET ROLE');}});
+test('a walk-in registration stays saved if the window closes after admission', async () => {
+ const f = await walkInFixture({ capacity: 2 });
+ afterAdmission = () => query("UPDATE uss.events SET checkin_opens_at=now()-interval '2 hours',checkin_closes_at=now()-interval '1 hour' WHERE id=$1", [f.e.id]);
+ assert.deepEqual(await walkIn(f, f.guestCard), { ok: false, code: 'CHECK_IN_CLOSED', walkInSaved: true });
+ const [saved] = await regsOf(f, f.guest.id);
+ assert.equal(saved.status, 'confirmed');
+ assert.equal(saved.source, 'walk_in');
+ assert.equal((await query('SELECT * FROM uss.check_ins WHERE registration_id=$1', [saved.id])).length, 0);
+ const check = () => scanApi.readCheckInStatus({ eventId: f.e.id, value: f.guestCard });
+ assert.deepEqual((await check()).attendance, { state: 'not_checked_in', retryAllowed: false });
+
+ await query("UPDATE uss.events SET checkin_closes_at=now()+interval '1 hour' WHERE id=$1", [f.e.id]);
+ assert.deepEqual((await check()).attendance, { state: 'not_checked_in', retryAllowed: true });
+ const retry = good(await cardScan(f, f.guestCard));
+ assert.equal(retry.registration.id, saved.id);
+ assert.equal((await regsOf(f, f.guest.id)).length, 1);
+ assert.equal((await query('SELECT * FROM uss.check_ins WHERE registration_id=$1', [saved.id])).length, 1);
+});
+
+test('revoking staff access after walk-in admission prevents attendance and subsequent status lookup', async () => {
+ const f = await walkInFixture();
+ afterAdmission = () => query('DELETE FROM uss.account_roles WHERE account_id=$1', [f.staff.id]);
+ assert.deepEqual(await walkIn(f, f.guestCard), { ok: false, code: 'FORBIDDEN', walkInSaved: true });
+ const [saved] = await regsOf(f, f.guest.id);
+ assert.equal(saved.status, 'confirmed');
+ assert.equal((await query('SELECT * FROM uss.check_ins WHERE registration_id=$1', [saved.id])).length, 0);
+ assert.deepEqual(await scanApi.readCheckInStatus({ eventId: f.e.id, value: f.guestCard }), { ok: false, code: 'FORBIDDEN' });
+});
+
+test('a missing signing key or an exhausted scan allowance blocks admission before taking the place', async () => {
+ const f = await walkInFixture();
+ const keys = process.env.EVENT_PASS_TOKEN_KEYS;
+ delete process.env.EVENT_PASS_TOKEN_KEYS;
+ try {
+  assert.deepEqual(await walkIn(f, f.guestCard), { ok: false, code: 'CHECK_IN_NOT_CONFIGURED' });
+  assert.equal((await regsOf(f, f.guest.id)).length, 0);
+ } finally {
+  process.env.EVENT_PASS_TOKEN_KEYS = keys;
+ }
+ process.env.CHECK_IN_RATE_LIMIT_MAX_REQUESTS = '1';
+ try {
+  const blocked = await walkIn(f, f.guestCard);
+  assert.equal(blocked.code, 'CHECK_IN_RATE_LIMITED');
+  assert.ok(blocked.retryAfterSeconds > 0);
+  assert.equal((await regsOf(f, f.guest.id)).length, 0);
+  const g = await walkInFixture();
+  assert.equal((await walkIn(g, g.guestCard)).code, 'CHECK_IN_SUCCESS', 'admission and completion spend one attempt together');
+ } finally {
+  delete process.env.CHECK_IN_RATE_LIMIT_MAX_REQUESTS;
+ }
+});
+
+test('status after a lost reply observes a committed walk-in without adding records', async () => {
+ const f = await walkInFixture();
+ afterAdmission = () => { throw new Error('Synthetic lost reply after registration commit'); };
+ assert.deepEqual(await walkIn(f, f.guestCard), { ok: false, code: 'SERVER_ERROR' });
+ const [saved] = await regsOf(f, f.guest.id);
+ const read = async () => (await scanApi.readCheckInStatus({ eventId: f.e.id, value: f.guestCard })).attendance;
+ assert.deepEqual(await read(), { state: 'not_checked_in', retryAllowed: true });
+ assert.equal((await query('SELECT * FROM uss.check_ins WHERE registration_id=$1', [saved.id])).length, 0);
+ const recorded = good(await cardScan(f, f.guestCard));
+ assert.deepEqual(await read(), { state: 'checked_in', checkedInAt: recorded.checkIn.checkedInAt });
+ assert.equal((await regsOf(f, f.guest.id)).length, 1);
+ assert.equal((await query('SELECT * FROM uss.check_ins WHERE registration_id=$1', [saved.id])).length, 1);
+});
+
+test('concurrent RSVP and walk-in attempt share one final confirmed place', async () => {
+ const f = await walkInFixture({ capacity: 2 });
+ const applicant = await member();
+ const [rsvp, admission] = await Promise.all([
+  actors.run(applicant, () => registrations.registerCurrentAccountForEvent({ eventId: f.e.id })),
+  actors.run(f.staff, () => walkIn(f, f.guestCard)),
+ ]);
+ assert.notEqual(rsvp.ok, admission.ok, JSON.stringify({ rsvp, admission }));
+ assert.equal((await query("SELECT count(*)::int n FROM uss.event_registrations WHERE event_id=$1 AND status='confirmed'", [f.e.id]))[0].n, 2);
+ assert.match(traces.findLast(tx => tx.at(-1).text.includes("'registration.walk_in_added'"))[3].text, /FROM uss.events WHERE id=\$1 FOR UPDATE/);
+});
+
+test('runtime role can add a walk-in',async()=>{const f=await walkInFixture();await pg.exec('CREATE ROLE walkin_runtime');await pg.exec(readFileSync('database/runtime-grants.sql','utf8').replaceAll(':"app_role"','walkin_runtime'));try{await pg.exec('SET ROLE walkin_runtime');assert.equal((await walkIn(f,f.guestCard)).code,'CHECK_IN_SUCCESS');assert.equal((await scanApi.readCheckInStatus({eventId:f.e.id,value:f.guestCard})).attendance?.state,'checked_in');}finally{await pg.exec('RESET ROLE');}});

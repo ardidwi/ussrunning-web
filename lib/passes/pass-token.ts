@@ -23,9 +23,22 @@ export function validateToken(value: unknown): string {
   if (Buffer.from(suffix,'base64url').toString('base64url') !== suffix) throw new PassError('EVENT_PASS_VALIDATION_ERROR');
   return tokenHash(value);
 }
-export function candidate(eventId: string, registrationId: string) {
+function activeSigningKeyId(): string {
   const keyId=process.env.EVENT_PASS_TOKEN_KEY_ID;
   if (!keyId || !/^[a-zA-Z0-9_-]{1,32}$/.test(keyId)) throw new PassError('EVENT_PASS_NOT_CONFIGURED');
+  return keyId;
+}
+export function passSigningAvailable(): boolean {
+  try {
+    key(activeSigningKeyId());
+    return true;
+  } catch (error) {
+    if (!(error instanceof PassError)) throw error;
+    return false;
+  }
+}
+export function candidate(eventId: string, registrationId: string) {
+  const keyId=activeSigningKeyId();
   const id=randomUUID();
   return {id,keyId,hash:tokenHash(passValue(id,eventId,registrationId,keyId))};
 }
