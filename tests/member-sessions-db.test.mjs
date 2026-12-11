@@ -19,23 +19,40 @@ test('037 is additive: accounts rows, versions and columns are untouched by the 
  const cols=await query("SELECT column_name FROM information_schema.columns WHERE table_schema='uss' AND table_name='accounts' AND column_name ILIKE '%session%'");
  assert.equal(cols.length,0);
  const a=await account();
- const [r]=await query('SELECT * FROM uss.revoke_account_sessions($1)',[a.id]);
+ const [r]=await query('SELECT * FROM uss.revoke_account_sessions($1,$1,NULL)',[a.id]);
  assert.equal(r.code,'OK');
  assert.equal((await query('SELECT version FROM uss.accounts WHERE id=$1',[a.id]))[0].version,a.version,'sign out all never bumps the account version');
 });
 
-test('sign out all devices sets the cutoff and writes one audit row with the account id only',async()=>{
+const superAdmin=async()=>{const a=await account();await query("INSERT INTO uss.account_roles(account_id,role_id) SELECT $1,id FROM uss.roles WHERE code='super_admin'",[a.id]);return a;};
+const revoke=(actor,target,reason=null)=>query('SELECT * FROM uss.revoke_account_sessions($1,$2,$3)',[actor,target,reason]).then(r=>r[0]);
+const audits=id=>query("SELECT actor_account_id,change_summary FROM uss.audit_logs WHERE action='session.revoked_all' AND entity_id=$1 ORDER BY created_at",[id]);
+
+test('own sign out all devices: cutoff set, one audit row (self, time only)',async()=>{
  const a=await account();
- const [r]=await query('SELECT * FROM uss.revoke_account_sessions($1)',[a.id]);
+ const r=await revoke(a.id,a.id);
  assert.equal(r.code,'OK');
  const e=await epoch(a.id);assert.equal(e.reason,'sign_out_all');assert.equal(+e.valid_after,+r.valid_after);
- const audit=await query("SELECT actor_account_id,entity_id,change_summary FROM uss.audit_logs WHERE action='session.revoked_all' AND entity_id=$1",[a.id]);
- assert.equal(audit.length,1);assert.deepEqual(Object.keys(audit[0].change_summary),['validAfter']);
- const later=(await query('SELECT * FROM uss.revoke_account_sessions($1)',[a.id]))[0];
- assert.ok(+later.valid_after>=+r.valid_after,'a second sign out moves the cutoff forward');
- const s=await account('suspended');
- assert.equal((await query('SELECT code FROM uss.revoke_account_sessions($1)',[s.id]))[0].code,'SESSION_ACCOUNT_UNAVAILABLE');
- assert.equal((await query('SELECT code FROM uss.revoke_account_sessions($1)',[randomUUID()]))[0].code,'SESSION_ACCOUNT_UNAVAILABLE');
+ const rows=await audits(a.id);assert.equal(rows.length,1);assert.equal(rows[0].actor_account_id,a.id);
+ assert.deepEqual(Object.keys(rows[0].change_summary).sort(),['initiatedBy','validAfter']);assert.equal(rows[0].change_summary.initiatedBy,'self');
+ assert.ok(+(await revoke(a.id,a.id)).valid_after>=+r.valid_after,'a second sign out moves the cutoff forward');
+ assert.equal((await revoke(a.id,a.id,'not allowed')).code,'SESSION_INVALID','own sign out takes no reason');
+ {const s=(await account('suspended')).id;assert.equal((await revoke(s,s)).code,'SESSION_ACCOUNT_UNAVAILABLE');}
+ {const ghost=randomUUID();assert.equal((await revoke(ghost,ghost)).code,'SESSION_ACCOUNT_UNAVAILABLE');}
+});
+
+test('admin-initiated sign out all: super admins only, reason required, audited as admin with no email',async()=>{
+ const sa=await superAdmin(),plain=await account(),target=await account();
+ assert.equal((await revoke(plain.id,target.id,'lost phone reported')).code,'SESSION_FORBIDDEN');
+ assert.equal((await revoke(sa.id,target.id)).code,'SESSION_INVALID');
+ assert.equal((await revoke(sa.id,target.id,'no')).code,'SESSION_INVALID');
+ assert.equal((await revoke(sa.id,target.id,'<b>x</b> bad')).code,'SESSION_INVALID');
+ assert.equal(await epoch(target.id),undefined,'refused calls change nothing');
+ assert.equal((await revoke(sa.id,target.id,'lost phone reported')).code,'OK');
+ const rows=await audits(target.id);assert.equal(rows.length,1);assert.equal(rows[0].actor_account_id,sa.id);
+ assert.deepEqual(rows[0].change_summary.initiatedBy,'admin');assert.equal(rows[0].change_summary.reason,'lost phone reported');
+ assert.ok(!JSON.stringify(rows[0]).includes('@'),'no email in the audit row');
+ assert.equal((await revoke(sa.id,randomUUID(),'missing account')).code,'SESSION_ACCOUNT_UNAVAILABLE');
 });
 
 test('suspend, deactivate and reactivate end sessions; first activation after email verification does not',async()=>{
@@ -72,4 +89,19 @@ test('admin idle clock: OK while active, IDLE after 2 hours, per session start, 
  await query("UPDATE uss.admin_session_activity SET last_seen_at=now()-interval '2 days' WHERE account_id=$1 AND session_started_at=$2",[a.id,started]);
  await touch(new Date(Date.now()-1000).toISOString());
  assert.equal((await query('SELECT count(*)::int n FROM uss.admin_session_activity WHERE account_id=$1 AND session_started_at=$2',[a.id,started]))[0].n,0,'rows older than a day are cleared');
+});
+
+test('idle clock writes at most once a minute per account across its sessions',async()=>{
+ const a=await account(),s1=new Date(Date.now()-600e3).toISOString(),s2=new Date(Date.now()-500e3).toISOString();
+ const touch=s=>query('SELECT uss.touch_admin_session($1,$2) AS c',[a.id,s]).then(r=>r[0].c);
+ await touch(s1);await touch(s2);
+ await query("UPDATE uss.admin_session_activity SET last_seen_at=now()-interval '10 minutes' WHERE account_id=$1 AND session_started_at=$2",[a.id,s1]);
+ await query("UPDATE uss.admin_session_activity SET last_seen_at=now()-interval '30 seconds' WHERE account_id=$1 AND session_started_at=$2",[a.id,s2]);
+ assert.equal(await touch(s1),'OK');
+ const seen=(await query('SELECT last_seen_at FROM uss.admin_session_activity WHERE account_id=$1 AND session_started_at=$2',[a.id,s1]))[0].last_seen_at;
+ assert.ok(Date.now()-+seen>=9*60e3,'no write: the account was written under a minute ago');
+ await query("UPDATE uss.admin_session_activity SET last_seen_at=now()-interval '2 minutes' WHERE account_id=$1 AND session_started_at=$2",[a.id,s2]);
+ assert.equal(await touch(s1),'OK');
+ const after=(await query('SELECT last_seen_at FROM uss.admin_session_activity WHERE account_id=$1 AND session_started_at=$2',[a.id,s1]))[0].last_seen_at;
+ assert.ok(Date.now()-+after<60e3,'writes again once the minute has passed');
 });

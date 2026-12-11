@@ -29,26 +29,43 @@ REVOKE ALL ON FUNCTION uss.expire_sessions_on_status() FROM PUBLIC;
 CREATE TRIGGER account_session_expiry AFTER UPDATE OF status ON uss.accounts
   FOR EACH ROW EXECUTE FUNCTION uss.expire_sessions_on_status();
 
--- 3. "Sign out all devices" for the signed-in account. Audited with the account id only.
-CREATE FUNCTION uss.revoke_account_sessions(actor uuid)
+-- 3. "Sign out all devices". Own (target = actor, no reason) or admin-initiated (active, verified
+--    super_admin only, as for suspend; reason 5-500 chars). One audit row: who, whose, when, own vs admin.
+--    No IP, no email.
+CREATE FUNCTION uss.revoke_account_sessions(actor uuid, target uuid, reason text)
 RETURNS TABLE(code text, valid_after timestamptz)
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, uss AS $$
-DECLARE at timestamptz := clock_timestamp();
+DECLARE at timestamptz := clock_timestamp(); own boolean := actor = target;
 BEGIN
-  IF actor IS NULL OR NOT EXISTS (SELECT 1 FROM uss.accounts a WHERE a.id = actor AND a.status = 'active') THEN
+  IF actor IS NULL OR target IS NULL THEN RETURN QUERY SELECT 'SESSION_INVALID'::text, NULL::timestamptz; RETURN; END IF;
+  IF own AND reason IS NOT NULL THEN RETURN QUERY SELECT 'SESSION_INVALID'::text, NULL::timestamptz; RETURN; END IF;
+  IF NOT own AND (reason IS NULL OR length(btrim(reason)) < 5 OR length(reason) > 500 OR reason ~ '[<>[:cntrl:]]') THEN
+    RETURN QUERY SELECT 'SESSION_INVALID'::text, NULL::timestamptz; RETURN;
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM uss.accounts a WHERE a.id = actor AND a.status = 'active' AND a.email_verified_at IS NOT NULL) THEN
+    RETURN QUERY SELECT 'SESSION_ACCOUNT_UNAVAILABLE'::text, NULL::timestamptz; RETURN;
+  END IF;
+  IF NOT own AND NOT EXISTS (SELECT 1 FROM uss.account_roles ar JOIN uss.roles r ON r.id = ar.role_id
+      WHERE ar.account_id = actor AND r.code = 'super_admin') THEN
+    RETURN QUERY SELECT 'SESSION_FORBIDDEN'::text, NULL::timestamptz; RETURN;
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM uss.accounts a WHERE a.id = target) THEN
     RETURN QUERY SELECT 'SESSION_ACCOUNT_UNAVAILABLE'::text, NULL::timestamptz; RETURN;
   END IF;
   INSERT INTO uss.account_session_epochs(account_id, valid_after, reason, updated_at)
-    VALUES (actor, at, 'sign_out_all', at)
+    VALUES (target, at, 'sign_out_all', at)
     ON CONFLICT (account_id) DO UPDATE SET valid_after = EXCLUDED.valid_after, reason = EXCLUDED.reason, updated_at = EXCLUDED.updated_at;
   INSERT INTO uss.audit_logs(actor_account_id, action, entity_type, entity_id, change_summary)
-    VALUES (actor, 'session.revoked_all', 'account', actor, jsonb_build_object('validAfter', at));
+    VALUES (actor, 'session.revoked_all', 'account', target,
+      CASE WHEN own THEN jsonb_build_object('validAfter', at, 'initiatedBy', 'self')
+           ELSE jsonb_build_object('validAfter', at, 'initiatedBy', 'admin', 'reason', btrim(reason)) END);
   RETURN QUERY SELECT 'OK'::text, at;
 END $$;
-REVOKE ALL ON FUNCTION uss.revoke_account_sessions(uuid) FROM PUBLIC;
+REVOKE ALL ON FUNCTION uss.revoke_account_sessions(uuid, uuid, text) FROM PUBLIC;
 
 -- 4. Admin idle timeout: 2 hours without CMS activity ends the admin session. One row per account and
---    session start time; the session token is never stored. Touched at most every 5 minutes.
+--    session start time; the session token is never stored. Each session is touched at most every
+--    5 minutes and an account at most once a minute across all its sessions (owner: <= 1 write/user/min).
 CREATE TABLE uss.admin_session_activity (
   account_id uuid NOT NULL REFERENCES uss.accounts(id) ON DELETE CASCADE,
   session_started_at timestamptz NOT NULL,
@@ -73,7 +90,8 @@ BEGIN
     RETURN 'OK';
   END IF;
   IF seen < now_at - interval '2 hours' THEN RETURN 'IDLE'; END IF;
-  IF seen < now_at - interval '5 minutes' THEN
+  IF seen < now_at - interval '5 minutes' AND NOT EXISTS (SELECT 1 FROM uss.admin_session_activity o
+      WHERE o.account_id = actor AND o.last_seen_at > now_at - interval '1 minute') THEN
     UPDATE uss.admin_session_activity s SET last_seen_at = now_at WHERE s.account_id = actor AND s.session_started_at = started;
   END IF;
   RETURN 'OK';
