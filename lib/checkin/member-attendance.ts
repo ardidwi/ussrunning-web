@@ -32,7 +32,7 @@ export async function readOwnAttendance(cursorInput: unknown): Promise<Attendanc
          FROM uss.check_ins c
          JOIN uss.event_registrations r ON r.id=c.registration_id AND r.event_id=c.event_id
          JOIN uss.events e ON e.id=c.event_id
-         WHERE r.account_id=$1 AND c.checked_in_at<=statement_timestamp()
+         WHERE r.account_id=$1 AND c.voided_at IS NULL AND c.checked_in_at<=statement_timestamp()
            AND ($2::timestamptz IS NULL OR (c.checked_in_at,c.id)<($2::timestamptz,$3::uuid))
          ORDER BY c.checked_in_at DESC, c.id DESC LIMIT $4`,
         [account.id, cursor?.at ?? null, cursor?.id ?? null, ATTENDANCE_PAGE_SIZE + 1],

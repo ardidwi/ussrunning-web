@@ -336,15 +336,33 @@ test('035 upgrades 034 without reclassifying legacy attendance or assigning any 
   const [registration]=await q("INSERT INTO uss.event_registrations(event_id,account_id,status) VALUES($1,$2,'confirmed') RETURNING id",[event.id,account.id]);
   const [previous]=await q("INSERT INTO uss.check_ins(event_id,registration_id,checked_in_by) VALUES($1,$2,$3) RETURNING id,checked_in_at",
     [event.id,registration.id,account.id]);
-  assert.deepEqual((await migrate(runner,migrations)).executed,['035_event_crew_assignments.sql']);
+  assert.deepEqual((await migrate(runner,migrations.filter(m=>m.version<='035'))).executed,['035_event_crew_assignments.sql']);
   const [retained]=await q('SELECT id,checked_in_at,event_pass_id,crew_credential FROM uss.check_ins WHERE id=$1',[previous.id]);
   assert.deepEqual(retained,{...previous,event_pass_id:null,crew_credential:null});
   assert.deepEqual(await q('SELECT * FROM uss.event_crew_assignments'),[]);
   assert.deepEqual(await q("SELECT ar.account_id FROM uss.account_roles ar JOIN uss.roles r ON r.id=ar.role_id WHERE r.code='event_crew'"),[]);
-  assert.deepEqual((await migrate(runner,migrations)).executed,[]);
+  assert.deepEqual((await migrate(runner,migrations.filter(m=>m.version<='035'))).executed,[]);
  } finally {
   await local.close();
  }
 });
 
 test('runtime role can add a walk-in',async()=>{const f=await walkInFixture();await pg.exec('CREATE ROLE walkin_runtime');await pg.exec(readFileSync('database/runtime-grants.sql','utf8').replaceAll(':"app_role"','walkin_runtime'));try{await pg.exec('SET ROLE walkin_runtime');assert.equal((await walkIn(f,f.guestCard)).code,'CHECK_IN_SUCCESS');assert.equal((await scanApi.readCheckInStatus({eventId:f.e.id,value:f.guestCard})).attendance?.state,'checked_in');}finally{await pg.exec('RESET ROLE');}});
+
+test("036 upgrades 035 additively: existing attendance stays attended and unvoided", async () => {
+  const local = new PGlite({ extensions: { citext, pgcrypto } });
+  try {
+    const q = async (text, params = []) => (await local.query(text, params)).rows;
+    const runner = { query: q, transaction: s => local.transaction(async tx => { for (const item of s) await tx.query(item.text, item.params); }) };
+    await migrate(runner, migrations.filter(m => m.version < "036"));
+    const [account] = await q("INSERT INTO uss.accounts(auth_provider_user_id,email) VALUES('isolated-036','legacy036@example.test') RETURNING id");
+    const [event] = await q("INSERT INTO uss.events(slug,title,starts_at) VALUES('isolated-036-run','Synthetic 036 run',now()) RETURNING id");
+    const [registration] = await q("INSERT INTO uss.event_registrations(event_id,account_id,status) VALUES($1,$2,'confirmed') RETURNING id", [event.id, account.id]);
+    const [previous] = await q("INSERT INTO uss.check_ins(event_id,registration_id,checked_in_by) VALUES($1,$2,$3) RETURNING id,checked_in_at", [event.id, registration.id, account.id]);
+    assert.deepEqual((await migrate(runner, migrations)).executed, ["036_attendance_corrections_crew_retention.sql"]);
+    const [row] = await q("SELECT checked_in_at,voided_at,voided_by,void_correction_id FROM uss.check_ins WHERE id=$1", [previous.id]);
+    assert.equal(+row.checked_in_at, +previous.checked_in_at);
+    assert.deepEqual([row.voided_at, row.voided_by, row.void_correction_id], [null, null, null]);
+    assert.equal((await q("SELECT count(*)::int n FROM uss.check_in_corrections"))[0].n, 0);
+  } finally { await local.close(); }
+});

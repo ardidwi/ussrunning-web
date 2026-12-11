@@ -13,7 +13,7 @@ const dto = `jsonb_build_object('id',r.id,'accountId',r.account_id,'status',r.st
 export async function mutateRegistration(actorId: string, eventId: string, registrationId: string | null, managed: boolean, mode: 'register' | 'cancel', expectedVersion: string | null = null, reason: string | null = null) {
     const statement = `WITH authority AS MATERIALIZED (${authority}), event AS MATERIALIZED(SELECT * FROM uss.events WHERE id=$4),
  current AS MATERIALIZED(SELECT r.*,${versionSql} AS token FROM uss.event_registrations r WHERE r.event_id=$4 AND CASE WHEN $6='register' THEN r.account_id=$1 ELSE r.id=$5 END FOR UPDATE),
- occupancy AS MATERIALIZED(SELECT count(*)::bigint n FROM uss.event_registrations r WHERE r.event_id=$4 AND (r.status='confirmed' OR EXISTS(SELECT 1 FROM uss.check_ins c WHERE c.registration_id=r.id))),
+ occupancy AS MATERIALIZED(SELECT count(*)::bigint n FROM uss.event_registrations r WHERE r.event_id=$4 AND (r.status='confirmed' OR EXISTS(SELECT 1 FROM uss.check_ins c WHERE c.registration_id=r.id AND c.voided_at IS NULL))),
  decision AS MATERIALIZED(SELECT CASE
  WHEN NOT EXISTS(SELECT 1 FROM authority) THEN 'INSUFFICIENT_PERMISSION'
  WHEN $6='register' AND NOT $2 AND cardinality(uss.member_profile_missing($1))>0 THEN 'PROFILE_INCOMPLETE'
@@ -21,7 +21,7 @@ export async function mutateRegistration(actorId: string, eventId: string, regis
  WHEN $6='cancel' AND (NOT EXISTS(SELECT 1 FROM current) OR (NOT $2 AND (SELECT account_id FROM current)<>$1)) THEN 'REGISTRATION_NOT_FOUND'
  WHEN $6='cancel' AND (SELECT status FROM current)='cancelled' THEN 'OK'
  WHEN $6='cancel' AND (SELECT token FROM current)<>$9 THEN 'REGISTRATION_CONFLICT'
- WHEN EXISTS(SELECT 1 FROM uss.check_ins c JOIN current r ON r.id=c.registration_id) THEN 'REGISTRATION_NOT_CANCELLABLE'
+ WHEN EXISTS(SELECT 1 FROM uss.check_ins c JOIN current r ON r.id=c.registration_id WHERE c.voided_at IS NULL) THEN 'REGISTRATION_NOT_CANCELLABLE'
  WHEN $6='cancel' AND ((SELECT status FROM current)<>ALL($7::text[]) OR (SELECT status FROM event)<>ALL($8::text[]) OR (NOT $2 AND (SELECT status FROM event)<>'cancelled' AND clock_timestamp()>=(SELECT starts_at FROM event))) THEN 'REGISTRATION_NOT_CANCELLABLE'
  WHEN $6='register' AND ((SELECT visibility FROM event)='private' OR (SELECT status FROM event) IN ('draft','archived') OR (SELECT archived_at FROM event) IS NOT NULL) THEN 'REGISTRATION_NOT_AVAILABLE'
  WHEN $6='register' AND ((SELECT status FROM event)<>'registration_open' OR clock_timestamp()>=(SELECT starts_at FROM event) OR clock_timestamp()<(SELECT registration_opens_at FROM event) OR clock_timestamp()>=(SELECT registration_closes_at FROM event)) THEN 'REGISTRATION_CLOSED'
@@ -81,7 +81,7 @@ export interface ParticipantIdentityRow { registration_id: string; display_name:
 const participantColumns = `r.id registration_id,COALESCE(NULLIF(btrim(p.full_name),''),a.display_name) display_name,uss.format_member_number(a.member_number) member_id,a.email::text email,
  ${utc('c.checked_in_at')} checked_in_at,ep.status pass_status`;
 const participantJoins = `JOIN uss.accounts a ON a.id=r.account_id LEFT JOIN uss.member_profiles p ON p.account_id=a.id
- LEFT JOIN uss.check_ins c ON c.registration_id=r.id LEFT JOIN uss.event_passes ep ON ep.registration_id=r.id`;
+ LEFT JOIN uss.check_ins c ON c.registration_id=r.id AND c.voided_at IS NULL LEFT JOIN uss.event_passes ep ON ep.registration_id=r.id`;
 /** Staff-only identity for one bounded page of registrations already returned by listRegistrations. */
 export async function readParticipantIdentities(actorId: string, eventId: string, registrationIds: readonly string[]) {
     const rows = await query<{

@@ -3,7 +3,7 @@ import { readRuntimePrivileges } from "../runtime-privileges.mjs";
 import type { HealthCheck } from "../types";
 
 /** Highest migration file in database/migrations; a test keeps this in sync with the repository. */
-export const REPO_LATEST_MIGRATION = "035";
+export const REPO_LATEST_MIGRATION = "036";
 
 /**
  * One read-only schema marker per migration (table/index, column or uss function). The runtime role
@@ -45,6 +45,7 @@ export const MIGRATION_MARKERS: readonly { version: string; kind: "rel" | "col" 
   { version: "033", kind: "col", name: "uss.events:allow_walk_ins" },
   { version: "034", kind: "fn", name: "capture_photo_rejected" },
   { version: "035", kind: "rel", name: "uss.event_crew_assignments" },
+  { version: "036", kind: "rel", name: "uss.check_in_corrections" },
 ];
 
 const MARKER_SQL = `SELECT m->>'version' AS version, CASE m->>'kind'

@@ -31,7 +31,7 @@ export async function createWalkInRegistration(v:{actorId:string;roles:string[];
  target AS MATERIALIZED(SELECT * FROM uss.accounts WHERE id=$4::uuid),
  existing AS MATERIALIZED(SELECT r.id FROM uss.event_registrations r WHERE r.event_id=$3 AND r.account_id=$4::uuid FOR UPDATE),
  occupancy AS MATERIALIZED(SELECT count(*)::bigint n FROM uss.event_registrations r WHERE r.event_id=$3
-  AND (r.status='confirmed' OR EXISTS(SELECT 1 FROM uss.check_ins c WHERE c.registration_id=r.id))),
+  AND (r.status='confirmed' OR EXISTS(SELECT 1 FROM uss.check_ins c WHERE c.registration_id=r.id AND c.voided_at IS NULL))),
  decision AS MATERIALIZED(SELECT CASE
  WHEN NOT EXISTS(SELECT 1 FROM authority) THEN 'FORBIDDEN'
  WHEN EXISTS(SELECT 1 FROM scan_rate WHERE attempts>$6) THEN 'CHECK_IN_RATE_LIMITED'
@@ -74,7 +74,7 @@ export async function createWalkInRegistration(v:{actorId:string;roles:string[];
  */
 export async function walkInOffered(eventId:string):Promise<boolean>{
  const sql=getSql(),[rows]=await sql.transaction([sql.query(`SELECT e.allow_walk_ins AND e.checkin_enabled AND (e.capacity IS NULL OR
-  (SELECT count(*) FROM uss.event_registrations r WHERE r.event_id=e.id AND (r.status='confirmed' OR EXISTS(SELECT 1 FROM uss.check_ins c WHERE c.registration_id=r.id)))<e.capacity) AS offered
+  (SELECT count(*) FROM uss.event_registrations r WHERE r.event_id=e.id AND (r.status='confirmed' OR EXISTS(SELECT 1 FROM uss.check_ins c WHERE c.registration_id=r.id AND c.voided_at IS NULL)))<e.capacity) AS offered
   FROM uss.events e WHERE e.id=$1`,[eventId])],{isolationLevel:'ReadCommitted'});
  return (rows as {offered:boolean}[])[0]?.offered===true;
 }

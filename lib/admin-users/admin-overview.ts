@@ -78,7 +78,7 @@ export async function readAdminOverview(): Promise<AdminOverview> {
    'waitlisted',(SELECT count(*) FROM uss.event_registrations r WHERE r.event_id=l.id AND r.status='waitlisted'),
    'pending',(SELECT count(*) FROM uss.event_registrations r WHERE r.event_id=l.id AND r.status='pending'),
    'cancelled',(SELECT count(*) FROM uss.event_registrations r WHERE r.event_id=l.id AND r.status='cancelled'),
-   'checkedIn',(SELECT count(*) FROM uss.check_ins c WHERE c.event_id=l.id)) ORDER BY l.starts_at, l.id) FROM live l) items`,
+   'checkedIn',(SELECT count(*) FROM uss.check_ins c WHERE c.event_id=l.id AND c.voided_at IS NULL)) ORDER BY l.starts_at, l.id) FROM live l) items`,
                 [actor, rolesForPermission('events.manage'), EVENT_OPERATIONS_LIMIT]);
             if (!rows[0]?.authorized) throw new Error('unauthorized');
             return rows[0].items ?? [];
@@ -86,8 +86,8 @@ export async function readAdminOverview(): Promise<AdminOverview> {
         metric(roles, 'events.manage', async () => {
             const row = (await query<{ authorized: boolean; d7: number; d30: number }>(`WITH authority AS (${authority})
  SELECT EXISTS(SELECT 1 FROM authority) authorized,
-   (SELECT count(*)::int FROM uss.check_ins WHERE checked_in_at>=now()-interval '7 days' AND checked_in_at<=now() AND EXISTS(SELECT 1 FROM authority)) d7,
-   (SELECT count(*)::int FROM uss.check_ins WHERE checked_in_at>=now()-interval '30 days' AND checked_in_at<=now() AND EXISTS(SELECT 1 FROM authority)) d30`,
+   (SELECT count(*)::int FROM uss.check_ins WHERE voided_at IS NULL AND checked_in_at>=now()-interval '7 days' AND checked_in_at<=now() AND EXISTS(SELECT 1 FROM authority)) d7,
+   (SELECT count(*)::int FROM uss.check_ins WHERE voided_at IS NULL AND checked_in_at>=now()-interval '30 days' AND checked_in_at<=now() AND EXISTS(SELECT 1 FROM authority)) d30`,
                 [actor, rolesForPermission('events.manage')]))[0];
             if (!row?.authorized) throw new Error('unauthorized');
             return { last7Days: row.d7, last30Days: row.d30 };

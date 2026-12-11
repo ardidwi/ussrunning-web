@@ -48,7 +48,7 @@ const OWN_AUDIT_ACTIONS: Record<string, ActivityKind> = {
 export const ATTENDANCE_STATS_SQL = `WITH own AS MATERIALIZED (
   SELECT c.id, c.checked_in_at FROM uss.check_ins c
   JOIN uss.event_registrations r ON r.id=c.registration_id AND r.event_id=c.event_id
-  WHERE r.account_id=$1 AND c.checked_in_at<=statement_timestamp()
+  WHERE r.account_id=$1 AND c.voided_at IS NULL AND c.checked_in_at<=statement_timestamp()
 ), weeks AS (
   SELECT DISTINCT (date_trunc('week', statement_timestamp() AT TIME ZONE 'Asia/Jakarta')::date
     - date_trunc('week', checked_in_at AT TIME ZONE 'Asia/Jakarta')::date) / 7 AS delta FROM own
@@ -113,7 +113,7 @@ async function readActivity(accountId: string): Promise<ActivityItem[]> {
        FROM uss.check_ins c
        JOIN uss.event_registrations r ON r.id=c.registration_id AND r.event_id=c.event_id
        JOIN uss.events e ON e.id=c.event_id
-       WHERE r.account_id=$1 ORDER BY c.checked_in_at DESC LIMIT $2)
+       WHERE r.account_id=$1 AND c.voided_at IS NULL ORDER BY c.checked_in_at DESC LIMIT $2)
       UNION ALL
       (SELECT l.id::text, l.action, l.created_at, NULL
        FROM uss.audit_logs l

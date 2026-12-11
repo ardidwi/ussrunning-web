@@ -45,6 +45,10 @@ GRANT EXECUTE ON FUNCTION uss.manage_role(uuid,uuid,text,text,integer,text) TO :
 -- Event Crew assignments are read for scoped lookups and changed only by the guarded routine.
 REVOKE INSERT, UPDATE ON uss.event_crew_assignments FROM :"app_role";
 GRANT EXECUTE ON FUNCTION uss.manage_event_crew_assignment(uuid,uuid,uuid,text,integer,timestamptz,text) TO :"app_role";
+-- 036: corrections are read-only to the app; writes go through the guarded routines only.
+REVOKE INSERT, UPDATE ON uss.check_in_corrections FROM :"app_role";
+GRANT EXECUTE ON FUNCTION uss.correct_attendance(uuid,uuid,uuid,text,text,timestamptz) TO :"app_role";
+GRANT EXECUTE ON FUNCTION uss.purge_event_crew_history(boolean,text) TO :"app_role";
 
 -- Member Identity: issuance by account provisioning. The bootstrap function remains owner-only.
 GRANT USAGE ON SEQUENCE uss.member_number_sequence TO :"app_role";

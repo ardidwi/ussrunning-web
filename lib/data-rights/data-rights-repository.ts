@@ -46,7 +46,8 @@ const exportProjection = `jsonb_build_object(
       ORDER BY r.registered_at DESC, r.id)
     FROM uss.event_registrations r JOIN uss.events e ON e.id = r.event_id WHERE r.account_id = $1), '[]'::jsonb),
   'attendance', COALESCE((SELECT jsonb_agg(jsonb_build_object('registrationId', r.id, 'eventId', e.id, 'eventTitle', e.title,
-      'checkedInAt', ${utc("c.checked_in_at")}, 'checkpoint', c.checkpoint) ORDER BY c.checked_in_at DESC, c.id)
+      'checkedInAt', ${utc("c.checked_in_at")}, 'checkpoint', c.checkpoint,
+      'status', CASE WHEN c.voided_at IS NULL THEN 'attended' ELSE 'corrected_not_attended' END) ORDER BY c.checked_in_at DESC, c.id)
     FROM uss.check_ins c JOIN uss.event_registrations r ON r.id = c.registration_id AND r.event_id = c.event_id
       JOIN uss.events e ON e.id = r.event_id WHERE r.account_id = $1), '[]'::jsonb),
   'passes', COALESCE((SELECT jsonb_agg(jsonb_build_object('id', p.id, 'registrationId', p.registration_id, 'eventId', p.event_id,

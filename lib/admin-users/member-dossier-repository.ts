@@ -73,7 +73,7 @@ export function readMemberDossier(actor: string, target: string) {
       FROM (SELECT * FROM uss.event_registrations WHERE account_id=$3 AND EXISTS (SELECT 1 FROM member)
             ORDER BY registered_at DESC, id LIMIT ${DOSSIER_EVENT_LIMIT}) r
       JOIN uss.events e ON e.id=r.event_id
-      LEFT JOIN uss.check_ins c ON c.registration_id=r.id AND c.event_id=r.event_id
+      LEFT JOIN uss.check_ins c ON c.registration_id=r.id AND c.event_id=r.event_id AND c.voided_at IS NULL
     )
     SELECT CASE WHEN NOT EXISTS (SELECT 1 FROM authority) THEN 'INSUFFICIENT_PERMISSION'
       WHEN NOT EXISTS (SELECT 1 FROM member) THEN 'USER_NOT_FOUND' ELSE 'OK' END AS code,
