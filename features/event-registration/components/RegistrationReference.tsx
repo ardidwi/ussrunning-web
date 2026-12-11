@@ -75,10 +75,10 @@ export default function RegistrationReference({
   };
   const error = failures[scenario];
   const initial: HistoryResult = error
-    ? {
+    ? ({
         ok: false,
-        code: error as Extract<HistoryResult, { ok: false }>["code"],
-      }
+        code: error,
+      } as HistoryResult)
     : {
         ok: true,
         data: {

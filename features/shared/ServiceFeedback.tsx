@@ -46,6 +46,14 @@ export function ServiceFeedback({
         </LinkButton>
       </section>
     );
+  if (code === "SESSION_IDLE")
+    return (
+      <section className="uss-member-panel" role="status">
+        <h1>SIGNED OUT AFTER 2 HOURS.</h1>
+        <p>Your admin session was left idle for 2 hours, so we signed it out to keep member data safe.</p>
+        <LinkButton href="/admin/idle">Sign in again</LinkButton>
+      </section>
+    );
   if (code === "EMAIL_NOT_VERIFIED")
     return (
       <section className="uss-member-panel" role="status">

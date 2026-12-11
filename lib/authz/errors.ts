@@ -1,7 +1,7 @@
 import "server-only";
 import { AccountError } from "@/lib/auth/errors";
 import type { AccountErrorCode } from "@/lib/auth/errors";
-export type AuthorizationCode = AccountErrorCode | "INSUFFICIENT_PERMISSION" | "AUTHORIZATION_UNAVAILABLE";
+export type AuthorizationCode = AccountErrorCode | "INSUFFICIENT_PERMISSION" | "AUTHORIZATION_UNAVAILABLE" | "SESSION_IDLE";
 export class AuthorizationError extends Error {
     constructor(public readonly code: AuthorizationCode) { super(code); }
 }

@@ -30,6 +30,8 @@ import { CheckInWorkspace } from "@/features/cms/CheckInWorkspace";
 import { CrewWorkspace } from "@/features/check-in/components/CrewWorkspace";
 import { CrewAssignmentWorkspace } from "@/features/check-in/components/CrewAssignmentWorkspace";
 import { redirect } from "next/navigation";
+import { AdminIdleWatch } from "@/features/cms/AdminIdleWatch";
+import { idleApplies } from "@/lib/authz/admin-idle";
 import { ADMIN_SLOTS } from "@/features/cms/admin-slots";
 import { isAdminSlot } from "@/features/cms/admin-slot-metadata";
 import {
@@ -52,6 +54,8 @@ export default async function AdminPage({
     loadCmsPermissions(),
     searchParams,
   ]);
+  // 037: an idle admin session is signed out by the idle route, which shows the reason on /login.
+  if (!context.ok && context.code === "SESSION_IDLE") redirect("/admin/idle");
   if (!context.ok)
     return (
       <CmsStatusShell>
@@ -60,6 +64,7 @@ export default async function AdminPage({
     );
   const requestedModule = text(query, "module");
   const access = permissionView(context.data);
+  const idle = idleApplies(context.data.roles, context.data.permissions);
   const crewOnly = access.can("events.checkin") && !access.can("events.manage");
   if (!requestedModule && crewOnly) redirect("/admin?module=check-in");
   const module = cmsModule(requestedModule);
@@ -72,6 +77,7 @@ export default async function AdminPage({
   else if (module === "overview") {
     return (
       <PermissionsProvider snapshot={context.data}>
+        <AdminIdleWatch enabled={idle} />
         <AdminOverview snapshot={context.data} />
       </PermissionsProvider>
     );
@@ -132,6 +138,7 @@ export default async function AdminPage({
   } else content = <CmsModuleBoundary module={module} />;
   return (
     <PermissionsProvider snapshot={context.data}>
+      <AdminIdleWatch enabled={idle} />
       <CmsShell module={module} displayName={context.data.displayName}>
         {content}
       </CmsShell>

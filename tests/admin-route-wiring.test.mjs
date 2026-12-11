@@ -66,6 +66,9 @@ function route(context) {
     "@/features/check-in/components/CrewWorkspace": { CrewWorkspace: "crew-check-in" },
     "@/features/check-in/components/CrewAssignmentWorkspace": { CrewAssignmentWorkspace: "crew-assignment" },
     "@/features/history/query": { text: (query, key) => typeof query[key] === "string" ? query[key] : "" },
+    // 037 step 2: idle watch is covered by tests/admin-idle.test.mjs and rbac-history.
+    "@/features/cms/AdminIdleWatch": { AdminIdleWatch: "idle-watch" },
+    "@/lib/authz/admin-idle": { idleApplies: () => false },
   };
   // Other workspace imports are deliberately inert. Only the audited slot routes
   // are exercised here; unexpected execution of another service will fail.

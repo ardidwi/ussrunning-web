@@ -23,6 +23,7 @@ export async function dataRightsOperation<T>(fn: () => Promise<T>): Promise<T> {
     if (error instanceof AuthorizationError) {
       if (error.code === "INSUFFICIENT_PERMISSION") throw new DataRightsError("DATA_RIGHTS_FORBIDDEN");
       if (error.code === "AUTHORIZATION_UNAVAILABLE") throw new DataRightsError("DATA_RIGHTS_UNAVAILABLE");
+      if (error.code === "SESSION_IDLE") throw new AccountError("UNAUTHENTICATED");
       throw new AccountError(error.code);
     }
     // Structured, PII-free signal only; never SQL text, parameters or provider messages.

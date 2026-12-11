@@ -20,6 +20,7 @@ const sql={query:(text,params=[])=>({text,params}),transaction:async(statements,
  results.push((await tx.query(statements[i].text,statements[i].params)).rows);
  }return results;});
 }};
+let sessionStart=null; // 037: provider session start time seen by the admin idle clock.
 const modules=new Map();
 function load(file){file=resolve(file);if(modules.has(file))return modules.get(file).exports;const module={exports:{}};modules.set(file,module);
  const code=ts.transpileModule(readFileSync(file,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
@@ -27,6 +28,7 @@ function load(file){file=resolve(file);if(modules.has(file))return modules.get(f
   if(specifier==='server-only')return {};
   if(specifier==='@/lib/db')return {query:async(...args)=>{if(failDb)throw Error('secret DB and PII');if(historyRace && args[0].includes('WITH authority')){const race=historyRace;historyRace=null;await race();}return query(...args);},getSql:()=>{if(failDb)throw Error('secret DB and PII');return sql;}};
   if(specifier==='./account-provisioning')return {getCurrentAccount:async()=>current};
+  if(specifier==='@/lib/auth/session')return {getSessionStartedAt:async()=>sessionStart};
   if(specifier.startsWith('@/'))return load(resolve(specifier.slice(2)+'.ts'));
   if(specifier.startsWith('.'))return load(resolve(dirname(file),specifier+'.ts'));
   return require(specifier);
@@ -153,4 +155,21 @@ test('DB failure sanitized at guard/service/action boundary and no profile/card 
  assert.equal((await actions.getOwnMemberCard()).code,'PROFILE_INCOMPLETE');
  await completeMemberFixture(query,admin.id);
  assert.equal((await update({city:'Own city'})).ok,true);assert.equal((await actions.getOwnMemberCard()).ok,true);assert.equal((await load('lib/member/member-card-actions.ts').getOwnMemberCardPresentation()).ok,true);
+});
+
+// 037 step 2: the real guard records CMS activity and refuses an admin session idle for 2 hours.
+test('admin idle: CMS checks touch the clock, 2 idle hours refuse with SESSION_IDLE, crew-only and self-service never',async()=>{
+ const admin=await principal('admin');sessionStart=new Date(Date.now()-5*3600e3).toISOString();
+ await guards.requirePermission('events.manage');
+ const seen=await query('SELECT last_seen_at FROM uss.admin_session_activity WHERE account_id=$1',[admin.id]);assert.equal(seen.length,1);
+ await query("UPDATE uss.admin_session_activity SET last_seen_at=now()-interval '121 minutes' WHERE account_id=$1",[admin.id]);
+ await denied(()=>guards.requirePermission('events.manage'),'SESSION_IDLE');
+ await denied(()=>guards.requireAnyPermission(['events.manage','events.checkin']),'SESSION_IDLE');
+ assert.equal((await guards.requirePermission('profile.read.self')).account.id,admin.id,'member self-service is not timed out');
+ sessionStart=new Date().toISOString();
+ await guards.requirePermission('events.manage');
+ const crew=await principal('event_crew');sessionStart=new Date(Date.now()-5*3600e3).toISOString();
+ await guards.requirePermission('events.checkin');
+ assert.equal((await query('SELECT count(*)::int n FROM uss.admin_session_activity WHERE account_id=$1',[crew.id]))[0].n,0,'crew-only scanner users are never on the idle clock');
+ sessionStart=null;
 });
