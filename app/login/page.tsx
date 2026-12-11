@@ -5,6 +5,7 @@ import type { AuthFlow as Flow } from "@/lib/auth/contract";
 import { getAuthFormPolicy } from "@/lib/auth/form-policy";
 import { eventReturnPath, safeReturnPath } from "@/lib/auth/return-path";
 import { hasActiveSession } from "@/lib/auth/signed-in";
+import { keepsSignInForm, loginNotice } from "@/lib/auth/login-notice";
 import AuthShell from "@/components/auth/AuthShell";
 import type { Metadata } from "next";
 import { pageMetadata } from "@/features/seo/metadata";
@@ -31,9 +32,9 @@ export default async function LoginPage({
       : "login";
   const returnTo = safeReturnPath(params.returnTo);
   // P0b: an ordinary sign-in link must not make a signed-in member sign in again; they go where they were headed.
-  // Explicit recovery and expired-session flows stay reachable. Destination guards still decide account status,
+  // Explicit recovery, expired-session and re-auth (037) flows stay reachable. Destination guards still decide account status,
   // onboarding and permissions; this grants no access.
-  if (flow === "login" && params.reason !== "session-expired" && await hasActiveSession()) {
+  if (flow === "login" && !keepsSignInForm(params.reason) && await hasActiveSession()) {
     redirect(returnTo);
   }
   const [heading, description] = {
@@ -58,6 +59,7 @@ export default async function LoginPage({
           policy={getAuthFormPolicy()}
           returnTo={returnTo}
           sessionExpired={params.reason === "session-expired"}
+          notice={loginNotice(params.reason)}
         />
       ) : (
         <AuthFlow

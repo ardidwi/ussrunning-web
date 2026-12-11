@@ -18,6 +18,7 @@ const wait = () => new Promise(resolve => setTimeout(resolve, 400));
 const ok = async () => { await wait(); return { ok: true as const }; };
 const conflict = async () => { await wait(); return { ok: false as const, code: "USER_CONFLICT" }; };
 const adapters: AccountActionAdapters = {
+  signOutEverywhere: ok,
   lifecycle: { activate: ok, suspend: ok, deactivate: conflict },
   grantRole: ok,
   revokeRole: async () => { await wait(); return { ok: false as const, code: "ROLE_LAST_SUPER_ADMIN" }; },

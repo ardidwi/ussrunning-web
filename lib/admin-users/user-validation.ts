@@ -85,3 +85,17 @@ export function userMutation(value: unknown) {
         throw new UserError('USER_INVALID_INPUT');
     }
 }
+
+/** 037: admin "sign out all devices" — account id and a 5-500 character reason only. */
+export function userSessionRevocation(value: unknown) {
+    try {
+        const v = object(value, ['id', 'reason']);
+        const reason = text(v.reason, 500);
+        if (!reason || reason.length < 5 || /[<>]/.test(reason))
+            throw new Error();
+        return { id: uuid(v.id), reason };
+    }
+    catch {
+        throw new UserError('USER_INVALID_INPUT');
+    }
+}

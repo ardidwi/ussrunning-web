@@ -1,4 +1,5 @@
 "use client";
+import { LOGIN_NOTICES, type LoginNotice } from "@/lib/auth/login-notice";
 import Link from "next/link";
 import {
   useEffect,
@@ -43,6 +44,8 @@ export type AuthFlowProps = {
   token?: string;
   returnTo?: string;
   sessionExpired?: boolean;
+  /** 037: why the member is on the sign-in form (idle, signed out everywhere, re-auth). */
+  notice?: LoginNotice | null;
   verificationMode?: "link" | "code";
   adapter?: AuthAdapter;
   initialEmail?: string;
@@ -63,6 +66,7 @@ function FlowContent({
   token,
   returnTo,
   sessionExpired,
+  notice,
   verificationMode = "link",
   adapter = authAdapter,
   initialEmail,
@@ -383,12 +387,13 @@ function FlowContent({
     reset: ["Reset password", "Resetting password…"],
     verify: ["Verify email", "Verifying email…"],
   };
+  const shownNotice = flow === "login" ? notice ?? (sessionExpired ? LOGIN_NOTICES["session-expired"] : null) : null;
   return (
     <div className="uss-auth-flow">
-      {sessionExpired && flow === "login" && (
+      {shownNotice && (
         <div className="uss-auth-session" role="status">
-          <strong>Your session has expired.</strong>
-          <p>Sign in again to continue.</p>
+          <strong>{shownNotice.title}</strong>
+          <p>{shownNotice.body}</p>
         </div>
       )}
       {flow === "verify" && initialEmail && (

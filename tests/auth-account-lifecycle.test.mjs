@@ -278,3 +278,42 @@ test('incident 2026-12-11: a failing audit hook never turns a block into an acco
   await assert.rejects(repository.provisionAuthenticatedIdentity(user('disposable-hook-fails','a@mailinator.com'),async()=>{throw new Error('audit down');}),codeIs('ACCOUNT_NOT_PROVISIONED'));
   assert.equal((await query("SELECT count(*)::int n FROM uss.accounts WHERE auth_provider_user_id='disposable-hook-fails'"))[0].n,0);
 });
+
+// 037: the app-side session cutoff. A session that began before the account's cutoff is signed out.
+const cutoff=load('lib/auth/session-cutoff.ts');
+const setTimedSession=(u,startedAt)=>{setSession(u);provider.data.session={createdAt:startedAt,token:'not-returned'};};
+test('037 sign out all devices ends sessions that began before it; a new sign-in works',async()=>{
+  const u=user('cutoff-member');const old=new Date(Date.now()-3600e3);setTimedSession(u,old);
+  const account=await provisioning.getCurrentAccount();assert.ok(account);
+  await query("UPDATE uss.accounts SET status='active',email_verified_at=now() WHERE id=$1",[account.id]);
+  const [r]=await query('SELECT * FROM uss.revoke_account_sessions($1,$1,NULL)',[account.id]);assert.equal(r.code,'OK');
+  setTimedSession(u,old);
+  assert.equal(await provisioning.getCurrentAccount(),null,'the old session is signed out');
+  assert.equal(await cutoff.readSessionEnd(u.providerUserId,old.toISOString()),'signed_out_all');
+  setTimedSession(u,new Date(Date.now()+1000));
+  assert.equal((await provisioning.getCurrentAccount()).id,account.id,'a sign-in after the cutoff is accepted');
+  setTimedSession(u,new Date(new Date(r.valid_after).getTime()-2000));
+  assert.ok(await provisioning.getCurrentAccount(),'a few seconds of clock difference is tolerated');
+  setSession(u);
+  assert.equal(await provisioning.getCurrentAccount(),null,'a session without a start time is not trusted once a cutoff exists');
+});
+test('037 suspend ends sessions; the member signing in again is told the account status',async()=>{
+  const u=user('cutoff-suspended');const old=new Date(Date.now()-3600e3);setTimedSession(u,old);
+  const account=await provisioning.getCurrentAccount();
+  await query("UPDATE uss.accounts SET status='active',email_verified_at=now() WHERE id=$1",[account.id]);
+  assert.equal(await cutoff.readSessionEnd(u.providerUserId,old.toISOString()),null,'email verification keeps the session');
+  await query("UPDATE uss.accounts SET status='suspended' WHERE id=$1",[account.id]);
+  setTimedSession(u,old);
+  assert.equal(await provisioning.getCurrentAccount(),null);
+  assert.equal(await cutoff.readSessionEnd(u.providerUserId,old.toISOString()),'status_change');
+  setTimedSession(u,new Date(Date.now()+1000));
+  await assert.rejects(guards.requireActiveAccount(),codeIs('ACCOUNT_SUSPENDED'));
+});
+test('037 sessionEndedBy: no cutoff, before, after and tolerance',()=>{
+  const at=new Date('2026-12-11T10:00:00Z');
+  assert.equal(cutoff.sessionEndedBy(null,'2020-01-01T00:00:00Z'),null);
+  assert.equal(cutoff.sessionEndedBy({validAfter:at,reason:'signed_out_all'},'2026-12-11T09:59:00Z'),'signed_out_all');
+  assert.equal(cutoff.sessionEndedBy({validAfter:at,reason:'status_change'},'2026-12-11T09:59:56Z'),null);
+  assert.equal(cutoff.sessionEndedBy({validAfter:at,reason:'status_change'},'2026-12-11T09:59:54Z'),'status_change');
+  assert.equal(cutoff.sessionEndedBy({validAfter:at,reason:'status_change'},null),'status_change');
+});

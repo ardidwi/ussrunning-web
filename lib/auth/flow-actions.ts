@@ -6,6 +6,9 @@ import { getAuth, isAuthConfigured } from "./server";
 import type { AuthOperation, AuthResult } from "./contract";
 import { logEvent } from "@/lib/observability/logger";
 import { currentRequestContext } from "@/lib/observability/request-context";
+import { query } from "@/lib/db";
+import { requireActiveAccount } from "./guards";
+import { AccountError } from "./errors";
 /** Sanitized failure codes only: never the email, password, token or a provider message. */
 const quietFailures = new Set(["VALIDATION_ERROR"]);
 export async function runAuthOperation(operation: AuthOperation, input: FormData, returnTo?: string): Promise<AuthResult> {
@@ -29,4 +32,28 @@ export async function signOut(): Promise<void> {
   const result = await signOutAccount();
   if (!result.ok) throw new Error("Sign out is unavailable. Try again.");
   redirect("/");
+}
+
+/**
+ * 037: "Sign out all devices" for the signed-in member. Sets the account's session cutoff (audited as
+ * self), asks Neon Auth to revoke its sessions too (best effort; the cutoff alone already ends them in
+ * this app), signs out here, then shows the sign-in page with a plain message.
+ */
+export async function signOutEverywhere(): Promise<{ ok: false; code: string }> {
+  let accountId: string;
+  try {
+    accountId = (await requireActiveAccount()).id;
+  } catch (error) {
+    return { ok: false, code: error instanceof AccountError ? error.code : "SERVER_ERROR" };
+  }
+  try {
+    const [row] = await query<{ code: string }>("SELECT code FROM uss.revoke_account_sessions($1,$1,NULL)", [accountId]);
+    if (row?.code !== "OK") return { ok: false, code: row?.code ?? "SERVER_ERROR" };
+  } catch (error) {
+    logEvent("error", "auth.failure", { operation: "sign_out_everywhere", code: "SERVER_ERROR", cause: error });
+    return { ok: false, code: "SERVER_ERROR" };
+  }
+  try { await getAuth().revokeSessions(); } catch { /* the app-side cutoff already ended every session */ }
+  await signOutAccount();
+  redirect("/login?reason=signed_out_all");
 }

@@ -3,7 +3,7 @@
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button, Field, LinkButton, Modal, Textarea } from "@/components/ui";
-import { activateUser, deactivateUser, suspendUser } from "@/lib/admin-users/user-actions";
+import { activateUser, deactivateUser, signOutUserEverywhere, suspendUser } from "@/lib/admin-users/user-actions";
 import { grantManagedRole, revokeManagedRole } from "@/lib/admin-roles/role-actions";
 import { MANAGED_ELEVATED_ROLES, type ManagedElevatedRole } from "@/lib/admin-roles/role-types";
 import type { AccountStatus } from "@/lib/db/types";
@@ -19,19 +19,24 @@ export type AccountActionAdapters = {
   lifecycle: Record<LifecycleOperation, Mutation>;
   grantRole: Mutation;
   revokeRole: Mutation;
+  signOutEverywhere: (input: { id: string; reason: string }) => Promise<ActionResult>;
 };
 const serverAdapters: AccountActionAdapters = {
   lifecycle: { activate: activateUser, suspend: suspendUser, deactivate: deactivateUser },
   grantRole: grantManagedRole as Mutation,
   revokeRole: revokeManagedRole as Mutation,
+  signOutEverywhere: signOutUserEverywhere,
 };
 
 type Pending =
   | { kind: "lifecycle"; operation: LifecycleOperation }
+  | { kind: "sessions" }
   | { kind: "role"; operation: "grant" | "revoke"; role: ManagedElevatedRole };
 
 function pendingCopy(pending: Pending) {
   if (pending.kind === "lifecycle") return LIFECYCLE_COPY[pending.operation];
+  if (pending.kind === "sessions") return { label: "Sign out all devices", title: "Sign this member out on all devices?", tone: "danger" as const,
+    description: "Every phone and computer signed in to this account must sign in again. The account itself is not changed." };
   const label = ROLE_LABELS[pending.role];
   return pending.operation === "grant"
     ? { label: `Grant ${label}`, title: `Grant ${label} role?`, tone: "primary" as const,
@@ -79,13 +84,15 @@ export function AccountActions({
       const input = { id: member.id, expectedVersion: member.version, reason: reason.trim() };
       const result = pending.kind === "lifecycle"
         ? await adapters.lifecycle[pending.operation](input)
-        : await (pending.operation === "grant" ? adapters.grantRole : adapters.revokeRole)({ ...input, role: pending.role });
+        : pending.kind === "sessions"
+          ? await adapters.signOutEverywhere({ id: member.id, reason: input.reason })
+          : await (pending.operation === "grant" ? adapters.grantRole : adapters.revokeRole)({ ...input, role: pending.role });
       if (result.ok) {
         setNotice(`${pendingCopy(pending).label} saved. The audit history records your reason.`);
         setPending(null);
         router.refresh();
       } else {
-        setError({ code: result.code, message: messageFor(pending.kind === "lifecycle" ? USER_MESSAGES : ROLE_MESSAGES, result.code) });
+        setError({ code: result.code, message: messageFor(pending.kind === "role" ? ROLE_MESSAGES : USER_MESSAGES, result.code) });
       }
     } catch {
       setError({ code: "NETWORK_ERROR", message: "We couldn't reach the server. Nothing was changed; try again." });
@@ -108,6 +115,11 @@ export function AccountActions({
                   <Button key={operation} variant={LIFECYCLE_COPY[operation].tone} onClick={() => open({ kind: "lifecycle", operation })}>
                     {LIFECYCLE_COPY[operation].label}
                   </Button>))}</div>}
+          {!isSelf && member.status === "active" && (
+            <div className="uss-admin-button-row">
+              <Button variant="secondary" onClick={() => open({ kind: "sessions" })}>Sign out all devices</Button>
+            </div>
+          )}
         </section>
       )}
       {canManageRoles && (

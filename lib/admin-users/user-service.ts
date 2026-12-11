@@ -3,7 +3,9 @@ import { requirePermission } from '@/lib/authz/guards';
 import { hasPermission, isSystemRole, rolesForPermission } from '@/lib/authz/permissions';
 import { maskEmail } from './email-mask';
 import { userOperation } from './user-errors';
-import { userFilters, userRef, userMutation } from './user-validation';
+import { userFilters, userRef, userMutation, userSessionRevocation } from './user-validation';
+import { UserError, type UserCode } from './user-errors';
+import { query } from '@/lib/db';
 import * as repo from './user-repository';
 import type { UserRecord, ManagedUserDTO, UserOperation, RestrictedMemberDTO, MemberDirectoryEntry, MemberDirectoryPage, MemberDirectoryDetail } from './user-types';
 const timestamp = (v: string | null) => v ? new Date(v).toISOString() : null;
@@ -33,6 +35,17 @@ async function change(input: unknown, operation: UserOperation) {
 export async function activateUser(input: unknown) { return change(input, 'activate'); }
 export async function suspendUser(input: unknown) { return change(input, 'suspend'); }
 export async function deactivateUser(input: unknown) { return change(input, 'deactivate'); }
+const SESSION_CODES: Record<string, UserCode> = { SESSION_FORBIDDEN: 'USER_FORBIDDEN', SESSION_INVALID: 'USER_INVALID_INPUT', SESSION_ACCOUNT_UNAVAILABLE: 'USER_NOT_FOUND' };
+/** 037: a super admin signs a member out on every device. Reason required; audited as admin-initiated. */
+export async function signOutUserEverywhere(input: unknown) {
+    return userOperation(async () => {
+        const { account } = await requirePermission('users.manage'), v = userSessionRevocation(input);
+        if (v.id === account.id) throw new UserError('USER_SELF_ACTION_FORBIDDEN');
+        const [row] = await query<{ code: string }>('SELECT code FROM uss.revoke_account_sessions($1,$2,$3)', [account.id, v.id, v.reason]);
+        if (row?.code !== 'OK') throw new UserError(SESSION_CODES[row?.code ?? ''] ?? 'USER_UNAVAILABLE');
+        return { id: v.id, code: 'USER_SESSIONS_REVOKED' as const };
+    });
+}
 
 // K-03: members.read gives a restricted directory; users.manage keeps the full managed view.
 function restricted(r: UserRecord): RestrictedMemberDTO {
