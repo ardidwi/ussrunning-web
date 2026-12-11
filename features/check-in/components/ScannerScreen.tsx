@@ -206,7 +206,7 @@ export default function ScannerScreen({
           Change event
         </LinkButton>
       </header>
-      {phase === "reconciling" && <p role="status">Checking attendance statusâ€¦</p>}
+      {phase === "reconciling" && <p role="status">Checking attendance status…</p>}
       {phase === "result" && result ? (
         <div
           ref={resultRef}
