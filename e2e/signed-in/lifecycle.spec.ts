@@ -38,7 +38,7 @@ async function rsvp(page: Page) {
   return panel;
 }
 
-test("community run: create, onboard, RSVP + waitlist, pass, check-in, duplicate, attendance, cancellation", async ({ browser, request }) => {
+test("community run: create, onboard, RSVP + waitlist, pass, check-in, duplicate, attendance, cancellation", async ({ browser, request }, testInfo) => {
   test.setTimeout(300_000);
 
   // 1. Admin creates the Event in the CMS, enables check-in, then publishes and opens registration.
@@ -105,14 +105,32 @@ test("community run: create, onboard, RSVP + waitlist, pass, check-in, duplicate
   await expect(runner.getByRole("link", { name: "Open Member Card" })).toHaveAttribute("href", "/dashboard/member-card");
   expect(await runner.content()).not.toContain("USS-EVENT:");
 
-  // 5. Staff check-in by USS ID shows the runner; 6. the legacy Event Pass of the same registration is a duplicate.
+  // 5. A failed reply requires a status read before staff can choose to retry.
   await admin.goto(`/admin?module=check-in&event=${event.id}`);
   const manual = admin.getByLabel("Member ID or barcode");
   await manual.fill("USS-" + registration.n.padStart(6, "0"));
+  let dropNextAction = true;
+  await admin.route(url => url.pathname === "/admin" && url.searchParams.get("module") === "check-in", async route => {
+    if (!dropNextAction || route.request().method() !== "POST") return route.continue();
+    dropNextAction = false;
+    await route.fulfill({ status: 503, contentType: "text/plain", body: "Synthetic response failure before check-in" });
+  });
   await admin.getByRole("button", { name: "Check in" }).click();
+  const status = admin.getByRole("button", { name: "Check status" });
+  await expect(status).toBeVisible();
+  await expect(admin.getByRole("button", { name: "Retry check-in" })).toBeHidden();
+  await expect(admin.getByRole("button", { name: "Scan next" })).toBeHidden();
+  await status.click();
+  await expect(admin.getByRole("heading", { name: "Not checked in", exact: true })).toBeVisible();
+  const [beforeRetry] = await sql(request, "SELECT count(*)::text n FROM uss.check_ins WHERE event_id=$1", [event.id]);
+  expect(beforeRetry.n).toBe("0");
+  await admin.screenshot({ path: testInfo.outputPath("reconciled-before-explicit-retry.png") });
+  await admin.getByRole("button", { name: "Retry check-in" }).click();
   await expect(admin.getByText("Checked in", { exact: true }).first()).toBeVisible();
   await expect(admin.getByRole("heading", { name: "Citra Consent" })).toBeVisible();
   await expect(admin.getByRole("img", { name: /No photo available|Runner photo on file/ }).first()).toBeVisible();
+  await admin.screenshot({ path: testInfo.outputPath("confirmed-after-explicit-retry.png") });
+  // 6. The legacy Event Pass of the same registration is a duplicate.
   await admin.getByRole("button", { name: "Scan next" }).click();
   await expect(manual).toBeEnabled();
   const [pass] = await sql(request, "SELECT id FROM uss.event_passes WHERE registration_id=$1 AND revoked_at IS NULL", [registration.id]);

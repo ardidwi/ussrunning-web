@@ -35,16 +35,86 @@ const migrations = await loadMigrations(new URL('../database/migrations/', impor
 before(async () => migrate({ query, transaction: s => pg.transaction(async tx => { for (const q of s) await tx.query(q.text, q.params); }) }, migrations));
 after(async () => pg.close());
 const member = async (status = 'active', role = 'member') => { const a = (await query("INSERT INTO uss.accounts(auth_provider_user_id,email,status,email_verified_at,display_name) VALUES($1,$2,$3,CASE WHEN $3='active' THEN now() END,'Synthetic Runner') RETURNING *", [randomUUID(), randomUUID() + '@example.com', status]))[0]; await query('INSERT INTO uss.account_roles(account_id,role_id) SELECT $1,id FROM uss.roles WHERE code=$2', [a.id, role]); if (status === 'active') await completeMemberFixture(query, a.id); return { id: a.id, status: a.status, emailVerifiedAt: a.email_verified_at, email: a.email }; };
-async function scanFixture() {
+async function scanFixture({ issuePass = true } = {}) {
   const owner = await member(); current = owner;
   const e = (await query("INSERT INTO uss.events(slug,title,starts_at,ends_at,status,checkin_enabled,checkin_opens_at,checkin_closes_at) VALUES($1,'Identity Run',now()+interval '2 days',now()+interval '3 days','registration_open',true,now()-interval '1 hour',now()+interval '1 day') RETURNING id", [randomUUID()]))[0];
   const r = (await query("INSERT INTO uss.event_registrations(event_id,account_id,status) VALUES($1,$2,'confirmed') RETURNING id", [e.id, owner.id]))[0];
-  const issued = await api.issueCurrentEventPass({ eventId: e.id, registrationId: r.id }); assert.equal(issued.ok, true, JSON.stringify(issued));
+  const issued = issuePass ? await api.issueCurrentEventPass({ eventId: e.id, registrationId: r.id }) : null;
+  if (issued) assert.equal(issued.ok, true, JSON.stringify(issued));
   const staff = await member('active', 'admin'); current = staff;
-  return { owner, e, r, p: issued.data, staff };
+  return { owner, e, r, p: issued?.data, staff };
 }
 const scan = f => scanApi.scanEventPass({ eventId: f.e.id, value: f.p.barcode.value });
 const photoOf = async owner => (await query('SELECT m.* FROM uss.member_profiles p JOIN uss.media_assets m ON m.id=p.avatar_media_id WHERE p.account_id=$1', [owner.id]))[0];
+
+test('status reconciles a Member Card or USS ID without issuing a pass or creating attendance', async () => {
+  const f = await scanFixture({ issuePass: false });
+  const { barcode_value: card, n } = (await query(
+    'SELECT barcode_value,member_number::text AS n FROM uss.accounts WHERE id=$1', [f.owner.id],
+  ))[0];
+  const memberId = 'USS-' + n.padStart(6, '0');
+  const records = async () => (await query(`SELECT
+    (SELECT jsonb_agg(to_jsonb(r) ORDER BY r.id) FROM uss.event_registrations r WHERE r.event_id=$1) registrations,
+    (SELECT jsonb_agg(to_jsonb(p) ORDER BY p.id) FROM uss.event_passes p WHERE p.event_id=$1) passes,
+    (SELECT jsonb_agg(to_jsonb(c) ORDER BY c.id) FROM uss.check_ins c WHERE c.event_id=$1) attendance`, [f.e.id]))[0];
+  const before = await records();
+  const signCount = signRequests.length;
+  const read = value => scanApi.readCheckInStatus({ eventId: f.e.id, value });
+
+  for (const credential of [card, memberId]) {
+    assert.deepEqual(await read(credential), {
+      ok: true, eventId: f.e.id, attendance: { state: 'not_checked_in', retryAllowed: true },
+    });
+  }
+  assert.deepEqual(await records(), before);
+  assert.equal(signRequests.length, signCount);
+  assert.equal((await query("SELECT count(*)::int n FROM uss.audit_logs WHERE action='check_in.status_checked' AND entity_id=$1 AND actor_account_id=$2", [f.e.id, f.staff.id]))[0].n, 2);
+
+  const checked = await scanApi.scanEventPass({ eventId: f.e.id, value: card });
+  assert.equal(checked.code, 'CHECK_IN_SUCCESS');
+  await query("UPDATE uss.events SET checkin_enabled=false WHERE id=$1", [f.e.id]);
+  const recorded = await records();
+  const original = { ok: true, eventId: f.e.id, attendance: {
+    state: 'checked_in', checkedInAt: checked.data.checkIn.checkedInAt,
+  } };
+  assert.deepEqual(await read(memberId), original);
+  assert.deepEqual(await records(), recorded);
+  assert.equal(signRequests.length, signCount + 1);
+});
+
+test('status is event-scoped, permission-checked and uses the existing scan quota', async () => {
+  const f = await scanFixture();
+  const other = (await query("INSERT INTO uss.events(slug,title,starts_at,ends_at,status) VALUES($1,'Another run',now()+interval '2 days',now()+interval '3 days','registration_open') RETURNING id", [randomUUID()]))[0];
+  const card = (await query('SELECT barcode_value FROM uss.accounts WHERE id=$1', [f.owner.id]))[0].barcode_value;
+  const read = (value, eventId = f.e.id) => scanApi.readCheckInStatus({ eventId, value });
+
+  assert.deepEqual(await read(card, other.id), {
+    ok: true, eventId: other.id, attendance: { state: 'not_registered', walkInOffered: false },
+  });
+  assert.deepEqual(await read(f.p.barcode.value, other.id), { ok: false, code: 'PASS_INVALID' });
+  assert.equal((await read(f.p.barcode.value)).attendance.state, 'not_checked_in');
+  current = f.owner;
+  assert.deepEqual(await read(card), { ok: false, code: 'FORBIDDEN' });
+  current = f.staff;
+  const oldLimit = process.env.CHECK_IN_RATE_LIMIT_MAX_REQUESTS;
+  try {
+    process.env.CHECK_IN_RATE_LIMIT_MAX_REQUESTS = '1';
+    const limited = await read(card);
+    assert.equal(limited.code, 'CHECK_IN_RATE_LIMITED');
+    assert.ok(limited.retryAfterSeconds >= 1);
+    assert.equal((await scan(f)).code, 'CHECK_IN_RATE_LIMITED');
+  } finally {
+    if (oldLimit === undefined) delete process.env.CHECK_IN_RATE_LIMIT_MAX_REQUESTS;
+    else process.env.CHECK_IN_RATE_LIMIT_MAX_REQUESTS = oldLimit;
+  }
+  try {
+    failDb = true;
+    assert.deepEqual(await read(card), { ok: false, code: 'SERVER_ERROR' });
+  } finally {
+    failDb = false;
+  }
+});
+
 
 test('authorized check-in shows name and an approved photo signed for at most 300 seconds', async () => {
   storageMode = 'ok'; signRequests.length = 0;

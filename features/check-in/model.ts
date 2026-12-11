@@ -11,7 +11,7 @@ export type ScannerContext = {
 export type ContextResult =
   { ok: true; data: ScannerContext } | { ok: false; code: string };
 export type ScannerResult = ScanResult | { ok: false; code: "NETWORK_ERROR" };
-/** Owner wording when the check-in outcome is unknown. "Check status" re-sends the same card: a repeat is safe. */
+/** Owner wording when the check-in outcome is unknown. Reconcile before offering a retry. */
 export const UNCERTAIN_SCAN_MESSAGE = "We couldn't confirm the result. Check your status before trying again.";
 export function uncertainScan(code: string) {
   return code === "CONFLICT" || code === "SERVER_ERROR" || code === "NETWORK_ERROR";
