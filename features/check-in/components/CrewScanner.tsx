@@ -111,7 +111,7 @@ export function CrewScanner({ run }: { run: CrewRun }) {
                 <Input ref={input} value={value} onChange={event => setValue(event.target.value)}
                   disabled={busy} autoComplete="off" spellCheck={false} maxLength={80} />
               </Field>
-              <Button type="submit" disabled={!value || busy} loading={busy} loadingLabel="Finding participantâ€¦">Find participant</Button>
+              <Button type="submit" disabled={!value || busy} loading={busy} loadingLabel="Finding participant…">Find participant</Button>
             </form>
           </section>
         </div>

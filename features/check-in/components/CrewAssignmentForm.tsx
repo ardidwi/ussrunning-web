@@ -45,7 +45,7 @@ export function CrewAssignmentForm({ accountId, eventId, assignment }: {
         });
         if (result.ok) {
           setUnconfirmed(true);
-          setMessage("Assignment saved. Refreshingâ€¦");
+          setMessage("Assignment saved. Refreshing…");
           router.refresh();
         } else {
           setMessage(errors[result.code] ?? "The assignment could not be changed.");
@@ -72,7 +72,7 @@ export function CrewAssignmentForm({ accountId, eventId, assignment }: {
       {message && <p role="status">{message}</p>}
       {unconfirmed
         ? <Button type="button" variant="secondary" onClick={() => window.location.reload()}>Refresh assignment</Button>
-        : <Button type="submit" loading={busy} loadingLabel="Savingâ€¦" variant={operation === "revoke" ? "danger" : "primary"}>
+        : <Button type="submit" loading={busy} loadingLabel="Saving…" variant={operation === "revoke" ? "danger" : "primary"}>
             {operation === "revoke" ? "Revoke run access" : "Assign to run"}
           </Button>}
     </form>
