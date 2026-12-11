@@ -248,7 +248,7 @@ test('provider names/IDs containing SQL syntax remain data and no passwords exis
   assert.equal(a.displayName,name);
   assert.equal((await query('SELECT auth_provider_user_id FROM uss.accounts WHERE id=$1',[a.id]))[0].auth_provider_user_id,providerId);
   assert.equal((await query("SELECT count(*)::int AS n FROM information_schema.columns WHERE table_schema='uss' AND column_name ILIKE '%password%'"))[0].n,0);
-  assert.equal((await query('SELECT count(*)::int AS n FROM uss.roles'))[0].n,3);
+  assert.deepEqual((await query('SELECT code FROM uss.roles ORDER BY code')).map(row=>row.code),['admin','event_crew','member','super_admin']);
 });
 test('incident 2026-12-11: a NEW identity on a disposable domain is refused before any number, row or role',async()=>{
   // A sign-up made directly at the auth provider skips /join; provisioning is the last gate before membership.

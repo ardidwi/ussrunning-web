@@ -27,6 +27,7 @@ const sql={query:(text,params=[])=>({text,params}),transaction:async (statements
 }};
 const modules=new Map();function load(file){file=resolve(file);if(modules.has(file))return modules.get(file).exports;const m={exports:{}};modules.set(file,m);const code=ts.transpileModule(readFileSync(file,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;const req=s=>{if(s==='server-only')return{};if(s==='@/lib/db')return{query,getSql:()=>sql};if(s==='./account-provisioning')return{getCurrentAccount:async()=>actors.getStore()??current};if(s.startsWith('@/'))return load(resolve(s.slice(2)+'.ts'));if(s.startsWith('.'))return load(resolve(dirname(file),s+'.ts'));return require(s);};vm.runInThisContext('(function(require,module,exports){'+code+'\n})',{filename:file})(req,m,m.exports);return m.exports;}
 const scanApi=load('lib/checkin/check-in-actions.ts');
+const crewApi=load('lib/checkin/event-crew-actions.ts');
 const api=load('lib/passes/pass-actions.ts'),svc=load('lib/passes/pass-service.ts'),tokens=load('lib/passes/pass-token.ts'),registrations=load('lib/registrations/registration-actions.ts');
 const migrations=await loadMigrations(new URL('../database/migrations/',import.meta.url));
 const adapter={query,transaction:s=>pg.transaction(async tx=>{for(const q of s)await tx.query(q.text,q.params);})};
@@ -208,6 +209,142 @@ test('concurrent RSVP and walk-in attempt share one final confirmed place', asyn
  assert.notEqual(rsvp.ok, admission.ok, JSON.stringify({ rsvp, admission }));
  assert.equal((await query("SELECT count(*)::int n FROM uss.event_registrations WHERE event_id=$1 AND status='confirmed'", [f.e.id]))[0].n, 2);
  assert.match(traces.findLast(tx => tx.at(-1).text.includes("'registration.walk_in_added'"))[3].text, /FROM uss.events WHERE id=\$1 FOR UPDATE/);
+});
+
+async function crewFixture() {
+ const f = await cardFixture();
+ const crew = await member('active','event_crew');
+ const root = await member('active','super_admin');
+ const assign = (operation='grant',version=0) => actors.run(root, () => crewApi.saveEventCrewAssignment({
+  accountId:crew.id,eventId:f.e.id,operation,version,reason:'Synthetic event staffing',
+  expiresAt:operation==='grant' ? new Date(Date.now()+3600000).toISOString() : null,
+ }));
+ const credential = {eventId:f.e.id,value:f.card};
+ return {...f,crew,root,assign,credential};
+}
+
+test('crew sees only live assigned runs and exact registered participants, without contacts or a write', async () => {
+ const f = await crewFixture(), other = await cardFixture();
+ await actors.run(f.crew, async () => {
+  assert.deepEqual(good(await crewApi.listAssignedCheckInRuns()).items,[]);
+  assert.equal((await crewApi.readAssignedCheckInRun(f.e.id)).code,'FORBIDDEN');
+  assert.equal((await scanApi.scanEventPass(f.credential)).code,'FORBIDDEN');
+  assert.equal((await scanApi.addWalkInScan(f.credential)).code,'FORBIDDEN');
+  assert.equal((await registrations.getEventParticipants({eventId:f.e.id})).code,'INSUFFICIENT_PERMISSION');
+  assert.equal((await registrations.exportEventParticipantsCsv({eventId:f.e.id})).code,'INSUFFICIENT_PERMISSION');
+ });
+ assert.equal(good(await f.assign()).version,1);
+ await actors.run(f.crew, async () => {
+  assert.deepEqual(good(await crewApi.listAssignedCheckInRuns()).items.map(run=>run.id),[f.e.id]);
+  assert.equal((await crewApi.listAssignedCheckInRuns(other.e.id)).code,'EVENT_VALIDATION_ERROR');
+  assert.equal((await crewApi.readAssignedCheckInRun(other.e.id)).code,'FORBIDDEN');
+  assert.equal((await crewApi.lookupAssignedParticipant({eventId:f.e.id,value:other.card})).code,'NOT_REGISTERED_FOR_EVENT');
+  assert.equal((await crewApi.lookupAssignedParticipant({eventId:other.e.id,value:other.card})).code,'FORBIDDEN');
+  const participant=good(await crewApi.lookupAssignedParticipant(f.credential));
+  assert.equal(participant.registrationStatus,'confirmed');
+  assert.equal(participant.checkedInAt,null);
+  assert.equal(participant.eligible,true);
+  assert.deepEqual(Object.keys(participant).sort(),['checkedInAt','eligible','memberId','name','photo','registrationId','registrationStatus']);
+  assert.equal((await query('SELECT count(*)::int n FROM uss.check_ins WHERE event_id=$1',[f.e.id]))[0].n,0);
+  assert.equal((await query('SELECT count(*)::int n FROM uss.event_passes WHERE event_id=$1',[f.e.id]))[0].n,0);
+ });
+});
+
+test('crew confirmation needs a matching registration and converges under concurrent attempts', async () => {
+ const f=await crewFixture();
+ assert.equal(good(await f.assign()).version,1);
+ await actors.run(f.crew, async () => {
+  assert.equal((await crewApi.confirmAssignedAttendance(f.credential,randomUUID())).code,'NOT_REGISTERED_FOR_EVENT');
+  const typed={eventId:f.e.id,value:'USS-'+f.num};
+  const match=good(await crewApi.lookupAssignedParticipant(typed));
+  const [first,second]=await Promise.all([crewApi.confirmAssignedAttendance(typed,match.registrationId),crewApi.confirmAssignedAttendance(typed,match.registrationId)]);
+  assert.ok(good(first).checkedInAt);
+  assert.equal(good(first).checkedInAt,good(second).checkedInAt);
+  await query('UPDATE uss.events SET checkin_enabled=false WHERE id=$1',[f.e.id]);
+  assert.deepEqual(good(await crewApi.readAssignedAttendance(typed)),{checkedInAt:good(first).checkedInAt,eligible:false});
+  assert.equal((await crewApi.confirmAssignedAttendance(typed,match.registrationId)).code,'CHECK_IN_CLOSED');
+ });
+ const [record]=await attendance(f);
+ assert.equal(record.crew_credential,'uss_id');
+ assert.equal(record.event_pass_id,null);
+ assert.equal(record.checked_in_by,f.crew.id);
+ assert.equal((await attendance(f)).length,1);
+ assert.equal((await checkInAudits(f)).length,1);
+ assert.equal((await passesOf(f)).length,0);
+ await assert.rejects(query("UPDATE uss.check_ins SET crew_credential='member_card' WHERE id=$1",[record.id]),{code:'23514'});
+});
+
+test('expired, revoked and removed crew assignments fail on current session, and a role regrant does not restore the run', async () => {
+ const f=await crewFixture();
+ assert.equal(good(await f.assign()).version,1);
+ assert.equal((await f.assign('revoke',0)).code,'CREW_ASSIGNMENT_CONFLICT');
+ assert.equal(good(await f.assign('revoke',1)).version,2);
+ assert.equal(await actors.run(f.crew,async ()=>(await crewApi.readAssignedCheckInRun(f.e.id)).code),'FORBIDDEN');
+ assert.equal(good(await f.assign('grant',2)).version,3);
+ await query("UPDATE uss.event_crew_assignments SET granted_at=now()-interval '2 hours',expires_at=now()-interval '1 hour' WHERE event_id=$1 AND account_id=$2",[f.e.id,f.crew.id]);
+ assert.equal(await actors.run(f.crew,async ()=>(await crewApi.readAssignedCheckInRun(f.e.id)).code),'FORBIDDEN');
+ assert.equal(good(await f.assign('grant',3)).version,4);
+ const [account]=await query('SELECT version FROM uss.accounts WHERE id=$1',[f.crew.id]);
+ assert.equal((await query("SELECT code FROM uss.manage_role($1,$2,'revoke','event_crew',$3,'Synthetic role removal')",[f.root.id,f.crew.id,account.version]))[0].code,'OK');
+ assert.equal((await query("SELECT code FROM uss.manage_role($1,$2,'grant','event_crew',$3,'Synthetic role regrant')",[f.root.id,f.crew.id,account.version+1]))[0].code,'OK');
+ const assignment=good(await actors.run(f.root,()=>crewApi.readEventCrewAssignment(f.crew.id,f.e.id)));
+ assert.equal(assignment.version,5);
+ assert.equal(assignment.active,false);
+ assert.equal(await actors.run(f.crew,async ()=>(await crewApi.confirmAssignedAttendance(f.credential,f.r.id)).code),'FORBIDDEN');
+ assert.equal((await attendance(f)).length,0);
+});
+
+test('crew confirmation rechecks access, registration and eligibility after locks', async () => {
+ for (const [condition,code] of [
+  ["UPDATE uss.event_crew_assignments SET revoked_at=clock_timestamp() WHERE event_id=$1",'FORBIDDEN'],
+  ["UPDATE uss.event_registrations SET status='cancelled',cancelled_at=now() WHERE event_id=$1",'REGISTRATION_NOT_CONFIRMED'],
+  ["UPDATE uss.events SET checkin_enabled=false WHERE id=$1",'CHECK_IN_CLOSED'],
+ ]) {
+  const f=await crewFixture();
+  assert.ok((await f.assign()).ok);
+  race=tx=>tx.query(condition,[f.e.id]);
+  assert.equal(await actors.run(f.crew,async ()=>(await crewApi.confirmAssignedAttendance(f.credential,f.r.id)).code),code);
+  assert.deepEqual(await attendance(f),[]);
+ }
+});
+
+test('runtime can operate crew assignment routines but cannot directly grant or edit assignments', async () => {
+ const f=await crewFixture();
+ await pg.exec('CREATE ROLE event_crew_runtime');
+ await pg.exec(readFileSync('database/runtime-grants.sql','utf8').replaceAll(':"app_role"','event_crew_runtime'));
+ await pg.exec('SET ROLE event_crew_runtime');
+ try {
+  assert.equal(await actors.run(f.crew,async ()=>(await crewApi.readEventCrewAssignment(f.crew.id,f.e.id)).code),'INSUFFICIENT_PERMISSION');
+  assert.equal((await query("SELECT code FROM uss.manage_event_crew_assignment($1,$2,$3,'grant',0,now()+interval '1 hour','Synthetic staffing')",[f.staff.id,f.crew.id,f.e.id]))[0].code,'CREW_ASSIGNMENT_FORBIDDEN');
+  assert.equal(good(await f.assign()).version,1);
+  await assert.rejects(query("UPDATE uss.event_crew_assignments SET expires_at=now()+interval '1 day' WHERE event_id=$1",[f.e.id]),{code:'42501'});
+  const outcome=await actors.run(f.crew,()=>crewApi.confirmAssignedAttendance(f.credential,f.r.id));
+  assert.ok(good(outcome).checkedInAt);
+ } finally {
+  await pg.exec('RESET ROLE');
+ }
+});
+
+test('035 upgrades 034 without reclassifying legacy attendance or assigning any account', async () => {
+ const local = new PGlite({extensions:{citext,pgcrypto}});
+ try {
+  const q = async (text,params=[]) => (await local.query(text,params)).rows;
+  const runner = {query:q,transaction:s=>local.transaction(async tx=>{for(const item of s)await tx.query(item.text,item.params);})};
+  await migrate(runner,migrations.filter(m=>m.version<'035'));
+  const [account]=await q("INSERT INTO uss.accounts(auth_provider_user_id,email) VALUES('isolated-legacy-crew','legacy@example.test') RETURNING id");
+  const [event]=await q("INSERT INTO uss.events(slug,title,starts_at) VALUES('isolated-legacy-run','Synthetic legacy run',now()) RETURNING id");
+  const [registration]=await q("INSERT INTO uss.event_registrations(event_id,account_id,status) VALUES($1,$2,'confirmed') RETURNING id",[event.id,account.id]);
+  const [previous]=await q("INSERT INTO uss.check_ins(event_id,registration_id,checked_in_by) VALUES($1,$2,$3) RETURNING id,checked_in_at",
+    [event.id,registration.id,account.id]);
+  assert.deepEqual((await migrate(runner,migrations)).executed,['035_event_crew_assignments.sql']);
+  const [retained]=await q('SELECT id,checked_in_at,event_pass_id,crew_credential FROM uss.check_ins WHERE id=$1',[previous.id]);
+  assert.deepEqual(retained,{...previous,event_pass_id:null,crew_credential:null});
+  assert.deepEqual(await q('SELECT * FROM uss.event_crew_assignments'),[]);
+  assert.deepEqual(await q("SELECT ar.account_id FROM uss.account_roles ar JOIN uss.roles r ON r.id=ar.role_id WHERE r.code='event_crew'"),[]);
+  assert.deepEqual((await migrate(runner,migrations)).executed,[]);
+ } finally {
+  await local.close();
+ }
 });
 
 test('runtime role can add a walk-in',async()=>{const f=await walkInFixture();await pg.exec('CREATE ROLE walkin_runtime');await pg.exec(readFileSync('database/runtime-grants.sql','utf8').replaceAll(':"app_role"','walkin_runtime'));try{await pg.exec('SET ROLE walkin_runtime');assert.equal((await walkIn(f,f.guestCard)).code,'CHECK_IN_SUCCESS');assert.equal((await scanApi.readCheckInStatus({eventId:f.e.id,value:f.guestCard})).attendance?.state,'checked_in');}finally{await pg.exec('RESET ROLE');}});

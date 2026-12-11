@@ -20,6 +20,7 @@ export const CMS_ACCESS: readonly Permission[] = [
   "stories.manage",
   "partners.manage",
   "events.manage",
+  "events.checkin",
   "audit.read",
   "users.manage",
   "members.read",

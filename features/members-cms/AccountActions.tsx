@@ -2,9 +2,10 @@
 
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Button, Field, Modal, Textarea } from "@/components/ui";
+import { Button, Field, LinkButton, Modal, Textarea } from "@/components/ui";
 import { activateUser, deactivateUser, suspendUser } from "@/lib/admin-users/user-actions";
 import { grantManagedRole, revokeManagedRole } from "@/lib/admin-roles/role-actions";
+import { MANAGED_ELEVATED_ROLES, type ManagedElevatedRole } from "@/lib/admin-roles/role-types";
 import type { AccountStatus } from "@/lib/db/types";
 import type { SystemRole } from "@/lib/authz/permissions";
 import {
@@ -13,7 +14,7 @@ import {
 } from "./model";
 
 type ActionResult = { ok: true } | { ok: false; code: string };
-type Mutation = (input: { id: string; expectedVersion: number; reason: string; role?: "admin" | "super_admin" }) => Promise<ActionResult>;
+type Mutation = (input: { id: string; expectedVersion: number; reason: string; role?: ManagedElevatedRole }) => Promise<ActionResult>;
 export type AccountActionAdapters = {
   lifecycle: Record<LifecycleOperation, Mutation>;
   grantRole: Mutation;
@@ -27,7 +28,7 @@ const serverAdapters: AccountActionAdapters = {
 
 type Pending =
   | { kind: "lifecycle"; operation: LifecycleOperation }
-  | { kind: "role"; operation: "grant" | "revoke"; role: "admin" | "super_admin" };
+  | { kind: "role"; operation: "grant" | "revoke"; role: ManagedElevatedRole };
 
 function pendingCopy(pending: Pending) {
   if (pending.kind === "lifecycle") return LIFECYCLE_COPY[pending.operation];
@@ -36,7 +37,9 @@ function pendingCopy(pending: Pending) {
     ? { label: `Grant ${label}`, title: `Grant ${label} role?`, tone: "primary" as const,
         description: pending.role === "super_admin"
           ? "Super admins can manage every account, role and setting. Grant only to trusted owners."
-          : "Admins can run content, events, check-in, member lookup and photo review. They see a restricted member directory." }
+          : pending.role === "event_crew"
+            ? "Event Crew can check in participants once you assign them to a run."
+            : "Admins can run content, events, check-in, member lookup and photo review. They see a restricted member directory." }
     : { label: `Revoke ${label}`, title: `Revoke ${label} role?`, tone: "danger" as const,
         description: "The account keeps its member access. Elevated access ends on the next request." };
 }
@@ -64,7 +67,6 @@ export function AccountActions({
   const lock = useRef(false);
   const operations = canManageUsers && !isSelf ? lifecycleOperations(member) : [];
   const validation = reasonError(reason);
-  const elevated = (["admin", "super_admin"] as const);
 
   function open(next: Pending) {
     setPending(next); setReason(""); setTouched(false); setError(null); setNotice("");
@@ -111,14 +113,17 @@ export function AccountActions({
       {canManageRoles && (
         <section aria-labelledby="account-role-actions">
           <h2 id="account-role-actions">Roles.</h2>
-          <p className="uss-admin-muted">Every account keeps the member role. Admin and super admin are granted on top.</p>
+          <p className="uss-admin-muted">Every account keeps the member role. Assign runs separately after granting Event Crew.</p>
           {isSelf ? <p className="uss-admin-muted">You can&apos;t change your own roles. Ask another super admin.</p> : (
             <div className="uss-admin-button-row">
-              {elevated.map(role => member.roles.includes(role)
+              {MANAGED_ELEVATED_ROLES.map(role => member.roles.includes(role)
                 ? <Button key={role} variant="danger" onClick={() => open({ kind: "role", operation: "revoke", role })}>Revoke {ROLE_LABELS[role]}</Button>
                 : <Button key={role} variant="secondary" disabled={member.status !== "active" || !member.emailVerified}
                   onClick={() => open({ kind: "role", operation: "grant", role })}>Grant {ROLE_LABELS[role]}</Button>)}
             </div>
+          )}
+          {!isSelf && member.roles.includes("event_crew") && (
+            <LinkButton href={`/admin?module=roles&crew=${encodeURIComponent(member.id)}`} variant="secondary">Manage assigned runs</LinkButton>
           )}
           {!isSelf && (member.status !== "active" || !member.emailVerified) && (
             <p className="uss-admin-muted">Elevated roles can only be granted to active accounts with a verified email.</p>

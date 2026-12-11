@@ -1,6 +1,6 @@
 import type { SystemRole } from '@/lib/authz/permissions';
 
-export const MANAGED_ELEVATED_ROLES = ['admin','super_admin'] as const;
+export const MANAGED_ELEVATED_ROLES = ['admin','super_admin','event_crew'] as const;
 export type ManagedElevatedRole = typeof MANAGED_ELEVATED_ROLES[number];
 export type RoleOperation = 'grant' | 'revoke';
 

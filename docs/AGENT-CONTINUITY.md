@@ -15,4 +15,9 @@ Updated 11 December 2026 (WIB). Codex is the temporary lead while Claude Code is
 - The local `origin/main` ref advanced to `30cfa0a` with migration 034 for photo-rejection emails. Wave 1 requires no migration. Carry its commit forward locally in a new worktree from current main. The Product Owner retains integration and deployment authority.
 - Begin CX-04 with expiring assignments and an exact participant lookup. The write capability must enforce the same scope and is subject to the card and USS ID evidence decision described in the [Event Crew design](design/EVENT-CREW-ROLE.md).
 
+## Event Crew handoff
+
+- Active candidate is `codex/event-crew` under `~/.codex/worktrees/event-crew/ussrunning-web`, based on `30cfa0a`. Wave 1 stays committed separately on `codex/business-integrity`. The candidate carries its local scanner fixes as `e18a1bb`.
+- Event Crew is the last package authorized for this assignment. See the [Event Crew handover](handover/2026-12-11-event-crew.md) for the local implementation, migration plan and owner rollout decisions. Claude owns rehearsals, production migration, main integration and deployment after the appropriate approvals.
+
 See the [Wave 1 handover](handover/2026-12-11-wave-1-business-integrity.md) and the [business function audit](audits/BUSINESS-FUNCTION-AUDIT-2026-12.md) for acceptance criteria and evidence.

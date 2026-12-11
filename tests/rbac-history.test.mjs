@@ -60,7 +60,7 @@ test('admin operational permissions allowed but reserved super-admin capabilitie
 });
 test('super-admin has complete matrix; no role mutation/elevation endpoint exists',async()=>{
  await principal('super_admin');for(const p of policy.PERMISSIONS)await guards.requirePermission(p);await guards.requireRole('super_admin');
- assert.deepEqual(policy.SYSTEM_ROLES,['member','admin','super_admin']);assert.equal(typeof guards.assignRole,'undefined');
+ assert.deepEqual(policy.SYSTEM_ROLES,['member','admin','super_admin','event_crew']);assert.equal(typeof guards.assignRole,'undefined');
 });
 test('anonymous and non-active administrator denied despite role',async()=>{
  current=null;await denied(()=>guards.requirePermission('audit.read'),'UNAUTHENTICATED');

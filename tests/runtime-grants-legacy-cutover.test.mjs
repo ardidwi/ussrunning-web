@@ -104,7 +104,7 @@ test("F1-01 negative control: without the legacy column grant, first sign-in fai
 test("F1-02: the migration ledger is readable but not writable by the runtime role", async () => {
   await as(RUNTIME, async () => {
     const [ledger] = await query("SELECT count(*)::int n, max(version) latest FROM uss_migrations.schema_migrations");
-    assert.ok(ledger.n >= 30); assert.equal(ledger.latest, "034");
+    assert.ok(ledger.n >= 30); assert.equal(ledger.latest, "035");
     await assert.rejects(query("INSERT INTO uss_migrations.schema_migrations(version,filename,checksum) VALUES('999','999_x.sql',repeat('a',64))"), e => e.code === "42501");
     await assert.rejects(query("DELETE FROM uss_migrations.schema_migrations"), e => e.code === "42501");
   });

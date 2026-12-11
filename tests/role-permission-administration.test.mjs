@@ -49,7 +49,7 @@ test('operator-only bootstrap creates the first super_admin once',async()=>{
 });
 
 test('role policy exposes only elevated roles and immutable member baseline',()=>{
-  assert.deepEqual(service.rolePolicy(),{assignableRoles:['admin','super_admin'],immutableBaselineRole:'member',selfMutationAllowed:false});
+  assert.deepEqual(service.rolePolicy(),{assignableRoles:['admin','super_admin','event_crew'],immutableBaselineRole:'member',selfMutationAllowed:false});
 });
 
 test('super_admin can grant and revoke admin with optimistic versioning',async()=>{

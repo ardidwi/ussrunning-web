@@ -54,6 +54,7 @@ function route(context) {
     "@/lib/auth/signed-in": { redirectWhenSessionEnded: async () => {} },
     "@/features/permissions/Permissions": { PermissionsProvider: "permissions-provider" },
     "@/features/permissions/model": permissionModel,
+    "next/navigation": { redirect: href => { throw new Error("Redirect " + href); } },
     "@/features/cms/CmsShell": { CmsShell: "cms-shell" },
     "@/features/cms/CmsModuleBoundary": { CmsModuleBoundary: "placeholder" },
     "@/features/cms/CmsStatusShell": { CmsStatusShell: "status-shell" },
@@ -61,6 +62,9 @@ function route(context) {
     "@/features/cms/admin-slots": slots,
     "@/features/cms/admin-slot-metadata": metadata,
     "@/features/shared/ServiceFeedback": { ServiceFeedback: "feedback" },
+    "@/features/cms/CheckInWorkspace": { CheckInWorkspace: "staff-check-in" },
+    "@/features/check-in/components/CrewWorkspace": { CrewWorkspace: "crew-check-in" },
+    "@/features/check-in/components/CrewAssignmentWorkspace": { CrewAssignmentWorkspace: "crew-assignment" },
     "@/features/history/query": { text: (query, key) => typeof query[key] === "string" ? query[key] : "" },
   };
   // Other workspace imports are deliberately inert. Only the audited slot routes
@@ -72,7 +76,7 @@ function route(context) {
     "@/features/partners-cms/PartnersWorkspace", "@/features/member-scanner/MemberScanner",
     "@/features/members-cms/MembersWorkspace", "@/features/members-cms/RolesWorkspace",
     "@/features/members-cms/ModerationWorkspace", "@/features/cms/AdminOverview",
-    "@/features/cms/CheckInWorkspace", "@/lib/revisions/revision-actions",
+    "@/lib/revisions/revision-actions",
   ]) imports[path] = {};
   return load("app/admin/page.tsx", imports).default;
 }
@@ -97,6 +101,19 @@ for (const role of ["admin", "super_admin", "member"]) {
     });
   }
 }
+test("Event Crew reaches only assigned-run check-in from /admin", async () => {
+  const context = { ok: true, data: { roles: ["event_crew"], permissions: permissions.ROLE_PERMISSIONS.event_crew, displayName: "Synthetic crew" } };
+  const page = route(context);
+  await assert.rejects(() => page({searchParams: Promise.resolve({})}), /Redirect \/admin\?module=check-in/);
+  const allowed = await page({searchParams: Promise.resolve({module:"check-in"})});
+  assert.ok(find(allowed,"crew-check-in"));
+  assert.equal(find(allowed,"staff-check-in"), undefined);
+  for (const item of navigation.CMS_MODULES.filter(item => item.id !== "check-in")) {
+    const guarded = await page({searchParams: Promise.resolve({module:item.id,crew:"someone"})});
+    assert.equal(find(guarded,"feedback")?.props.code,"INSUFFICIENT_PERMISSION");
+    assert.equal(find(guarded,"crew-assignment"),undefined);
+  }
+});
 test("unauthenticated /admin cannot resolve any protected slot", async () => {
   const page = route({ ok: false, code: "UNAUTHENTICATED" });
   for (const [id, component] of Object.entries(expected)) {
@@ -107,7 +124,7 @@ test("unauthenticated /admin cannot resolve any protected slot", async () => {
 });
 const model = load("features/members-cms/model.ts");
 test("member role filter validates, preserves pagination and rejects unknown roles", () => {
-  for (const role of ["member", "admin", "super_admin"]) {
+  for (const role of ["member", "admin", "super_admin", "event_crew"]) {
     const input = { role, status: "active", search: "Runner", cursor: "abc" };
     const parsed = model.memberQuery(key => input[key] ?? "");
     assert.equal(parsed.ok, true);

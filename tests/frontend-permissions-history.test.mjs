@@ -27,6 +27,13 @@ test("member snapshot allows self features and no administrative modules", () =>
     0,
   );
 });
+test("Event Crew sees only check-in and cannot use broad administrative permissions", () => {
+  const access = permissionView(snapshot("event_crew"));
+  assert.deepEqual(CMS_MODULES.filter(item => access.canAny(item.permissions)).map(item => item.id), ["check-in"]);
+  assert.equal(access.can("events.manage"), false);
+  assert.equal(access.can("members.lookup"), false);
+  assert.equal(access.can("roles.manage"), false);
+});
 test("admin sees operational content/history but no elevated capabilities", () => {
   const access = permissionView(snapshot("admin"));
   for (const p of [

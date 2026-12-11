@@ -118,7 +118,7 @@ export default function MemberDashboardShell({
               <Link className="uss-member-back" href="/">
                 Back to USS Running
               </Link>
-              <PermissionGate permission="events.manage">
+              <PermissionGate permission="events.checkin">
                 <Link
                   className="uss-member-back uss-scanner-nav"
                   href="/admin?module=check-in"
@@ -162,7 +162,7 @@ export default function MemberDashboardShell({
             >
               Back to USS Running
             </Link>
-            <PermissionGate permission="events.manage">
+            <PermissionGate permission="events.checkin">
               <Link
                 className="uss-member-back uss-scanner-nav"
                 href="/admin?module=check-in"

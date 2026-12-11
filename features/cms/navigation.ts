@@ -31,7 +31,7 @@ export const CMS_MODULES = [
   { id: "media", label: "Media", permissions: ["cms.content.manage"], group: "content" },
   { id: "events", label: "Events", permissions: ["events.manage"], group: "events" },
   { id: "participants", label: "Participants", permissions: ["events.manage"], group: "events" },
-  { id: "check-in", label: "Event check-in", permissions: ["events.manage"], group: "events" },
+  { id: "check-in", label: "Event check-in", permissions: ["events.checkin"], group: "events" },
   { id: "notifications", label: "Notifications", permissions: ["events.manage"], group: "system" },
   { id: "members", label: "Members", permissions: ["members.read", "users.manage"], group: "people" },
   { id: "moderation", label: "Photo review", permissions: ["members.photo.review"], group: "people" },

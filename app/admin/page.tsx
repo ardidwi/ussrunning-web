@@ -27,6 +27,9 @@ import { RolesWorkspace } from "@/features/members-cms/RolesWorkspace";
 import { ModerationWorkspace } from "@/features/members-cms/ModerationWorkspace";
 import { AdminOverview } from "@/features/cms/AdminOverview";
 import { CheckInWorkspace } from "@/features/cms/CheckInWorkspace";
+import { CrewWorkspace } from "@/features/check-in/components/CrewWorkspace";
+import { CrewAssignmentWorkspace } from "@/features/check-in/components/CrewAssignmentWorkspace";
+import { redirect } from "next/navigation";
 import { ADMIN_SLOTS } from "@/features/cms/admin-slots";
 import { isAdminSlot } from "@/features/cms/admin-slot-metadata";
 import {
@@ -55,9 +58,12 @@ export default async function AdminPage({
         <ServiceFeedback code={context.code} returnTo="/admin" />
       </CmsStatusShell>
     );
-  const module = cmsModule(text(query, "module")),
-    access = permissionView(context.data),
-    item = CMS_MODULES.find((item) => item.id === module)!;
+  const requestedModule = text(query, "module");
+  const access = permissionView(context.data);
+  const crewOnly = access.can("events.checkin") && !access.can("events.manage");
+  if (!requestedModule && crewOnly) redirect("/admin?module=check-in");
+  const module = cmsModule(requestedModule);
+  const item = CMS_MODULES.find((item) => item.id === module)!;
   let content;
   if (!access.canAny(item.permissions))
     content = (
@@ -91,11 +97,11 @@ export default async function AdminPage({
       />
     );
   } else if (module === "roles") {
-    content = <RolesWorkspace />;
+    content = text(query, "crew") ? <CrewAssignmentWorkspace query={query} /> : <RolesWorkspace />;
   } else if (module === "moderation") {
     content = <ModerationWorkspace query={query} />;
   } else if (module === "check-in") {
-    content = <CheckInWorkspace query={query} />;
+    content = crewOnly ? <CrewWorkspace query={query} /> : <CheckInWorkspace query={query} />;
   } else if (module === "member-scanner") {
     content = <MemberScanner />;
   } else if (module === "activity") {

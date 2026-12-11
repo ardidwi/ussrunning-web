@@ -4,7 +4,7 @@ import type { SystemRole } from "@/lib/authz/permissions";
 /** Pure UI policy for the Members, Roles and Photo review workspaces. The server re-validates everything. */
 export const MEMBER_STATUSES = ["pending_verification", "active", "suspended", "deactivated"] as const satisfies readonly AccountStatus[];
 export const MEMBER_PAGE_SIZE = 20;
-export const MEMBER_ROLES = ["member", "admin", "super_admin"] as const satisfies readonly SystemRole[];
+export const MEMBER_ROLES = ["member", "admin", "super_admin", "event_crew"] as const satisfies readonly SystemRole[];
 export const REASON_LIMITS = { min: 5, max: 500 } as const;
 export const PHOTO_REASON_LIMITS = { min: 5, max: 240 } as const;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -18,7 +18,7 @@ export const STATUS_LABELS: Record<AccountStatus, string> = {
 export function statusTone(status: AccountStatus): "success" | "error" | "warning" | "info" {
   return status === "active" ? "success" : status === "suspended" ? "warning" : status === "deactivated" ? "error" : "info";
 }
-export const ROLE_LABELS: Record<SystemRole, string> = { member: "Member", admin: "Admin", super_admin: "Super admin" };
+export const ROLE_LABELS: Record<SystemRole, string> = { member: "Member", admin: "Admin", super_admin: "Super admin", event_crew: "Event Crew" };
 
 export type LifecycleOperation = "activate" | "suspend" | "deactivate";
 export const LIFECYCLE_COPY: Record<LifecycleOperation, { label: string; title: string; description: string; tone: "primary" | "danger" | "secondary" }> = {
