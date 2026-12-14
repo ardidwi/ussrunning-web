@@ -12,7 +12,7 @@ test('/login explains idle, signed out everywhere and re-auth in plain English; 
   assert.match(notice.loginNotice('idle').title,/2 hours/);
   assert.equal(notice.loginNotice('toString'),null);assert.equal(notice.loginNotice('<script>'),null);assert.equal(notice.loginNotice(['idle']),null);
   assert.equal(notice.keepsSignInForm('reauth'),true);assert.equal(notice.keepsSignInForm('session-expired'),true);
-  assert.equal(notice.keepsSignInForm('idle'),false);assert.equal(notice.keepsSignInForm('signed_out_all'),false);
+  assert.equal(notice.keepsSignInForm('idle'),true);assert.equal(notice.keepsSignInForm('signed_out_all'),false);
   assert.match(src('app/login/page.tsx'),/notice=\{loginNotice\(params\.reason\)\}/);
 });
 test('member sign out all devices: own cutoff, provider revoke best effort, then signed out to /login',()=>{

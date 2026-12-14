@@ -19,7 +19,11 @@ export type LoginReason = keyof typeof LOGIN_NOTICES;
 export function loginNotice(reason: unknown): LoginNotice | null {
   return typeof reason === "string" && Object.hasOwn(LOGIN_NOTICES, reason) ? LOGIN_NOTICES[reason as LoginReason] : null;
 }
-/** Reasons that must show the sign-in form even when a provider session is still present. */
+/**
+ * Reasons that must show the sign-in form even when a provider session is still present.
+ * "idle": the admin idle clock refuses that session for the CMS, so bouncing it back to returnTo (/admin) would
+ * send it straight back to the idle sign-out: a redirect loop that showed as a blank page (owner bug 2026-12-14).
+ */
 export function keepsSignInForm(reason: unknown): boolean {
-  return reason === "session-expired" || reason === "reauth";
+  return reason === "session-expired" || reason === "reauth" || reason === "idle";
 }

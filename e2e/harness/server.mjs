@@ -2,7 +2,10 @@
 //   POST /sql               Neon SQL-over-HTTP protocol backed by an in-memory PGlite with all
 //                           repository migrations and synthetic seed data (no remote database).
 //   GET  /auth/get-session  Fake Neon Auth session endpoint: cookie value "e2e-<persona>" maps to a
-//                           synthetic provider user. Unknown cookies are signed out.
+//                           synthetic provider user. Unknown cookies are signed out. "e2e-<persona>~<ms>" fixes
+//                           the session start (createdAt) so idle and re-auth clocks can be tested; plain tokens
+//                           start "now" on every request, as before.
+//   POST /auth/sign-out     Ends the fake session: clears the session cookie, like the real provider.
 // No real email, storage or provider is ever contacted. Refuses to start in production.
 import { createServer } from "node:http";
 import { randomUUID } from "node:crypto";
@@ -76,13 +79,20 @@ const server = createServer(async (request, response) => {
     }
     if (request.method === "GET" && url.pathname === "/auth/get-session") {
       const token = cookie(request.headers.cookie, "__Secure-neon-auth.session_token");
-      const persona = token?.startsWith("e2e-") ? PERSONAS[token.slice(4)] : undefined;
+      const [name, start] = token?.startsWith("e2e-") ? token.slice(4).split("~") : [];
+      const persona = name ? PERSONAS[name] : undefined;
       if (!persona) return send(response, 200, null);
       const now = new Date();
+      const created = start && /^\d{10,15}$/.test(start) ? new Date(Number(start)) : now;
       return send(response, 200, {
-        session: { id: "e2e-session-" + token, token, userId: persona.providerId, expiresAt: new Date(now.getTime() + 3600_000).toISOString(), createdAt: now.toISOString(), updatedAt: now.toISOString() },
+        session: { id: "e2e-session-" + token, token, userId: persona.providerId, expiresAt: new Date(now.getTime() + 3600_000).toISOString(), createdAt: created.toISOString(), updatedAt: now.toISOString() },
         user: { id: persona.providerId, email: persona.email, name: persona.name, emailVerified: persona.status !== "pending_verification", createdAt: now.toISOString(), updatedAt: now.toISOString() },
       });
+    }
+    if (request.method === "POST" && url.pathname === "/auth/sign-out") {
+      response.writeHead(200, { "content-type": "application/json", "cache-control": "no-store",
+        "set-cookie": "__Secure-neon-auth.session_token=; Path=/; Max-Age=0; Secure; HttpOnly; SameSite=Lax" });
+      return response.end(JSON.stringify({ success: true }));
     }
     if (request.method === "GET" && url.pathname === "/health") return send(response, 200, { ok: true });
     return send(response, 404, { message: "not found" });
