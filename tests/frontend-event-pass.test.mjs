@@ -122,6 +122,12 @@ test("run view delegates the exact resource reference without client account or 
   assert.deepEqual(r, { ok: true, data: { registration: { id: ref.registrationId } } });
   assert.deepEqual(calls, [["registration", ref]]);
 });
+test("a call without a valid reference is not found, never a TypeError (production 2026-12-09)", async () => {
+  const { a, calls } = adapter();
+  for (const bad of [undefined, null, "x", 42, [], {}, { eventId: ref.eventId }, { eventId: 1, registrationId: 2 }])
+    assert.deepEqual(await a.readRunRegistration(bad), { ok: false, code: "REGISTRATION_NOT_FOUND" }, JSON.stringify(bad) ?? "undefined");
+  assert.deepEqual(calls, [], "no registration lookup for a malformed reference");
+});
 test("registration denial is returned as-is", async () => {
   const { a } = adapter({ registration: { ok: false, code: "UNAUTHENTICATED" } });
   assert.deepEqual(await a.readRunRegistration(ref), { ok: false, code: "UNAUTHENTICATED" });
