@@ -26,8 +26,10 @@ test('every CMS permission check records activity and refuses an idle session',(
 test('idle route signs out only when the server finds the session idle, then explains it on /login',()=>{
   const r=src('app/admin/idle/route.ts');
   assert.match(r,/idle = error instanceof AuthorizationError && error\.code === "SESSION_IDLE";/);
-  assert.match(r,/if \(!idle\) redirect\("\/admin"\);/);
-  assert.match(r,/redirect\("\/login\?reason=idle&returnTo=%2Fadmin"\)/);
+  assert.match(r,/IDLE_LOGIN = "\/login\?reason=idle&returnTo=%2Fadmin"/);
+  // Not idle: a live session goes back to /admin; an already-ended one (a second, racing request) to the idle sign-in.
+  assert.match(r,/redirect\(presence === "none" \|\| presence === "expired" \? IDLE_LOGIN : "\/admin"\)/);
+  assert.match(r,/redirect\(IDLE_LOGIN\);/);
   assert.match(src('app/admin/page.tsx'),/context\.code === "SESSION_IDLE"\) redirect\("\/admin\/idle"\)/);
   assert.match(src('app/admin/page.tsx'),/<AdminIdleWatch enabled=\{idle\} \/>/g);
 });
@@ -37,4 +39,13 @@ test('browser watcher: heartbeat at most every 5 minutes on real input; expiry j
   assert.match(w,/HEARTBEAT_MS = 5 \* 60_000/);
   assert.match(w,/window\.location\.assign\("\/admin\/idle"\)/);
   assert.doesNotMatch(w,/mousemove/,'pointer movement alone is not activity');
+});
+
+test("a cookieless /admin/idle request (already ended by a racing request) goes to the idle sign-in", () => {
+  const source = readFileSync("proxy.ts", "utf8");
+  assert.match(source, /const IDLE_LOGIN = "\/login\?reason=idle&returnTo=%2Fadmin";/);
+  const signedOut = source.indexOf("!request.cookies.has(NEON_AUTH_SESSION_COOKIE_NAME)");
+  const idle = source.indexOf('if (pathname === "/admin/idle") return withRequestId(NextResponse.redirect(new URL(IDLE_LOGIN, request.url)), requestId);');
+  const generic = source.indexOf('login.searchParams.set("returnTo"');
+  assert.ok(signedOut > 0 && idle > signedOut && generic > idle, "idle case sits in the signed-out branch, before the generic returnTo");
 });

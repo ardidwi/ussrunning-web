@@ -5,7 +5,10 @@
 //                           synthetic provider user. Unknown cookies are signed out. "e2e-<persona>~<ms>" fixes
 //                           the session start (createdAt) so idle and re-auth clocks can be tested; plain tokens
 //                           start "now" on every request, as before.
-//   POST /auth/sign-out     Ends the fake session: clears the session cookie, like the real provider.
+//   POST /auth/sign-out     Like Neon Auth (Better Auth origin check): 403 unless the Origin header is the app's
+//                           own origin; otherwise clears the session cookie and, for a token with a fixed session
+//                           start, revokes it (get-session then answers null). Plain persona tokens are shared
+//                           fixtures across specs and are never revoked.
 // No real email, storage or provider is ever contacted. Refuses to start in production.
 import { createServer } from "node:http";
 import { randomUUID } from "node:crypto";
@@ -18,6 +21,8 @@ import { PERSONAS, seed } from "./seed.mjs";
 
 assertHarnessAllowed();
 const port = Number(process.env.USS_E2E_HARNESS_PORT ?? 3141);
+const TRUSTED_ORIGINS = new Set(["http://localhost:3140", "http://127.0.0.1:3140"]);
+const revoked = new Set();
 if (!Number.isInteger(port) || port < 3140 || port > 3149) throw new Error("Harness port must be 3140-3149.");
 
 const pg = new PGlite({ extensions: { citext, pgcrypto } });
@@ -79,7 +84,7 @@ const server = createServer(async (request, response) => {
     }
     if (request.method === "GET" && url.pathname === "/auth/get-session") {
       const token = cookie(request.headers.cookie, "__Secure-neon-auth.session_token");
-      const [name, start] = token?.startsWith("e2e-") ? token.slice(4).split("~") : [];
+      const [name, start] = token?.startsWith("e2e-") && !revoked.has(token) ? token.slice(4).split("~") : [];
       const persona = name ? PERSONAS[name] : undefined;
       if (!persona) return send(response, 200, null);
       const now = new Date();
@@ -90,6 +95,9 @@ const server = createServer(async (request, response) => {
       });
     }
     if (request.method === "POST" && url.pathname === "/auth/sign-out") {
+      if (!TRUSTED_ORIGINS.has(request.headers.origin ?? "")) return send(response, 403, { code: "INVALID_ORIGIN", message: "Invalid origin" });
+      const token = cookie(request.headers.cookie, "__Secure-neon-auth.session_token");
+      if (token?.includes("~")) revoked.add(token);
       response.writeHead(200, { "content-type": "application/json", "cache-control": "no-store",
         "set-cookie": "__Secure-neon-auth.session_token=; Path=/; Max-Age=0; Secure; HttpOnly; SameSite=Lax" });
       return response.end(JSON.stringify({ success: true }));

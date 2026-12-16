@@ -8,6 +8,11 @@ const REQUEST_ID_HEADER = "x-uss-request-id";
 const REQUEST_PATH_HEADER = "x-uss-path";
 const RESPONSE_REQUEST_ID_HEADER = "x-request-id";
 const PROTECTED = /^\/(?:dashboard|admin)(?:\/|$)/;
+const IDLE_LOGIN = "/login?reason=idle&returnTo=%2Fadmin";
+function withRequestId(response: NextResponse, requestId: string) {
+  response.headers.set(RESPONSE_REQUEST_ID_HEADER, requestId);
+  return response;
+}
 
 /**
  * 1. Request correlation (D5.3): every matched request gets a fresh server-generated id on the
@@ -31,6 +36,9 @@ export function proxy(request: NextRequest) {
   }
   const { pathname, search } = request.nextUrl;
   if (PROTECTED.test(pathname) && !request.cookies.has(NEON_AUTH_SESSION_COOKIE_NAME)) {
+    // /admin/idle only ends an idle admin session. Without a cookie it was already ended (two tabs, or the idle
+    // watcher racing a navigation): show the idle sign-in, never a sign-in that returns to the sign-out route.
+    if (pathname === "/admin/idle") return withRequestId(NextResponse.redirect(new URL(IDLE_LOGIN, request.url)), requestId);
     const login = new URL("/login", request.url);
     login.searchParams.set("returnTo", `${pathname}${search}`);
     const redirect = NextResponse.redirect(login);

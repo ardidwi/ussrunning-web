@@ -58,17 +58,14 @@ for (const [how, leave] of [
   });
 }
 
-test("idle session whose cookie survived the sign-out still gets the sign-in form, never a redirect loop", async ({ context, page, request }) => {
+test("an idle session that is still alive at the provider gets the sign-in form, never a redirect loop", async ({ context, page, request }) => {
   await resetIdle(request);
-  const started = hoursAgo(3);
-  await signIn(context, "super_admin", started);
+  await signIn(context, "super_admin", hoursAgo(3));
   await page.goto("/admin?module=overview");
   await adminShown(page);
   await makeIdle(request);
-  await page.goto("/admin");
-  await idleSignInShown(page);
-  // As if the provider sign-out had not cleared the cookie: the same idle session is still present.
-  await signIn(context, "super_admin", started);
+  // The idle session is still valid at the provider here (no sign-out has run yet), as when a provider sign-out
+  // fails: /login must keep the form instead of bouncing it to /admin, and a reload must not loop.
   await page.goto("/login?reason=idle&returnTo=%2Fadmin");
   await idleSignInShown(page);
   await page.reload();

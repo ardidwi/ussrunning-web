@@ -24,6 +24,27 @@ export function serializeAuthCookies(entries: readonly CookieEntry[]): string {
     .join("; ");
 }
 
+/**
+ * Origin sent to Neon Auth on server-side calls. A navigation (a GET such as /admin/idle reached by Back, a
+ * redirect or a typed URL) carries no Origin and often no Referer, and Neon Auth refuses a POST such as
+ * /sign-out with an empty Origin (403, production 2026-12-14). Order: the browser's Origin, a same-host Referer,
+ * this request's own host (what the browser used), then APP_BASE_URL. Never empty when any of them is known.
+ */
+export function requestOrigin(header: (name: string) => string | null, appBaseUrl = process.env.APP_BASE_URL): string {
+  const origin = header("origin");
+  if (origin && origin !== "null") return origin;
+  const host = header("x-forwarded-host") ?? header("host");
+  const referer = header("referer");
+  if (referer && host) {
+    try { const url = new URL(referer); if (url.host === host) return url.origin; } catch { /* not a URL */ }
+  }
+  if (host) {
+    const proto = header("x-forwarded-proto")?.split(",")[0]?.trim() || (/^(localhost|127\.0\.0\.1)(:\d+)?$/.test(host) ? "http" : "https");
+    return proto + "://" + host;
+  }
+  try { return appBaseUrl ? new URL(appBaseUrl).origin : ""; } catch { return ""; }
+}
+
 async function currentRequestAuthContext() {
   const cookieStore = await cookies();
   const headerStore = await headers();
@@ -31,7 +52,7 @@ async function currentRequestAuthContext() {
     getCookies: () => serializeAuthCookies(cookieStore.getAll()),
     setCookie: (name: string, value: string, options: Parameters<typeof cookieStore.set>[2]) => { cookieStore.set(name, value, options); },
     getHeader: (name: string) => headerStore.get(name) ?? null,
-    getOrigin: () => headerStore.get("origin") || headerStore.get("referer")?.split("/").slice(0, 3).join("/") || "",
+    getOrigin: () => requestOrigin(name => headerStore.get(name)),
     getFramework: () => "nextjs" as const,
   };
 }
