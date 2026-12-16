@@ -6,6 +6,7 @@ import { Badge, Button, EmptyState, Field, LinkButton, Textarea } from "@/compon
 import { moderateMemberAvatar } from "@/lib/member/identity-actions";
 import type { AvatarQueueItem, AvatarQueuePage } from "@/lib/admin-users/user-types";
 import { PHOTO_MESSAGES, PHOTO_REASON_LIMITS, PHOTO_REJECTION_PRESETS, STATUS_LABELS, formatDate, isConflict, messageFor, reasonError, reviewNotice, type StoredReview } from "./model";
+import { ReviewPhoto } from "./ReviewPhoto";
 
 type Review = (input: { accountId: string; avatarId: string; decision: "approved" | "rejected"; reason?: string }) =>
   Promise<{ ok: true; data?: StoredReview } | { ok: false; code: string }>;
@@ -39,11 +40,7 @@ function QueueCard({ item, review, onDone }: { item: AvatarQueueItem; review: Re
   return (
     <li className="uss-admin-photo-card">
       <article aria-labelledby={`photo-${item.avatarId}`}>
-        <div className="uss-admin-photo">
-          {item.photo
-            ? <img src={item.photo} alt={`Profile photo submitted by ${item.name}`} width={512} height={512} referrerPolicy="no-referrer" loading="lazy" />
-            : <span>Preview unavailable</span>}
-        </div>
+        <ReviewPhoto src={item.photo} alt={`Profile photo submitted by ${item.name}`} />
         <h3 id={`photo-${item.avatarId}`}>{item.name}</h3>
         <p className="uss-admin-secondary"><code>{item.memberId}</code> · {STATUS_LABELS[item.status]}</p>
         <p className="uss-admin-secondary">Uploaded {formatDate(item.uploadedAt)}</p>
