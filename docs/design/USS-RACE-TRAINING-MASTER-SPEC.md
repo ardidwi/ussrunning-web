@@ -88,6 +88,16 @@ Member navigation: MY USS → My Races with Overview / Training / Progress / His
 
 Do not conflate a pending proposal with a verified catalog item; keep a pending personal draft/status visible. Do not make race recording depend on coaching or support.
 
+### Decision log (owner rulings)
+
+| Date | Decision | Ruling |
+|---|---|---|
+| 2026-12-16 | D01–D10 | Approved by the owner as written in section 2 (D01 with the explicit "no Instagram account" option; D04 one active entry per edition; D07 month = edition local start date, default current Jakarta month). |
+| 2026-12-16 | D11–D15 | Not approved. Coaching (T0/T1), brand support (S1) and integrations (T3) do not start without separate approval. |
+| 2026-12-16 | D09 | Privacy, retention and UU PDP review for the race features completed by the USS legal reviewer. This satisfies the D09 launch gate for R1A + R1B. |
+| 2026-12-16 | Race flags | race_journey and race_hub stay OFF until the owner has reviewed the My Races and Race Hub screenshots (390/1440) and explicitly says to turn them on. |
+| 2026-12-16 | Migration 039 | Applied to production (additive; race tables empty; both switches OFF). From now on every migration needs the owner's explicit "Approve <number>" after rehearsal evidence. |
+
 ---
 
 ## 3. Race catalog, official links and member workflow
