@@ -39,7 +39,7 @@ const steps = [
   [
     "03",
     "RSVP & SHOW UP",
-    "Reserve a place when registration is open, then show your Member Card at check-in.",
+    "RSVP when registration opens. Once your place is confirmed, show your Member Card at check-in.",
   ],
   [
     "04",
