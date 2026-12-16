@@ -46,8 +46,17 @@ const rateLimit = load("lib/security/rate-limit.ts");
 const bot = load("lib/security/bot-protection.ts");
 const hex = c => c.repeat(64);
 const consume = (scope, subject, limit, window) => query("SELECT * FROM uss.consume_rate_limit($1,$2,$3,$4)", [scope, subject, limit, window]).then(r => r[0]);
+// Counters live in fixed windows (floor(epoch / window) * window, migration 029). A burst that crosses a
+// boundary restarts the per-window count by design (CI run 49739477030 crossed 07:00:00 UTC), so tests that
+// expect one window wait until the database clock has at least `marginMs` left in it. Assertions stay exact.
+const dbNowMs = async () => Number((await query("SELECT floor(extract(epoch FROM clock_timestamp()) * 1000)::bigint AS ms"))[0].ms);
+async function settleInWindow(windowSeconds, marginMs = 2000) {
+  const span = windowSeconds * 1000, left = span - ((await dbNowMs()) % span);
+  if (left < marginMs) await new Promise(r => setTimeout(r, left + 50));
+}
 
 test("029 routine enforces the limit, counts denied attempts and reports a bounded retry-after", async () => {
+  await settleInWindow(3600);
   const results = [];
   for (let i = 0; i < 5; i++) results.push(await consume("test.basic", hex("a"), 3, 3600));
   assert.deepEqual(results.map(r => r.allowed), [true, true, true, false, false]);
@@ -58,6 +67,7 @@ test("029 routine enforces the limit, counts denied attempts and reports a bound
 });
 
 test("sliding window carries the previous window's weight forward", async () => {
+  await settleInWindow(3600);
   const start = (await query("SELECT to_timestamp((floor(extract(epoch FROM clock_timestamp()))::bigint/3600)*3600) AS s"))[0].s;
   await query("INSERT INTO uss.rate_limit_counters VALUES('test.slide',$1,$2::timestamptz-interval '1 hour',10,$2::timestamptz+interval '1 hour')", [hex("c"), start]);
   // The previous window was full; only the elapsed fraction of this window has been "forgiven".
@@ -67,10 +77,24 @@ test("sliding window carries the previous window's weight forward", async () => 
 });
 
 test("concurrent callers for one subject are counted exactly once each", async () => {
+  await settleInWindow(600);
   const results = await Promise.all(Array.from({ length: 40 }, () => consume("test.race", hex("d"), 10, 600)));
   assert.equal(results.filter(r => r.allowed).length, 10);
   assert.deepEqual(results.map(r => r.hits).sort((a, b) => a - b), Array.from({ length: 40 }, (_, i) => i + 1));
   assert.equal((await query("SELECT hits FROM uss.rate_limit_counters WHERE scope='test.race'"))[0].hits, 40);
+});
+
+test("a burst that straddles a window boundary still allows exactly the limit and loses no hit", async () => {
+  // Start just before a 2 s boundary so the burst lands in two windows; the sliding estimate carries the
+  // first window's hits forward, so the limit holds across the boundary and every call is counted once.
+  const span = 2000, now = await dbNowMs(), target = now - (now % span) + 2 * span - 15;
+  const wait = Math.max(0, target - (await dbNowMs()) - 40);
+  await new Promise(r => setTimeout(r, wait));
+  while ((await dbNowMs()) < target) { /* spin on the database clock */ }
+  const results = await Promise.all(Array.from({ length: 40 }, () => consume("test.edge", hex("9"), 10, 2)));
+  assert.equal(results.filter(r => r.allowed).length, 10);
+  const rows = await query("SELECT hits FROM uss.rate_limit_counters WHERE scope='test.edge'");
+  assert.equal(rows.reduce((n, r) => n + r.hits, 0), 40);
 });
 
 test("malformed policy and subject input is rejected before any write", async () => {
