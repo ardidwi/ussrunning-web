@@ -58,6 +58,11 @@ GRANT EXECUTE ON FUNCTION uss.revoke_account_sessions(uuid,uuid,text) TO :"app_r
 REVOKE ALL ON uss.offline_check_in_switch,uss.offline_preparations,uss.offline_operation_receipts,uss.offline_sync_limits FROM :"app_role";
 GRANT EXECUTE ON FUNCTION uss.offline_check_in_state(),uss.set_offline_check_in(uuid,boolean,integer,text),uss.prepare_offline_run(uuid,uuid,uuid,timestamptz),uss.consume_offline_budget(uuid,uuid,uuid,text,integer),uss.process_offline_operation(uuid,uuid,uuid,uuid,text,text,timestamptz,timestamptz),uss.read_offline_receipts(uuid,uuid,uuid,uuid[]),uss.purge_offline_receipts(boolean,text) TO :"app_role";
 GRANT EXECUTE ON FUNCTION uss.touch_admin_session(uuid,timestamptz) TO :"app_role";
+-- 039: race switches change only through the guarded routine; target history is append-only. Catalog, proposals,
+-- sources, entries and preferences use the table template above (no DELETE); the Race Hub aggregate is staff-guarded.
+REVOKE ALL ON uss.race_feature_switches FROM :"app_role";
+REVOKE UPDATE ON uss.race_target_revisions FROM :"app_role";
+GRANT EXECUTE ON FUNCTION uss.race_feature_state(),uss.set_race_feature(uuid,text,boolean,integer,text),uss.race_hub_month(uuid,date,text,text) TO :"app_role";
 
 -- Member Identity: issuance by account provisioning. The bootstrap function remains owner-only.
 GRANT USAGE ON SEQUENCE uss.member_number_sequence TO :"app_role";
