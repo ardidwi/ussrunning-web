@@ -91,8 +91,8 @@ export function DashboardOverview({
           <>
             <DashboardSection title="Upcoming registrations">
               <DashboardUnavailable
-                title="Your next run, in one place."
-                description="Registered event information is not available yet."
+                title="Upcoming registrations unavailable."
+                description="Refresh the dashboard or open Events to check your registrations."
               />
               <LinkButton href="/dashboard/events" variant="text">
                 Events overview
@@ -100,8 +100,8 @@ export function DashboardOverview({
             </DashboardSection>
             <DashboardSection title="Registration history">
               <DashboardUnavailable
-                title="Your running history will appear here."
-                description="Registration history is not available yet."
+                title="Registration history unavailable."
+                description="Refresh the dashboard to try again."
               />
             </DashboardSection>
           </>
