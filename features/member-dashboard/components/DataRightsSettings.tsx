@@ -171,7 +171,7 @@ function DeletionPanel({ initial, adapters }: { initial: DataRightsResult<OwnDel
             <strong>When your request is carried out:</strong>
             <ul>
               <li>Your profile, photo, contact and emergency details are erased.</li>
-              <li>You are signed out and can no longer use this account, member card or event passes.</li>
+              <li>You are signed out and can no longer use this account, your Member Card or your run registrations.</li>
               <li>Upcoming event registrations are cancelled.</li>
               <li>Some records are kept without your contact details, such as security logs and anonymised attendance counts.</li>
             </ul>

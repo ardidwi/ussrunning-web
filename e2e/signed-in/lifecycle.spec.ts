@@ -34,7 +34,7 @@ const title = "Lifecycle Test Run";
 async function rsvp(page: Page) {
   await page.goto("/runs/" + slug);
   const panel = page.getByRole("region", { name: "Event registration" });
-  await panel.getByRole("button", { name: "Register for this run" }).click();
+  await panel.getByRole("button", { name: "Join this run" }).click();
   return panel;
 }
 
@@ -96,7 +96,15 @@ test("community run: create, onboard, RSVP + waitlist, pass, check-in, duplicate
   const member = await as(browser, "member");
   await expect((await rsvp(member)).getByText("Confirmed").first()).toBeVisible();
   const waitlister = await as(browser, "waitlister");
-  await expect((await rsvp(waitlister)).getByText("Waitlisted").first()).toBeVisible();
+  const waitPanel = await rsvp(waitlister);
+  await expect(waitPanel.getByText("Waitlisted").first()).toBeVisible();
+  await expect(waitPanel.getByText("You're on the waitlist. A place is not confirmed.")).toBeVisible();
+  await expect(waitPanel.getByRole("link", { name: "Show Member Card" })).toHaveCount(0);
+  // The waitlist state stays explicit after a reload, with no Join button.
+  await waitlister.reload();
+  const reloaded = waitlister.getByRole("region", { name: "Event registration" });
+  await expect(reloaded.getByText("You're on the waitlist. A place is not confirmed.")).toBeVisible();
+  await expect(reloaded.getByRole("button", { name: "Join this run" })).toHaveCount(0);
 
   // 4. The confirmed runner's registration points to the permanent Member Card; no per-event code is shown.
   const [registration] = await sql(request, "SELECT r.id, a.member_number::text AS n FROM uss.event_registrations r JOIN uss.accounts a ON a.id=r.account_id WHERE r.event_id=$1 AND a.email='consent@e2e.example.test'", [event.id]);

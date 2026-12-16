@@ -58,9 +58,13 @@ test("member: MY USS → Your Runs → Find a run → register → back to MY US
 
   // Register without signing in again.
   const panel = page.getByRole("region", { name: "Event registration" });
-  await panel.getByRole("button", { name: "Register for this run" }).click();
+  await panel.getByRole("button", { name: "Join this run" }).click();
   await expect(panel.getByText("Confirmed").first()).toBeVisible();
   await expect(page.getByRole("region", { name: "Join this run" })).toHaveCount(0);
+  // Confirmed: check-in is the permanent Member Card, no Event Pass wording.
+  await expect(panel.getByRole("link", { name: "Show Member Card" })).toHaveAttribute("href", "/dashboard/member-card");
+  await expect(panel.getByRole("button", { name: "Join this run" })).toHaveCount(0);
+  await expect(panel.getByText(/Event Pass/)).toHaveCount(0);
   const [row] = await sql(request,
     "SELECT r.status FROM uss.event_registrations r JOIN uss.events e ON e.id=r.event_id JOIN uss.accounts a ON a.id=r.account_id WHERE e.slug=$1 AND a.email='journey@e2e.example.test'",
     [slug]);
@@ -97,7 +101,7 @@ test("anonymous visitor: Register leads to sign-in and back to the same run", as
   await page.goto(runPath);
   await expect(page.getByRole("heading", { name: title }).first()).toBeVisible();
   const join = page.getByRole("region", { name: "Join this run" });
-  const signInLink = join.getByRole("link", { name: "Sign in" });
+  const signInLink = join.getByRole("link", { name: "Sign in to join" });
   await expect(signInLink).toBeVisible();
   await expect(signInLink).toHaveAttribute("href", `/login?returnTo=${encodeURIComponent(runPath)}`);
   await expect(join.getByRole("link", { name: "Create a USS ID" })).toHaveAttribute("href", `/join?returnTo=${encodeURIComponent(runPath)}`);
@@ -110,7 +114,7 @@ test("anonymous visitor: Register leads to sign-in and back to the same run", as
   await signIn(context, "waitlister");
   await page.reload();
   await expect(page).toHaveURL(new RegExp(runPath.replace(/[/-]/g, "\\$&") + "$"));
-  await expect(page.getByRole("region", { name: "Event registration" }).getByRole("button", { name: "Register for this run" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Event registration" }).getByRole("button", { name: "Join this run" })).toBeVisible();
 });
 
 test("unsafe returnTo values fall back to MY USS", async ({ context, page }) => {
@@ -128,7 +132,7 @@ test("expired session: private pages ask for login, public pages stay public", a
   await expect(page.getByText("Your session has expired.")).toBeVisible();
   await expect(page.getByRole("heading", { level: 1, name: "Welcome back" })).toBeVisible();
   await page.goto(runPath);
-  await expect(page.getByRole("region", { name: "Join this run" }).getByRole("link", { name: "Sign in" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Join this run" }).getByRole("link", { name: "Sign in to join" })).toBeVisible();
 });
 
 test("incomplete profile: MY USS goes to onboarding, the run page stays public", async ({ context, page }) => {
@@ -147,7 +151,7 @@ for (const persona of ["unverified", "suspended", "deactivated"] as Persona[]) {
     await expect(page.getByText("Community runs attended")).toHaveCount(0);
     await page.goto(runPath);
     await expect(page.getByRole("heading", { name: title }).first()).toBeVisible();
-    const register = page.getByRole("region", { name: "Event registration" }).getByRole("button", { name: "Register for this run" });
+    const register = page.getByRole("region", { name: "Event registration" }).getByRole("button", { name: "Join this run" });
     if (await register.isVisible().catch(() => false)) {
       await register.click();
       await page.waitForLoadState("networkidle");
@@ -191,7 +195,7 @@ test("new member: run → sign up → verify → onboarding → back to the same
 
   // Register asks for the missing setup step; onboarding returns to the same run and reserves nothing.
   const panel = page.getByRole("region", { name: "Event registration" });
-  await panel.getByRole("button", { name: "Register for this run" }).click();
+  await panel.getByRole("button", { name: "Join this run" }).click();
   await page.getByRole("link", { name: "Continue setup" }).click();
   await expect(page).toHaveURL(/\/dashboard\/onboarding\?returnTo=/);
   await expect(page.getByText("Your place is not reserved yet.")).toBeVisible();
@@ -202,7 +206,7 @@ test("new member: run → sign up → verify → onboarding → back to the same
   await page.getByRole("checkbox", { name: /I acknowledge the Privacy Policy/ }).check();
   await page.getByRole("button", { name: "Acknowledge and continue" }).click();
   await expect(page).toHaveURL(new RegExp(runPath.replace(/[/-]/g, "\\$&") + "$"));
-  await expect(panel.getByRole("button", { name: "Register for this run" })).toBeVisible();
+  await expect(panel.getByRole("button", { name: "Join this run" })).toBeVisible();
   expect(await countRegistrations()).toBe("0");
 });
 

@@ -3,6 +3,8 @@ import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button, LinkButton, PageLoading, Skeleton } from "@/components/ui";
 import type { PublicEventDTO } from "@/lib/events/event-types";
+import { memberCardHref } from "@/features/event-pass/model";
+import { UPCOMING_EVENT_STATES } from "@/lib/events/event-policy";
 import { readHistory, registerForEvent } from "../api/actions";
 import {
   restrictedAccount,
@@ -12,6 +14,7 @@ import {
 } from "../model";
 import { RegistrationFeedback } from "./RegistrationFeedback";
 import { RegistrationList } from "./RegistrationList";
+const WAITLIST_NOTE = "You're on the waitlist. A place is not confirmed.";
 export function EventRegistration({
   event,
   initial,
@@ -29,7 +32,9 @@ export function EventRegistration({
     [unconfirmed, setUnconfirmed] = useState(false);
   const lock = useRef(false),
     router = useRouter(),
-    existing = result.ok ? result.data.items[0] : undefined;
+    existing = result.ok ? result.data.items[0] : undefined,
+    // A finished or cancelled run gets no check-in or waitlist call to action.
+    upcoming = UPCOMING_EVENT_STATES.includes(event.status);
   async function request(kind: "register" | "reload") {
     if (lock.current) return;
     lock.current = true;
@@ -48,7 +53,7 @@ export function EventRegistration({
           setNotice(
             response.data.status === "confirmed"
               ? "Your registration is confirmed."
-              : "You are on the waitlist. A place is not confirmed.",
+              : WAITLIST_NOTE,
           );
           router.refresh();
         } else if (uncertainResult(response.code)) {
@@ -123,19 +128,26 @@ export function EventRegistration({
         />
       )}
       {existing && <RegistrationList items={[existing]} />}
+      {!unconfirmed && upcoming && existing?.status === "confirmed" && (
+        <>
+          <p>You&apos;re in. Check in with your permanent Member Card.</p>
+          <LinkButton href={memberCardHref}>Show Member Card</LinkButton>
+        </>
+      )}
+      {!unconfirmed && upcoming && existing?.status === "waitlisted" && !notice && <p>{WAITLIST_NOTE}</p>}
       {unconfirmed ? null : event.status === "registration_open" &&
       (!existing || existing.status === "cancelled") ? (
         <>
           <p>
-            Request a spot to see whether you can join this run.
+            Request a place. You&apos;ll see straight away whether it is confirmed or on the waitlist.
           </p>
           <Button
             loading={phase === "registering"}
             disabled={phase !== "idle"}
-            loadingLabel="Registering…"
+            loadingLabel="Joining…"
             onClick={() => request("register")}
           >
-            Register for this run
+            Join this run
           </Button>
         </>
       ) : !existing ? (

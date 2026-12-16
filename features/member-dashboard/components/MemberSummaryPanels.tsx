@@ -1,9 +1,13 @@
 import { Badge, LinkButton } from "@/components/ui";
 import { eventDate } from "@/features/event-registration/model";
-import type { ActivityItem, ActivityKind, MemberDashboardSummary, NextRun, PassState } from "@/lib/member/dashboard-summary";
+import { memberCardHref } from "@/features/event-pass/model";
+import type { ActivityItem, ActivityKind, MemberDashboardSummary, NextRun } from "@/lib/member/dashboard-summary";
 import { DashboardSection, DashboardUnavailable } from "./DashboardSection";
 
-/** 6.5 member overview panels: next confirmed run + Event Pass, attendance stats, recent own activity. */
+/**
+ * 6.5 member overview panels: next confirmed run, attendance stats, recent own activity. Check-in uses the permanent
+ * Member Card; the legacy per-event pass state stays server-side only and is not shown to members.
+ */
 const ACTIVITY_LABELS: Record<ActivityKind, string> = {
   registered: "Registered for",
   waitlisted: "Joined the waitlist for",
@@ -15,12 +19,6 @@ const ACTIVITY_LABELS: Record<ActivityKind, string> = {
   preferences_updated: "Communication preferences updated",
   export_generated: "Data export downloaded",
 };
-const PASS: Record<PassState, { tone: "success" | "warning" | "error" | "info"; label: string; note: string }> = {
-  active: { tone: "success", label: "Event Pass ready", note: "Show it at check-in. It is separate from your Member Card." },
-  none: { tone: "info", label: "Event Pass not issued yet", note: "Your pass appears here once USS Running issues it for this confirmed run." },
-  revoked: { tone: "error", label: "Event Pass revoked", note: "This pass can no longer be used. Contact USS Running if you think this is a mistake." },
-  expired: { tone: "warning", label: "Event Pass expired", note: "This pass is no longer valid for check-in." },
-};
 const when = new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Jakarta" });
 const unavailable = "Unavailable right now. Refresh the dashboard to try again.";
 
@@ -28,13 +26,12 @@ function NextRunPanel({ value }: { value: NextRun }) {
   if (!value) {
     return (
       <>
-        <DashboardUnavailable title="No confirmed run ahead." description="Register for an upcoming community run and it will show here with your Event Pass." />
+        <DashboardUnavailable title="No confirmed run ahead." description="Join an upcoming community run and it will show here. You check in with your Member Card." />
         <LinkButton href="/runs" variant="text">See upcoming runs</LinkButton>
       </>
     );
   }
-  const pass = PASS[value.pass];
-  const passHref = `/dashboard/registrations/${value.registrationId}?${new URLSearchParams({ eventId: value.event.id })}`;
+  const registrationHref = `/dashboard/registrations/${value.registrationId}?${new URLSearchParams({ eventId: value.event.id })}`;
   return (
     <>
       <h3 className="uss-dashboard-run-title">{value.event.title}</h3>
@@ -43,11 +40,10 @@ function NextRunPanel({ value }: { value: NextRun }) {
         {value.event.venue && <div><dt>Where</dt><dd>{value.event.venue}</dd></div>}
         <div><dt>Registration</dt><dd>Confirmed</dd></div>
       </dl>
-      <p><Badge tone={pass.tone}>{pass.label}</Badge></p>
-      <p className="uss-dashboard-note">{pass.note}</p>
-      <LinkButton href={passHref} variant={value.pass === "active" ? "primary" : "secondary"}>
-        {value.pass === "active" ? "Open Event Pass" : "View registration"}
-      </LinkButton>
+      <p><Badge tone="success">Check in with your Member Card</Badge></p>
+      <p className="uss-dashboard-note">Show your permanent Member Card at check-in. No separate pass is needed.</p>
+      <LinkButton href={memberCardHref}>Show Member Card</LinkButton>
+      <LinkButton href={registrationHref} variant="secondary">View registration</LinkButton>
     </>
   );
 }

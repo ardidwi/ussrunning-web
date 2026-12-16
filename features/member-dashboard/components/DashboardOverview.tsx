@@ -55,8 +55,8 @@ export function DashboardOverview({
             </div>
           </dl>
           <p className="uss-dashboard-note">
-            Your permanent community identity. Event registrations and passes
-            are separate.
+            Your permanent community identity. Show it at check-in for every
+            USS run.
           </p>
           <LinkButton href="/dashboard/member-card" variant="secondary">
             View Member Card

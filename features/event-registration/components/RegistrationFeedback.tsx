@@ -21,7 +21,7 @@ export function RegistrationFeedback({
       <section className="uss-registration-panel" aria-label="Join this run">
         <h2>Join this run</h2>
         <p>Sign in with your USS ID or create a free membership to register.</p>
-        <LinkButton href={`/login?returnTo=${intent}`}>Sign in</LinkButton>
+        <LinkButton href={`/login?returnTo=${intent}`}>Sign in to join</LinkButton>
         <LinkButton href={`/join?returnTo=${intent}`} variant="secondary">Create a USS ID</LinkButton>
       </section>
     );

@@ -185,6 +185,13 @@ export default function HomeMotionExperience({
               <Link href={chapter.href} className={index === 0 ? "uss-motion-primary-cta" : undefined}>
                 {chapter.action} <span aria-hidden="true">↗</span>
               </Link>
+              {/* Secondary route for new visitors. A static link keeps the homepage free of session reads; /join
+                  sends a signed-in member on to MY USS. */}
+              {index === 0 && (
+                <Link href="/join" className="uss-motion-secondary-cta">
+                  JOIN USS <span aria-hidden="true">↗</span>
+                </Link>
+              )}
             </div>
           </article>
         ))}

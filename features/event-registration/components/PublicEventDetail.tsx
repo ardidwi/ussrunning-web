@@ -73,11 +73,11 @@ export function PublicEventDetail({
               </dd>
             </div>
             <div>
-              <dt>Configured capacity</dt>
+              <dt>Event capacity</dt>
               <dd>
                 {event.capacity === null
-                  ? "No configured limit"
-                  : `${event.capacity} confirmed places`}
+                  ? "No participant limit"
+                  : `${event.capacity} places`}
               </dd>
             </div>
             <div>

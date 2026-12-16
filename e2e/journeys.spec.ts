@@ -63,7 +63,7 @@ test("supports manual member lookup without a photo", async ({ page }) => {
 
 test("shows a registration confirmation after one submission", async ({ page }) => {
   await page.goto("/design-system?surface=registration&flow=event");
-  const register = page.getByRole("button", { name: "Register for this run" });
+  const register = page.getByRole("button", { name: "Join this run" });
   await register.click();
 
   const registration = page.getByRole("region", { name: "Event registration" });

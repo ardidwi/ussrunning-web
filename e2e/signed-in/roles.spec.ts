@@ -66,13 +66,15 @@ test("incomplete member is routed to onboarding but keeps data rights access", a
   await expect(page).toHaveURL(/\/dashboard\/settings/);
 });
 
-test("active member overview: Member Card, next run with pass, real attendance, own activity", async ({ context, page }) => {
+test("active member overview: Member Card, next run checks in with the Member Card, real attendance, own activity", async ({ context, page }) => {
   await signIn(context, "member");
   await page.goto("/dashboard");
   await expect(page.getByRole("link", { name: /View Member Card/ })).toBeVisible();
   const next = page.locator("section", { has: page.getByRole("heading", { name: "Next run" }) });
   await expect(next.getByText("Saturday Long Run: Senayan Loop")).toBeVisible();
-  await expect(next.getByText("Event Pass ready")).toBeVisible();
+  await expect(next.getByText("Check in with your Member Card")).toBeVisible();
+  await expect(next.getByRole("link", { name: "Show Member Card" })).toHaveAttribute("href", "/dashboard/member-card");
+  await expect(next.getByText(/Event Pass/)).toHaveCount(0);
   const attendance = page.locator("section", { has: page.getByRole("heading", { name: "Attendance", exact: true }) });
   await expect(attendance.getByText("Community runs attended")).toBeVisible();
   await expect(attendance.locator("dd").first()).toHaveText("3");

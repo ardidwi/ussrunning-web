@@ -154,6 +154,10 @@ html:has(.uss-motion-story) {
   letter-spacing:.1em;
   scroll-margin-block:112px 96px;
 }
+/* Spacing sits after the first link, so a link that wraps on narrow screens starts at the left edge. */
+.uss-motion-copy>a:has(+a) {
+  margin-inline-end:28px;
+}
 .uss-motion-copy>a:hover {
   color:var(--red);
   border-color:var(--red);
