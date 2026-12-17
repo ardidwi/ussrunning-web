@@ -111,7 +111,7 @@ export default async function StoriesPage({
                     ? "You've reached the end of the published stories."
                     : category
                     ? "No published stories in this category yet."
-                    : "Our community stories are coming soon."
+                    : "No stories here yet. Check back for more from the crew."
                   : invalidCursor
                     ? "This page of stories is no longer available."
                     : "Stories are temporarily unavailable. Please try again soon."}

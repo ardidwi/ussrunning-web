@@ -67,7 +67,7 @@ export default async function RunsPage({
 
           {events.ok && events.data.items.length === 0 ? (
             <div className="cms-empty-state" role="status">
-              <p>No upcoming runs just yet. Check back for the next USS session.</p>
+              <p>No runs to show here yet. Check back for the next USS session.</p>
             </div>
           ) : null}
 
