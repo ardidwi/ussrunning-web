@@ -62,4 +62,4 @@ C02-C05/C07-C08 are workspace-level source findings using their actual module se
 4. Auth: small CSS corrections to approved auth shell only.
 5. Admin CMS: module-local media CSS or scoped non-race rules only. Do not modify admin registry or race selectors.
 
-Each PR needs current main base, diff inspection, fresh CI, actual 1440/390 screenshots where possible and reviewer approval. If screenshots are unavailable, explicitly mark not tested. Reviewer alone merges. No direct main pushes. No forced updates. New branch per area. Do not modify tests unless exact visible-copy assertion needs a matching update; never weaken tests. No member names, contact data or secrets. No old preview URLs. 
+Each PR needs current main base, diff inspection, fresh CI, actual 1440/390 screenshots where possible and reviewer approval. If screenshots are unavailable, explicitly mark not tested. Reviewer alone merges. No direct main pushes. No forced updates. New branch per area. Do not modify tests unless exact visible-copy assertion needs a matching update; never weaken tests. No member names, contact data or secrets. No old preview URLs.
