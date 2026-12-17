@@ -94,3 +94,9 @@
     width: 100%;
   }
 }
+
+/* UX audit M06: preserve the registration detail layout but stack facts on narrow phones. */
+.uss-member-content .uss-pass-paper dd { font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+@media (max-width: 430px) {
+  .uss-member-content .uss-pass-paper dl { grid-template-columns: minmax(0, 1fr); }
+}

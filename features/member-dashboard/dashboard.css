@@ -228,3 +228,10 @@
 .uss-admin-event-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 .uss-admin-shortcuts { margin-top: var(--space-8); }
 .uss-admin-shortcuts h2 { margin: 0 0 var(--space-3); font-size: var(--uss-type-section); text-transform: uppercase; letter-spacing: 0.08em; }
+
+/* UX audit M01/M03: member-specific metrics and settings, not shared race/admin panels. */
+.uss-dashboard-stats dd { font-variant-numeric: tabular-nums; }
+.uss-dashboard-activity time { font-variant-numeric: tabular-nums; }
+.uss-member-completion strong { font-variant-numeric: tabular-nums; }
+.uss-member-content .uss-data-rights-actions { gap: var(--space-3); }
+.uss-member-content .uss-data-rights-actions .uss-button { white-space: normal; }

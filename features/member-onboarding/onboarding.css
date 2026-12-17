@@ -103,3 +103,7 @@
   border: 1px solid currentColor;
   border-radius: 0.5rem;
 }
+
+/* UX audit M07: larger error-jump links without changing validation or crop behavior. */
+.uss-onboarding-error-summary a { min-height: 44px; }
+.uss-onboarding-error-summary a { overflow-wrap: anywhere; }
