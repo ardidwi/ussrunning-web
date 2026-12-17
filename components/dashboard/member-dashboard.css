@@ -320,3 +320,34 @@
   scrollbar-gutter: auto;
 }
 .uss-member-profile .uss-field-error:empty { height: 0; flex-basis: 0; }
+
+/* UX density pass: profile form only. Keep status in flow and never clip its text. */
+.uss-member-profile .uss-member-save-feedback {
+  height: auto;
+  min-height: 3em;
+  overflow: visible;
+  padding: var(--space-3) var(--space-4);
+  border-inline-start: 3px solid var(--uss-border-strong);
+  background: var(--uss-surface);
+}
+.uss-member-profile .uss-member-save-feedback[role="alert"] {
+  border-inline-start-color: var(--uss-danger);
+}
+.uss-member-profile[aria-busy="true"] .uss-member-save-feedback {
+  border-inline-start-color: var(--uss-focus);
+}
+.uss-member-profile .uss-member-save-feedback:focus-visible {
+  outline: 2px solid var(--uss-focus);
+  outline-offset: 2px;
+}
+.uss-member-profile .uss-form-actions {
+  margin-top: 0;
+  align-items: center;
+}
+.uss-member-profile .uss-form-actions .uss-button {
+  min-height: 48px;
+}
+@media (max-width: 767px) {
+  .uss-member-profile .uss-member-fields { gap: var(--space-4); }
+  .uss-member-profile .uss-form-actions { align-items: stretch; }
+}
