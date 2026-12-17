@@ -115,3 +115,36 @@
   outline-offset: 2px;
 }
 .uss-gallery-photos figcaption { overflow-wrap: anywhere; }
+
+/* UX interaction pass: these public cards already link to a destination. */
+@media (hover: hover) and (pointer: fine) {
+  .event-card-typographic:hover h3,
+  .uss-story-card:hover h2 a,
+  .uss-gallery-card:hover h2 {
+    text-decoration: underline;
+    text-underline-offset: 0.14em;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .event-card-typographic .event-date-block {
+    transition-duration: 160ms;
+  }
+  .uss-gallery-card-media img {
+    transition-duration: 200ms;
+  }
+  .event-card-typographic .event-date-block,
+  .uss-gallery-card .uss-gallery-card-media {
+    transition-property: background-color, border-color, transform;
+    transition-duration: 160ms;
+    transition-timing-function: ease;
+  }
+  .event-card-typographic:active .event-date-block,
+  .uss-gallery-card:active .uss-gallery-card-media {
+    transform: translateY(1px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .uss-gallery-card:hover .uss-gallery-card-media img {
+    transform: none;
+  }
+}
