@@ -33,7 +33,7 @@ export function DashboardRegistrations({
     <section className="uss-member-panel">
       <h2>Recent registrations</h2>
       <p>
-        Your latest registrations.
+        Check the status of your recent USS run registrations.
       </p>
       {loading ? (
         <PageLoading label="Loading registrations">
