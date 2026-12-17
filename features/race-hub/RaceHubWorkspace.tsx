@@ -5,27 +5,17 @@ import { raceMessage } from "@/lib/races/race-errors";
 import { categoryText, formatDateRange, formatDuration, formatLocalDate, ENTRY_STATE_LABEL, publishBlocker } from "@/lib/races/race-format";
 import { SourceLinks, StaffPreviewBanner } from "@/features/race-journey/components/RaceParts";
 import { AcceptProposalForm, ArchiveButton, ImportPanel, PublishButton, RejectProposalForm } from "./HubForms";
+import { ActivityFilters } from "./ActivityFilters";
+import { HubFailure, HubPagination, HubTabs } from "./HubNavigation";
+import { activityParams, activityDisciplineLabel, hubHref as href, monthLabel, one } from "./hub-query";
+import { RaceCatalogView } from "./RaceCatalogView";
 
 // Race Hub (RH-01..RH-04, R1-B import). Every value from the query string is validated here or in the service;
 // the service re-checks switch, session and role on each request (navigation gating is UX only).
-const one = (q: Query, k: string) => { const v = q[k]; return typeof v === "string" ? v : undefined; };
-const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
-const monthLabel = (m: string) => `${MONTHS[Number(m.slice(5, 7)) - 1]} ${m.slice(0, 4)}`;
-const shift = (m: string, by: number) => { const d = new Date(Date.UTC(+m.slice(0, 4), +m.slice(5, 7) - 1 + by, 1)); return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}`; };
-const href = (p: Record<string, string | null | undefined>) => { const s = new URLSearchParams({ module: "races" }); for (const [k, v] of Object.entries(p)) if (v) s.set(k, v); return `/admin?${s}`; };
 const SAVED: Record<string, string> = { published: "Published. Members can now find this race.", archived: "Draft discarded.", rejected: "The member will see your reason.", accepted: "Proposal accepted. The race is in the catalog as a draft and the member's entry is linked to it." };
 
 function Failure({ code }: { code: string }) {
   return <div className="uss-hub-panel"><p role="alert">{code === "RACE_OFF" ? "Race Hub is switched off." : raceMessage(code)}</p><Link href="/admin?module=races">Try again</Link></div>;
-}
-
-function Tabs({ view, month }: { view: string; month?: string }) {
-  const tabs: [string, string][] = [["month", "Month"], ["catalog", "Catalog review"], ["import", "Import CSV"]];
-  return (
-    <nav className="uss-hub-tabs" aria-label="Race Hub views">
-      {tabs.map(([id, label]) => <Link key={id} href={href({ view: id === "month" ? null : id, month })} aria-current={view === id ? "page" : undefined}>{label}</Link>)}
-    </nav>
-  );
 }
 
 export async function RaceHubWorkspace({ query }: { query: Query }) {
@@ -33,16 +23,20 @@ export async function RaceHubWorkspace({ query }: { query: Query }) {
   const edition = one(query, "edition");
   const month = one(query, "month");
   const monthArg = month && /^\d{4}-\d{2}$/.test(month) ? month : undefined;
-  if (edition) return <Cohort editionId={edition} month={monthArg} />;
+  if (view === "race-catalog") return <RaceCatalogView query={query} />;
+  if (edition) return <Cohort editionId={edition} returnTo={href(activityParams(query))} />;
   if (view === "import") return <ImportView month={monthArg} />;
   if (view === "catalog") return <CatalogView month={monthArg} saved={one(query, "saved")} />;
   return <MonthView query={query} />;
 }
 
 async function MonthView({ query }: { query: Query }) {
-  const r = await attempt(() => loadHub({ month: one(query, "month"), discipline: one(query, "discipline"), state: one(query, "state") }));
-  if (!r.ok) return <Failure code={r.code} />;
+  const params = activityParams(query);
+  const r = await attempt(() => loadHub(params));
+  if (!r.ok) return <div className="uss-hub"><HubTabs view="month" /><HubFailure code={r.code} retry={href(params)} /></div>;
   const h = r.data, s = h.summary, m = h.month.slice(0, 7);
+  const filters = { month: m, discipline: h.discipline, state: h.state };
+  const editionLabel = s.editions === 1 ? "race edition" : "race editions";
   // An undated draft is both a draft and a date to confirm: count each edition once in the total.
   const queueCount = (s.pendingProposals ?? 0) + new Set([...h.queue.drafts, ...h.queue.datesToReview].map((d) => d.editionId)).size;
   return (
@@ -51,19 +45,10 @@ async function MonthView({ query }: { query: Query }) {
       <header className="uss-race-header">
         <div><p className="uss-member-kicker">CONTROL ROOM / RACE HUB</p><h1>Which races are our members running?</h1></div>
       </header>
-      <Tabs view="month" month={m} />
-      <form className="uss-hub-filters" action="/admin" aria-label="Race Hub filters">
-        <input type="hidden" name="module" value="races" />
-        <Link className="uss-button uss-button-ghost" href={href({ month: shift(m, -1), discipline: h.discipline, state: h.state })} aria-label="Previous month">←</Link>
-        <label>Month<input className="uss-control" type="month" name="month" defaultValue={m} /></label>
-        <Link className="uss-button uss-button-ghost" href={href({ month: shift(m, 1), discipline: h.discipline, state: h.state })} aria-label="Next month">→</Link>
-        <label>Discipline<select className="uss-control" name="discipline" defaultValue={h.discipline ?? ""}><option value="">Road and trail</option><option value="road">Road</option><option value="trail">Trail</option></select></label>
-        <label>Status<select className="uss-control" name="state" defaultValue={h.state ?? ""}><option value="">Planning and registered</option><option value="registered">Registered</option><option value="planning">Planning</option></select></label>
-        <button className="uss-button uss-button-secondary" type="submit">Apply</button>
-        {(h.discipline || h.state) && <Link className="uss-race-tap" href={href({ month: m })}>Clear filters</Link>}
-      </form>
-      <p className="uss-race-muted">{monthLabel(m)} · race local dates (Asia/Jakarta default) · data as of {s.asOf ? new Date(s.asOf).toLocaleString("en-GB", { timeZone: "Asia/Jakarta", hour: "2-digit", minute: "2-digit", day: "numeric", month: "short" }) : "now"} WIB · statuses are self-reported</p>
-      <dl className="uss-hub-kpis">
+      <HubTabs view="month" month={m} />
+      <ActivityFilters values={{ month: m, discipline: h.discipline ?? "", state: h.state ?? "" }} today={h.today} />
+      <p className="uss-race-muted uss-hub-result" role="status">{monthLabel(m)} · {activityDisciplineLabel(h.discipline)} · {h.state ? ENTRY_STATE_LABEL[h.state] : "All active"} · {s.editions} {editionLabel}</p>
+      <dl className="uss-hub-kpis" aria-label="Member activity totals">
         <div className="uss-hub-kpi"><dt>Race editions</dt><dd>{s.editions ?? 0}</dd><small>with at least one member</small></div>
         <div className="uss-hub-kpi"><dt>Unique runners</dt><dd>{s.uniqueRunners ?? 0}</dd><small>across all entries</small></div>
         <div className="uss-hub-kpi"><dt>Race entries</dt><dd>{s.entries ?? 0}</dd><small>{s.planning ?? 0} planning</small></div>
@@ -73,10 +58,15 @@ async function MonthView({ query }: { query: Query }) {
         <section className="uss-hub-panel" aria-labelledby="shortlist-title">
           <h2 id="shortlist-title">Races this month</h2>
           {h.editions.length === 0 ? (
-            <p className="uss-race-muted">No member has a planned or registered race in {monthLabel(m)}{h.discipline || h.state ? " with these filters" : ""}. The review queue is on the right.</p>
+            h.hasMonthActivity ? (
+              <><p>No matching races. Try changing or resetting your filters.</p><Link className="uss-race-tap" href={href()}>Reset filters</Link></>
+            ) : (
+              <><p>No member race activity for this month. Browse the Race Catalog to see published races.</p>
+                <Link className="uss-race-tap" href={href({ view: "race-catalog" })}>View Race Catalog</Link></>
+            )
           ) : h.editions.map((e) => (
             <article key={e.editionId} className="uss-hub-card">
-              <h3 className="uss-race-item-title"><Link href={href({ edition: e.editionId, month: m })}>{e.raceName}</Link> <span className="uss-race-muted">{e.editionLabel}</span></h3>
+              <h3 className="uss-race-item-title"><Link href={href({ edition: e.editionId, ...filters, page: String(h.page) })}>{e.raceName}</Link> <span className="uss-race-muted">{e.editionLabel}</span></h3>
               <p className="uss-race-muted">{formatDateRange(e.startDate, e.endDate)}{e.city ? ` · ${e.city}` : ""}{e.startDate < h.today ? " · past" : ""}</p>
               <div className="uss-hub-counts">
                 <span><strong>{e.runners}</strong> runners</span><span><strong>{e.registered}</strong> registered</span>
@@ -84,9 +74,10 @@ async function MonthView({ query }: { query: Query }) {
               </div>
               <p className="uss-race-muted">{(e.categories ?? []).filter((c) => c.entries > 0).map((c) => `${c.label} ${c.entries}`).join(" · ")}</p>
               <SourceLinks sources={e.sources} />
-              <Link className="uss-race-tap" href={href({ edition: e.editionId, month: m })}>View cohort →</Link>
+              <Link className="uss-race-tap" href={href({ edition: e.editionId, ...filters, page: String(h.page) })}>View cohort →</Link>
             </article>
           ))}
+          <HubPagination page={h.page} pages={h.pages} href={(page) => href({ ...filters, page: String(page) })} />
         </section>
         <aside className="uss-hub-panel" aria-labelledby="queue-title">
           <h2 id="queue-title">Needs review <span className="uss-race-num uss-race-muted">{queueCount}</span></h2>
@@ -105,7 +96,7 @@ async function MonthView({ query }: { query: Query }) {
   );
 }
 
-async function Cohort({ editionId, month }: { editionId: string; month?: string }) {
+async function Cohort({ editionId, returnTo }: { editionId: string; returnTo: string }) {
   const r = await attempt(() => loadCohort(editionId));
   if (!r.ok) return <Failure code={r.code} />;
   const c = r.data, ed = c.edition!;
@@ -113,7 +104,7 @@ async function Cohort({ editionId, month }: { editionId: string; month?: string 
   return (
     <div className="uss-hub">
       {c.preview && <StaffPreviewBanner what="Race Hub" />}
-      <Link className="uss-race-back" href={href({ month })}>← Back to month</Link>
+      <Link className="uss-race-back" href={returnTo}>← Back to member activity</Link>
       <header className="uss-race-header">
         <div><p className="uss-member-kicker">RACE HUB / COHORT</p><h1>{ed.raceName} <span className="uss-race-muted">{ed.editionLabel}</span></h1>
           <p className="uss-race-meta">{formatDateRange(ed.startDate, ed.endDate)}{ed.city ? ` · ${ed.city}` : ""}</p></div>
@@ -168,7 +159,7 @@ async function CatalogView({ month, saved }: { month?: string; saved?: string })
     <div className="uss-hub">
       {q.preview && <StaffPreviewBanner what="Race Hub" />}
       <header className="uss-race-header"><div><p className="uss-member-kicker">CONTROL ROOM / RACE HUB</p><h1>Catalog review</h1></div></header>
-      <Tabs view="catalog" month={month} />
+      <HubTabs view="catalog" month={month} />
       {saved && SAVED[saved] && <p className="uss-race-notice" role="status">{SAVED[saved]}</p>}
       <section className="uss-hub-panel" aria-labelledby="drafts-title">
         <h2 id="drafts-title">Draft editions <span className="uss-race-muted uss-race-num">{q.drafts.length}</span></h2>
@@ -217,7 +208,6 @@ async function CatalogView({ month, saved }: { month?: string; saved?: string })
             </tbody>
           </table>
         )}
-        <p className="uss-race-muted">Accepting a proposal into the catalog (with the member&apos;s entry) comes in the next R1 step; for now, add the race by CSV import and publish it.</p>
       </section>
       <section className="uss-hub-panel" aria-labelledby="dates-title">
         <h2 id="dates-title">Dates to confirm / postponed <span className="uss-race-muted uss-race-num">{q.datesToReview.length}</span></h2>
@@ -236,7 +226,7 @@ async function ImportView({ month }: { month?: string }) {
     <div className="uss-hub">
       {r.data.preview && <StaffPreviewBanner what="Race Hub" />}
       <header className="uss-race-header"><div><p className="uss-member-kicker">CONTROL ROOM / RACE HUB</p><h1>Import races</h1></div></header>
-      <Tabs view="import" month={month} />
+      <HubTabs view="import" month={month} />
       {r.data.canManage ? <ImportPanel /> : <div className="uss-hub-panel"><p>Importing races needs catalog permission.</p></div>}
     </div>
   );

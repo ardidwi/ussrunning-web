@@ -7,7 +7,8 @@ import { requireRaceAccess, type RaceAccess } from "./race-access";
 import { RaceError, type RaceCode } from "./race-errors";
 import { parseDuration, publishBlocker, PUBLISH_HELP } from "./race-format";
 import * as repo from "./race-repository";
-import type { CatalogEdition, EntryView, HubEdition, HubMonth, OwnProposal, PendingProposal, DraftEdition, CohortView, ImportRowInput } from "./race-types";
+import { CATALOG_STATUSES } from "./race-types";
+import type { CatalogEdition, CatalogFilters, EntryView, HubEdition, HubMonth, OwnProposal, PendingProposal, DraftEdition, CohortView, ImportRowInput } from "./race-types";
 import type { PopularEdition } from "./popular-sql";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -190,6 +191,9 @@ export interface HubView {
   discipline: "road" | "trail" | null;
   state: "planning" | "registered" | null;
   today: string;
+  page: number;
+  pages: number;
+  hasMonthActivity: boolean;
   summary: HubMonth;
   editions: HubEdition[];
   queue: { proposals: PendingProposal[]; drafts: DraftEdition[]; datesToReview: DraftEdition[] };
@@ -199,7 +203,10 @@ export function monthParam(value: string | undefined, today: string): string {
   if (m && +m[2] >= 1 && +m[2] <= 12 && +m[1] >= 2000 && +m[1] <= 2100) return `${m[1]}-${m[2]}-01`;
   return `${today.slice(0, 7)}-01`;
 }
-export async function loadHub(input: { month?: string; discipline?: string; state?: string }): Promise<HubView> {
+const HUB_PAGE_SIZE = 20;
+const pageParam = (value?: string) => value && /^[1-9]\d{0,7}$/.test(value) ? Number(value) : 1;
+
+export async function loadHub(input: { month?: string; discipline?: string; state?: string; page?: string }): Promise<HubView> {
   const access = await requireRaceAccess("race_hub");
   const actor = access.auth.account.id;
   const today = await repo.readToday();
@@ -208,11 +215,54 @@ export async function loadHub(input: { month?: string; discipline?: string; stat
   const state = input.state === "planning" || input.state === "registered" ? input.state : null;
   const [summary, editions, queue] = await Promise.all([
     repo.readHubMonth(actor, month, discipline, state),
-    repo.readHubEditions(actor, month, discipline, state),
+    repo.readHubEditions(actor, month, discipline, state, pageParam(input.page), HUB_PAGE_SIZE),
     repo.readReviewQueue(actor),
   ]);
   if (summary.code !== "OK" || !editions.authorized || !queue.authorized) fail(summary.code === "RACE_HUB_INVALID" ? "RACE_INVALID" : "RACE_FORBIDDEN");
-  return { preview: access.preview, canManage: access.canManageCatalog, month, discipline, state, today, summary, editions: editions.items, queue };
+  if ([summary.editions, summary.uniqueRunners, summary.entries, summary.registered, summary.planning, summary.uniqueRegistered]
+    .some((count) => !Number.isSafeInteger(count))) fail("RACE_UNAVAILABLE");
+  const unfiltered = !summary.editions && (discipline || state) ? await repo.readHubMonth(actor, month, null, null) : summary;
+  if (unfiltered.code !== "OK" || !Number.isSafeInteger(unfiltered.editions)) fail("RACE_UNAVAILABLE");
+
+  return {
+    preview: access.preview, canManage: access.canManageCatalog, month, discipline, state, today, summary, queue,
+    editions: editions.items, page: editions.page, pages: editions.pages, hasMonthActivity: Boolean(unfiltered.editions),
+  };
+}
+
+function catalogDate(value?: string): string | null {
+  if (!value) return null;
+  if (!/^(?!0000)\d{4}-\d{2}-\d{2}$/.test(value)) return fail("RACE_INVALID");
+  const parsed = new Date(value);
+  if (!Number.isFinite(parsed.valueOf()) || parsed.toISOString().slice(0, 10) !== value) return fail("RACE_INVALID");
+  return value;
+}
+
+export async function loadStaffCatalog(input: Record<string, string | undefined>) {
+  const access = await requireRaceAccess("race_hub");
+  const q = (input.q ?? "").trim().slice(0, 80);
+  const status = input.publication === "all" ? "all" : CATALOG_STATUSES.find((value) => value === input.publication) ?? "published";
+  const filters: CatalogFilters = {
+    q: SAFE_TEXT.test(q) ? q : "",
+    discipline: input.discipline === "road" || input.discipline === "trail" ? input.discipline : null,
+    status,
+    from: catalogDate(input.from),
+    to: catalogDate(input.to),
+    sort: input.sort === "date-desc" ? "date-desc" : "date-asc",
+  };
+  if (filters.from && filters.to && filters.from > filters.to) fail("RACE_INVALID");
+  const result = await repo.readStaffCatalog(access.auth.account.id, filters, pageParam(input.page), HUB_PAGE_SIZE);
+  if (!result.authorized) fail("RACE_FORBIDDEN");
+  return { ...result, filters, preview: access.preview };
+}
+
+export async function loadStaffCatalogEdition(editionId: string) {
+  const access = await requireRaceAccess("race_hub");
+  if (!isUuid(editionId)) return fail("RACE_NOT_FOUND");
+  const result = await repo.readStaffCatalogEdition(access.auth.account.id, editionId);
+  if (!result.authorized) return fail("RACE_FORBIDDEN");
+  if (!result.edition) return fail("RACE_NOT_FOUND");
+  return { edition: result.edition, preview: access.preview };
 }
 
 export async function loadCohort(editionId: string): Promise<CohortView & { preview: boolean }> {

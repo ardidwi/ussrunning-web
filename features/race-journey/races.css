@@ -188,3 +188,40 @@ a.uss-race-row-title:hover, a.uss-race-row-title:focus-visible { text-decoration
 .uss-hub-accept { display: grid; gap: var(--space-2); margin: 0; }
 .uss-hub-accept .uss-control { min-height: 44px; margin: 0; max-width: 12rem; }
 .uss-hub-proposal-actions details summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; font-weight: 700; }
+
+/* Race Hub filters and read-only catalog */
+.uss-hub-filters label, .uss-hub-filters .uss-control { min-width: 0; }
+.uss-hub-filters .uss-control { width: 100%; }
+.uss-hub-filters fieldset { border: 0; margin: 0; padding: 0; min-inline-size: 0; }
+.uss-hub-month-picker { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 0.8fr) auto; gap: var(--space-2); align-items: end; }
+.uss-hub-month-picker legend { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.uss-hub-month-arrow { width: 3rem; padding-inline: 0; justify-content: center; }
+.uss-hub-month-nav { display: flex; gap: var(--space-2); }
+.uss-hub-filter-actions, .uss-hub-pagination { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--space-4); }
+.uss-hub-filter-actions :focus-visible, .uss-hub-pagination :focus-visible, .uss-hub-catalog-row :focus-visible {
+  outline: 2px solid var(--uss-focus);
+  outline-offset: 2px;
+}
+.uss-hub-activity-filters > label { flex: 1 1 10rem; }
+.uss-hub-month-picker { flex: 2 1 18rem; }
+.uss-hub-catalog-filters > label { flex: 1 1 11rem; }
+.uss-hub-date-range { flex: 2 1 19rem; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-2); }
+.uss-hub-date-range legend { font-weight: 700; color: var(--uss-muted); }
+.uss-hub-date-range p { grid-column: 1 / -1; }
+.uss-hub-filters .uss-hub-filter-actions { align-self: end; }
+.uss-hub-result, .uss-hub-date-range p { margin: 0; }
+.uss-hub-pagination { margin-top: var(--space-4); justify-content: center; }
+.uss-hub-catalog-list { list-style: none; margin: var(--space-3) 0 0; padding: 0; }
+.uss-hub-catalog-row { border-top: 1px solid var(--uss-divider); padding-block: var(--space-4); }
+.uss-hub-catalog-row article { min-width: 0; overflow-wrap: anywhere; display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: var(--space-2) var(--space-5); align-items: start; }
+.uss-hub-catalog-row .uss-race-meta, .uss-hub-catalog-row .uss-race-tag { margin: 0; }
+.uss-hub-catalog-row .uss-race-tag, .uss-hub-catalog-row .uss-race-tap { justify-self: start; }
+.uss-hub-catalog-row .uss-race-sources { margin-block: 0; }
+.uss-hub-category-list { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-3); }
+
+@media (max-width: 767px) {
+  .uss-hub-activity-filters, .uss-hub-catalog-filters { display: grid; grid-template-columns: minmax(0, 1fr); align-items: stretch; }
+  .uss-hub-month-picker { grid-template-columns: minmax(0, 1.35fr) minmax(0, 0.8fr); }
+  .uss-hub-month-nav { grid-column: 1 / -1; }
+  .uss-hub-catalog-row article { grid-template-columns: minmax(0, 1fr); }
+}

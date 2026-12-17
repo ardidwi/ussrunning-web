@@ -1,8 +1,8 @@
 import "server-only";
 import { query } from "@/lib/db";
 import { rolesForPermission } from "@/lib/authz/permissions";
-import { POPULAR_EDITIONS_SQL, ELIGIBLE_ENTRY_SQL, type PopularEdition } from "./popular-sql";
-import type { CatalogEdition, DraftEdition, EntryView, HubEdition, HubMonth, ImportRowInput, OwnProposal, PendingProposal, CohortView } from "./race-types";
+import { POPULAR_EDITIONS_SQL, ELIGIBLE_ENTRY_SQL, POPULAR_MIN_MEMBERS, type PopularEdition } from "./popular-sql";
+import type { CatalogEdition, CatalogFilters, StaffCatalogEdition, DraftEdition, EntryView, HubEdition, HubMonth, ImportRowInput, OwnProposal, PendingProposal, CohortView } from "./race-types";
 
 // SQL is developer-owned; every external value is a parameter. The actor's state and roles are re-read from the
 // database in the same statement as the read or write (spec section 9), never taken from the request.
@@ -157,8 +157,8 @@ export async function readHubMonth(actor: string, month: string, discipline: str
 }
 
 /** Edition cards for one month with the race_hub_month predicate, so card counts and headline counts agree. */
-export async function readHubEditions(actor: string, month: string, discipline: string | null, state: string | null): Promise<{ authorized: boolean; today: string; items: HubEdition[] }> {
-  return (await query<{ authorized: boolean; today: string; items: HubEdition[] }>(
+export async function readHubEditions(actor: string, month: string, discipline: string | null, state: string | null, requestedPage: number, pageSize: number): Promise<{ authorized: boolean; page: number; pages: number; items: HubEdition[] }> {
+  return (await query<{ authorized: boolean; page: number; pages: number; items: HubEdition[] }>(
     `WITH auth AS (${staff}),
       eligible AS (SELECT e.id, e.account_id, e.edition_id, e.category_id, e.state, e.support_interest
         FROM uss.race_entries e JOIN uss.race_editions ed ON ed.id=e.edition_id
@@ -166,17 +166,70 @@ export async function readHubEditions(actor: string, month: string, discipline: 
         WHERE EXISTS(SELECT 1 FROM auth) AND ${ELIGIBLE_ENTRY_SQL}
           AND ed.local_start_date >= $3::date AND ed.local_start_date < ($3::date + interval '1 month')::date
           AND ($4::text IS NULL OR c.discipline=$4::text) AND ($5::text IS NULL OR e.state=$5::text)),
+      grouped AS (SELECT ed.id, ed.local_start_date, count(DISTINCT x.account_id) runners, count(*) entries,
+          count(*) FILTER (WHERE x.state='registered') registered, count(*) FILTER (WHERE x.state='planning') planning,
+          count(DISTINCT x.account_id) FILTER (WHERE x.support_interest) support
+        FROM eligible x JOIN uss.race_editions ed ON ed.id=x.edition_id GROUP BY ed.id),
+      totals AS (SELECT greatest(1,ceil(count(*)::numeric/$7::int)::int) pages FROM grouped),
+      selected AS (SELECT least(pages,$6::int) page,pages FROM totals),
+      page_rows AS (SELECT * FROM grouped ORDER BY local_start_date,id
+        LIMIT $7 OFFSET (SELECT (page-1)*$7::int FROM selected)),
       cards AS (SELECT ed.id, ed.local_start_date, jsonb_build_object('editionId',ed.id,'raceName',s.canonical_name,'editionLabel',ed.edition_label,
           'startDate',${ymd("ed.local_start_date")},'endDate',${ymd("ed.local_end_date")},'city',ed.city,
-          'runners',count(DISTINCT x.account_id),'entries',count(*),'registered',count(*) FILTER (WHERE x.state='registered'),
-          'planning',count(*) FILTER (WHERE x.state='planning'),'supportRunners',count(DISTINCT x.account_id) FILTER (WHERE x.support_interest),
+          'runners',p.runners,'entries',p.entries,'registered',p.registered,'planning',p.planning,'supportRunners',p.support,
           'categories',(SELECT jsonb_agg(jsonb_build_object('label',c.category_label,'discipline',c.discipline,'entries',(SELECT count(*) FROM eligible y WHERE y.category_id=c.id))
              ORDER BY c.distance_m, c.category_label) FROM uss.race_categories c WHERE c.edition_id=ed.id AND c.state='active'),
           'sources',${sources("rs.edition_id=ed.id")}) data
-        FROM eligible x JOIN uss.race_editions ed ON ed.id=x.edition_id JOIN uss.race_series s ON s.id=ed.series_id
-        GROUP BY ed.id, s.canonical_name)
-     SELECT EXISTS(SELECT 1 FROM auth) authorized, ${ymd(TODAY)} today, COALESCE((SELECT jsonb_agg(data ORDER BY local_start_date, id) FROM cards),'[]'::jsonb) items`,
-    [actor, readRoles(), month, discipline, state],
+        FROM page_rows p JOIN uss.race_editions ed ON ed.id=p.id JOIN uss.race_series s ON s.id=ed.series_id)
+     SELECT EXISTS(SELECT 1 FROM auth) authorized, selected.*,
+       COALESCE((SELECT jsonb_agg(data ORDER BY local_start_date, id) FROM cards),'[]'::jsonb) items FROM selected`,
+    [actor, readRoles(), month, discipline, state, requestedPage, pageSize],
+  ))[0];
+}
+
+// The new staff catalog uses the same tables and current-role grant checks as the existing Race Hub reads.
+// Keep small active cohorts private on this surface. Detail and list both use this same projection.
+const staffCatalogProjection = `(${catalogProjection}) || jsonb_build_object('status',ed.status,'activeMembers',
+  (SELECT CASE WHEN count(DISTINCT e.account_id) >= ${POPULAR_MIN_MEMBERS} THEN count(DISTINCT e.account_id)::int END
+   FROM uss.race_entries e JOIN uss.race_categories c ON c.id=e.category_id AND c.edition_id=e.edition_id
+   JOIN uss.accounts a ON a.id=e.account_id WHERE e.edition_id=ed.id AND ${ELIGIBLE_ENTRY_SQL}))`;
+
+export async function readStaffCatalog(actor: string, filters: CatalogFilters, requestedPage: number, pageSize: number) {
+  return (await query<{ authorized: boolean; total: number; page: number; pages: number; items: StaffCatalogEdition[] }>(
+    `WITH auth AS (${staff}),
+      matched AS (
+        SELECT ed.id, ed.local_start_date FROM uss.race_editions ed JOIN uss.race_series s ON s.id=ed.series_id
+        WHERE EXISTS(SELECT 1 FROM auth) AND ($3::text='all' OR ed.status=$3::text)
+          AND ($4::text='' OR strpos(lower(s.canonical_name || ' ' || coalesce(ed.city,'')),lower($4::text))>0)
+          AND ($5::text IS NULL OR EXISTS (SELECT 1 FROM uss.race_categories c
+            WHERE c.edition_id=ed.id AND c.state='active' AND c.discipline=$5::text))
+          AND ($6::date IS NULL OR ed.local_start_date >= $6::date)
+          AND ($7::date IS NULL OR ed.local_start_date <= $7::date)
+      ),
+      totals AS (SELECT count(*)::int total, greatest(1,ceil(count(*)::numeric/$9::int)::int) pages FROM matched),
+      selected AS (SELECT total,pages,least(pages,$10::int) page FROM totals),
+      page_rows AS (
+        SELECT m.id,row_number() OVER (ORDER BY
+          CASE WHEN $8::text='date-desc' THEN m.local_start_date END DESC NULLS LAST,
+          CASE WHEN $8::text='date-asc' THEN m.local_start_date END ASC NULLS LAST,m.id) position
+        FROM matched m ORDER BY position
+        LIMIT $9 OFFSET (SELECT (page-1)*$9::int FROM selected)
+      )
+      SELECT EXISTS(SELECT 1 FROM auth) authorized, selected.*,
+        coalesce((SELECT jsonb_agg(${staffCatalogProjection} ORDER BY p.position)
+          FROM page_rows p JOIN uss.race_editions ed ON ed.id=p.id JOIN uss.race_series s ON s.id=ed.series_id),'[]'::jsonb) items
+      FROM selected`,
+    [actor, readRoles(), filters.status, filters.q, filters.discipline, filters.from, filters.to, filters.sort, pageSize, requestedPage],
+  ))[0];
+}
+
+export async function readStaffCatalogEdition(actor: string, editionId: string) {
+  return (await query<{ authorized: boolean; edition: StaffCatalogEdition | null }>(
+    `WITH auth AS (${staff})
+      SELECT EXISTS(SELECT 1 FROM auth) authorized,
+        (SELECT ${staffCatalogProjection} FROM uss.race_editions ed JOIN uss.race_series s ON s.id=ed.series_id
+          WHERE ed.id=$3::uuid AND EXISTS(SELECT 1 FROM auth)) edition`,
+    [actor, readRoles(), editionId],
   ))[0];
 }
 

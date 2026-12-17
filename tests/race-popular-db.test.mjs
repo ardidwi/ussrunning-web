@@ -96,3 +96,64 @@ test("popular never returns names, emails or account ids", async () => {
   const text = JSON.stringify(await popular("2027-06-01"));
   assert.doesNotMatch(text, /@example\.test|accountId|account_id|email|display/i);
 });
+
+
+test("staff catalog returns the filtered total before paging and keeps same-distance categories distinct", async () => {
+  const retired = await edition("Archive fixture", null, "archived");
+  const undated = await edition("Undated fixture", null);
+  await category(undated, "17K Fajar", "trail", 17000);
+  await category(undated, "17K Senja", "trail", 17000);
+  await edition("Postponed fixture", null, "postponed");
+  await edition("Cancelled fixture", "2028-02-02", "cancelled");
+  const repo = loader({ "@/lib/db": { query } })("lib/races/race-repository.ts");
+  const filters = { q: "", discipline: null, status: "published", from: null, to: null, sort: "date-asc" };
+  const first = await repo.readStaffCatalog(staff, filters, 1, 2);
+  const last = await repo.readStaffCatalog(staff, filters, 999, 2);
+  assert.deepEqual([first.total, first.page, first.pages], [5, 1, 3]);
+  assert.deepEqual([last.total, last.page, last.pages], [5, 3, 3]);
+  assert.equal(last.items[0].editionId, undated);
+  assert.deepEqual(last.items[0].categories.map((c) => c.label), ["17K Fajar", "17K Senja"]);
+  assert.equal(last.items[0].activeMembers, null);
+
+  const range = await repo.readStaffCatalog(staff, { ...filters, q: "jakarta", from: "2027-07-01", to: "2027-07-31", sort: "date-desc" }, 1, 20);
+  assert.deepEqual(range.items.map((e) => [e.editionId, e.activeMembers]), [[fx.edF, 5], [fx.edG, null], [fx.edE, 6]]);
+  assert.equal((await repo.readStaffCatalog(staff, { ...filters, q: "%" }, 1, 20)).total, 0);
+  const all = await repo.readStaffCatalog(staff, { ...filters, status: "all" }, 1, 20);
+  assert.deepEqual(new Set(all.items.map((e) => e.status)), new Set(["published", "draft", "archived", "cancelled", "postponed"]));
+  assert.equal((await repo.readStaffCatalogEdition(staff, retired)).edition.status, "archived");
+
+  const member = await account();
+  const crew = await account(["member", "event_crew"]);
+  for (const actor of [member, crew]) {
+    assert.deepEqual(await repo.readStaffCatalog(actor, { ...filters, status: "all" }, 1, 20), { authorized: false, total: 0, page: 1, pages: 1, items: [] });
+    assert.deepEqual(await repo.readStaffCatalogEdition(actor, fx.edH), { authorized: false, edition: null });
+  }
+  assert.deepEqual((await repo.searchCatalog(member, "Draft Race H", null, 20)).items, []);
+  assert.doesNotMatch(JSON.stringify(all.items), /@example\.test|accountId|account_id|email|display/i);
+});
+
+test("Member activity totals count distinct runners across editions and stay stable across pages", async () => {
+  const edA = await edition("Fixture Race A", "2028-04-10"), edB = await edition("Fixture Race B", "2028-04-18");
+  const noEntries = await edition("Fixture without entries", "2028-04-21");
+  const a = await category(edA, "10K", "road", 10000), b = await category(edB, "17K", "trail", 17000);
+  await category(noEntries, "5K", "road", 5000);
+  const [oneRunner, second, third, withdrawn] = await members(4);
+  await entry(oneRunner, edA, a, "registered");
+  await entry(second, edA, a, "registered");
+  await entry(third, edA, a, "planning");
+  await entry(oneRunner, edB, b, "registered");
+  await entry(withdrawn, edB, b, "withdrawn");
+  const repo = loader({ "@/lib/db": { query } })("lib/races/race-repository.ts");
+  const summary = () => repo.readHubMonth(staff, "2028-04-01", null, null);
+  const result = (s) => [s.editions, s.uniqueRunners, s.entries, s.registered];
+  assert.deepEqual(result(await summary()), [2, 3, 4, 3]);
+  const pageOne = await repo.readHubEditions(staff, "2028-04-01", null, null, 1, 1);
+  const pageTwo = await repo.readHubEditions(staff, "2028-04-01", null, null, 2, 1);
+  assert.deepEqual([pageOne.pages, pageTwo.page], [2, 2]);
+  assert.deepEqual(pageOne.items.map((e) => [e.editionId, e.registered, e.planning]), [[edA, 2, 1]]);
+  assert.deepEqual(pageTwo.items.map((e) => [e.editionId, e.registered, e.planning]), [[edB, 1, 0]]);
+  assert.deepEqual(result(await summary()), [2, 3, 4, 3]);
+  const plannedTrail = await repo.readHubEditions(staff, "2028-04-01", "trail", "planning", 1, 1);
+  assert.deepEqual(plannedTrail.items, []);
+  assert.ok((await repo.readStaffCatalogEdition(staff, noEntries)).edition);
+});

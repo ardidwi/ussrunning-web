@@ -60,6 +60,22 @@ export interface CatalogEdition {
   categories: CatalogCategory[];
 }
 
+export const CATALOG_STATUSES = ["published", "draft", "postponed", "cancelled", "archived"] as const;
+export type CatalogStatus = (typeof CATALOG_STATUSES)[number];
+export type CatalogFilters = {
+  q: string;
+  discipline: Discipline | null;
+  status: CatalogStatus | "all";
+  from: string | null;
+  to: string | null;
+  sort: "date-asc" | "date-desc";
+};
+
+export interface StaffCatalogEdition extends CatalogEdition {
+  status: CatalogStatus;
+  activeMembers: number | null;
+}
+
 export interface HubMonth {
   code: string;
   monthStart?: string;
