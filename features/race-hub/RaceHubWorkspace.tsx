@@ -2,7 +2,7 @@ import Link from "next/link";
 import type { Query } from "@/features/history/query";
 import { attempt, loadCohort, loadHub, loadReviewQueue } from "@/lib/races/race-service";
 import { raceMessage } from "@/lib/races/race-errors";
-import { categoryText, formatDateRange, formatDuration, formatLocalDate, ENTRY_STATE_LABEL } from "@/lib/races/race-format";
+import { categoryText, formatDateRange, formatDuration, formatLocalDate, ENTRY_STATE_LABEL, publishBlocker } from "@/lib/races/race-format";
 import { SourceLinks, StaffPreviewBanner } from "@/features/race-journey/components/RaceParts";
 import { ArchiveButton, ImportPanel, PublishButton, RejectProposalForm } from "./HubForms";
 
@@ -185,7 +185,7 @@ async function CatalogView({ month, saved }: { month?: string; saved?: string })
                   <td data-label="Link"><SourceLinks sources={d.sources} /></td>
                   <td data-label="Found in">{d.imported ? <>{d.imported.foundIn ?? "CSV import"}{d.imported.sheetStatus ? <span className="uss-hub-warn">Sheet: {d.imported.sheetStatus}</span> : null}</> : `Added ${formatLocalDate(d.createdAt)}`}</td>
                   <td data-label="Action">
-                    {q.canManage ? <div className="uss-hub-actions"><PublishButton editionId={d.editionId} version={d.version} month={m} blockedBy={!d.startDate ? "Needs start date" : !d.categories.length ? "Needs a category" : null} /><ArchiveButton editionId={d.editionId} version={d.version} month={m} /></div> : "—"}
+                    {q.canManage ? <div className="uss-hub-actions"><PublishButton editionId={d.editionId} version={d.version} month={m} blockedBy={publishBlocker({ startDate: Boolean(d.startDate), categories: d.categories.length > 0, officialLink: d.sources.length > 0 })} /><ArchiveButton editionId={d.editionId} version={d.version} month={m} /></div> : "—"}
                   </td>
                 </tr>
               ))}

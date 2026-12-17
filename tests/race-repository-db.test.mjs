@@ -160,9 +160,26 @@ test("publish is explicit, versioned and needs a date; members see a race only a
   assert.equal(pub.version, bandung.version + 1);
   assert.deepEqual(await search(), ["Bandung Night Run"]);
   const noDate = await repo.publishDraftEdition(fx.admin, undated.id, undated.version);
-  assert.deepEqual({ found: noDate.found, ready: noDate.ready, version: noDate.version }, { found: true, ready: false, version: null });
+  assert.deepEqual({ found: noDate.found, hasDate: noDate.hasDate, hasCategory: noDate.hasCategory, hasSource: noDate.hasSource, version: noDate.version },
+    { found: true, hasDate: false, hasCategory: true, hasSource: false, version: null });
   const gone = await repo.archiveDraftEdition(fx.admin, undated.id, undated.version);
   assert.equal(gone.version, undated.version + 1);
   assert.equal((await one("SELECT status FROM uss.race_editions WHERE id=$1", [undated.id])).status, "archived");
   assert.deepEqual((await query("SELECT action FROM uss.audit_logs WHERE entity_id = ANY($1::uuid[]) AND action <> 'race.catalog_imported' ORDER BY action", [[bandung.id, undated.id]])).map((r) => r.action), ["race.edition_archived", "race.edition_published"]);
+});
+
+test("D02: publish needs an official link; a rejected link does not count; the server re-checks whatever the UI shows", async () => {
+  const out = await repo.insertCatalogImport(fx.admin, [row(6, "Linkless City Run", "2027", "2027-11-07", { source_kind: null, source_original: null, source_normalized: null })]);
+  assert.equal(out.editions, 1);
+  const ed = await one(`SELECT ed.id, ed.version FROM uss.race_editions ed JOIN uss.race_series s ON s.id=ed.series_id WHERE s.canonical_name='Linkless City Run'`);
+  const blocked = await repo.publishDraftEdition(fx.admin, ed.id, ed.version);
+  assert.deepEqual({ hasDate: blocked.hasDate, hasCategory: blocked.hasCategory, hasSource: blocked.hasSource, version: blocked.version },
+    { hasDate: true, hasCategory: true, hasSource: false, version: null });
+  await query(`INSERT INTO uss.race_sources(edition_id,kind,original_url,normalized_url,review_state,reviewed_by,reviewed_at)
+    VALUES($1,'website','https://linkless.example.test','https://linkless.example.test','rejected',$2,now())`, [ed.id, fx.admin]);
+  assert.equal((await repo.publishDraftEdition(fx.admin, ed.id, ed.version)).hasSource, false, "a rejected link is not an official source");
+  assert.equal((await one("SELECT status FROM uss.race_editions WHERE id=$1", [ed.id])).status, "draft");
+  await query("INSERT INTO uss.race_sources(edition_id,kind,original_url,normalized_url) VALUES($1,'instagram','https://www.instagram.com/linklessrun/','https://www.instagram.com/linklessrun/')", [ed.id]);
+  const pub = await repo.publishDraftEdition(fx.admin, ed.id, ed.version);
+  assert.deepEqual({ hasSource: pub.hasSource, version: pub.version }, { hasSource: true, version: ed.version + 1 });
 });

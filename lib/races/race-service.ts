@@ -5,7 +5,7 @@ import { parseCatalogCsv, IMPORT_LIMITS, type ImportRow, type ImportRowError } f
 import { normalizeOfficialSource } from "@/features/race-journey/domain/official-source";
 import { requireRaceAccess, type RaceAccess } from "./race-access";
 import { RaceError, type RaceCode } from "./race-errors";
-import { parseDuration } from "./race-format";
+import { parseDuration, publishBlocker, PUBLISH_HELP } from "./race-format";
 import * as repo from "./race-repository";
 import type { CatalogEdition, EntryView, HubEdition, HubMonth, OwnProposal, PendingProposal, DraftEdition, CohortView, ImportRowInput } from "./race-types";
 import type { PopularEdition } from "./popular-sql";
@@ -297,7 +297,8 @@ export async function publishEdition(f: FormData): Promise<void> {
   const r = await repo.publishDraftEdition(access.auth.account.id, id, version);
   if (!r.authorized) fail("RACE_FORBIDDEN");
   if (!r.found) fail("RACE_NOT_FOUND");
-  if (!r.ready) fail("RACE_INVALID", { publish: "Add a start date and at least one category before publishing." });
+  const blocked = publishBlocker({ startDate: r.hasDate, categories: r.hasCategory, officialLink: r.hasSource });
+  if (blocked) fail("RACE_INVALID", { publish: `${blocked}. ${PUBLISH_HELP}` });
   if (r.version === null) fail("RACE_CONFLICT");
 }
 

@@ -283,17 +283,25 @@ export async function insertCatalogImport(actor: string, rows: ImportRowInput[])
   ))[0];
 }
 
-/** Explicit admin publish (draft -> published). Needs a local start date and at least one active category. */
+/** A usable official source (D02): website or race Instagram that has not been rejected or marked stale. */
+const usableSource = (where: string) => `EXISTS(SELECT 1 FROM uss.race_sources rs WHERE ${where} AND rs.review_state IN ('unreviewed','verified'))`;
+
+/** Explicit admin publish (draft -> published). Needs a local start date, an active category and an official source (D02). */
 export async function publishDraftEdition(actor: string, editionId: string, version: number) {
-  return (await query<{ authorized: boolean; found: boolean; ready: boolean; version: number | null }>(
+  return (await query<{ authorized: boolean; found: boolean; hasDate: boolean; hasCategory: boolean; hasSource: boolean; version: number | null }>(
     `WITH auth AS (${staff}),
-      cur AS (SELECT ed.id, ed.status, ed.version, ed.local_start_date IS NOT NULL AND EXISTS(SELECT 1 FROM uss.race_categories c WHERE c.edition_id=ed.id AND c.state='active') ready
+      chk AS (SELECT ed.id, ed.status, ed.version, ed.local_start_date IS NOT NULL has_date,
+          EXISTS(SELECT 1 FROM uss.race_categories c WHERE c.edition_id=ed.id AND c.state='active') has_category,
+          ${usableSource("rs.edition_id=ed.id")} has_source
         FROM uss.race_editions ed WHERE ed.id=$3::uuid AND EXISTS(SELECT 1 FROM auth)),
+      cur AS (SELECT chk.*, has_date AND has_category AND has_source ready FROM chk),
       up AS (UPDATE uss.race_editions ed SET status='published', version=ed.version+1, updated_at=now() FROM cur
         WHERE ed.id=cur.id AND cur.ready AND ed.status='draft' AND ed.version=$4::int RETURNING ed.id, ed.version),
       aud AS (INSERT INTO uss.audit_logs(actor_account_id,action,entity_type,entity_id,change_summary)
         SELECT $1,'race.edition_published','race_edition',up.id,jsonb_build_object('from','draft','to','published','version',up.version) FROM up)
-     SELECT EXISTS(SELECT 1 FROM auth) authorized, EXISTS(SELECT 1 FROM cur WHERE status='draft') found, COALESCE((SELECT ready FROM cur),false) ready, (SELECT version FROM up) version`,
+     SELECT EXISTS(SELECT 1 FROM auth) authorized, EXISTS(SELECT 1 FROM cur WHERE status='draft') found,
+       COALESCE((SELECT has_date FROM cur),false) "hasDate", COALESCE((SELECT has_category FROM cur),false) "hasCategory",
+       COALESCE((SELECT has_source FROM cur),false) "hasSource", (SELECT version FROM up) version`,
     [actor, manageRoles(), editionId, version],
   ))[0];
 }
