@@ -101,3 +101,7 @@
   scrollbar-gutter: auto;
 }
 .card :global(.uss-field-error:empty) { height: 0; flex-basis: 0; }
+
+/* Round 2: Website slot actions remain distinct from preview. */
+.card .actions { display: flex; flex-wrap: wrap; gap: var(--space-3); }
+.card .actions :global(.uss-button) { min-height: 48px; white-space: normal; }

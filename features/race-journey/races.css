@@ -152,7 +152,7 @@ a.uss-race-row-title:hover, a.uss-race-row-title:focus-visible { text-decoration
 .uss-hub-actions .uss-button { margin: 0; min-height: 44px; }
 /* Disabled Publish: neutral outline, never the red primary, with the reason next to it. */
 .uss-hub-actions .uss-button-primary:disabled { background: transparent; border-color: var(--uss-border-strong); color: var(--uss-muted); opacity: 1; }
-.uss-hub-reason { color: var(--uss-muted); font-size: var(--uss-type-caption); line-height: 1.4; }
+.uss-hub-reason { color: var(--uss-muted); font-size: var(--uss-type-caption); line-height: 1.5; overflow-wrap: anywhere; }
 .uss-hub-import textarea { width: 100%; min-height: 160px; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 16px; }
 .uss-hub-outcome-new_race { color: var(--uss-success-text); font-weight: 700; }
 .uss-hub-outcome-new_edition { color: var(--uss-text); font-weight: 700; }
@@ -211,7 +211,11 @@ a.uss-race-row-title:hover, a.uss-race-row-title:focus-visible { text-decoration
 .uss-hub-date-range p { grid-column: 1 / -1; }
 .uss-hub-filters .uss-hub-filter-actions { align-self: end; }
 .uss-hub-result, .uss-hub-date-range p { margin: 0; }
-.uss-hub-freshness { margin: calc(var(--space-2) * -1) 0 0; font-size: var(--uss-type-caption); }
+.uss-hub-freshness { margin: calc(var(--space-2) * -1) 0 0; font-size: var(--uss-type-caption); line-height: 1.5; overflow-wrap: anywhere; }
+.uss-hub .uss-hub-result { overflow-wrap: anywhere; }
+.uss-hub .uss-hub-tabs a[aria-current="page"] { font-weight: 700; }
+.uss-hub .uss-hub-import textarea { max-width: 100%; }
+.uss-hub .uss-hub-accept .uss-control { min-height: 52px; max-width: min(100%, 12rem); }
 .uss-hub-link-button { padding: 0; border: 0; background: none; font: inherit; font-weight: 700; text-decoration: underline; cursor: pointer; }
 .uss-hub-pagination { margin-top: var(--space-4); justify-content: center; }
 .uss-hub-catalog-list { list-style: none; margin: var(--space-3) 0 0; padding: 0; }

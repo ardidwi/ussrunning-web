@@ -129,3 +129,7 @@
 .uss-story-row-meta { line-height: 1.5; letter-spacing: 0.04em; }
 .uss-story-row-date, .uss-story-character-count { font-variant-numeric: tabular-nums; }
 .uss-story-row > .uss-button { white-space: normal; }
+
+/* Round 2: story filter selection has a non-color cue. */
+.uss-story-filters [aria-current="page"] { text-decoration: underline; text-underline-offset: 0.25em; }
+.uss-story-row-meta > * { min-width: 0; overflow-wrap: anywhere; }

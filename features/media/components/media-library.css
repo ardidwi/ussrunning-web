@@ -53,3 +53,8 @@
 @media (hover: hover) and (pointer: fine) {
   .uss-media-tile:hover { background: var(--uss-bg); }
 }
+
+/* Round 2: media filter and upload queue, not shared controls. */
+.uss-media-filters > * { min-width: 0; }
+.uss-media-queue-item > * { min-width: 0; }
+.uss-media-queue-item .uss-button { white-space: normal; }
