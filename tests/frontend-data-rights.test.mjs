@@ -60,11 +60,15 @@ test("admin queue: reason and typed ERASE confirmation, server-side authority, e
   assert.match(queue, /name="module" value="data-rights"/);
 });
 
-test("privacy retention copy is visibly marked pending owner approval", () => {
+test("privacy retention copy reflects the owner-approved final bilingual notice", () => {
   const privacy = source("app/privacy/page.tsx");
-  assert.match(privacy, /DRAFT — PENDING OWNER APPROVAL/);
-  assert.match(privacy, /not final\s+legal text/);
-  assert.match(privacy, /data-status="pending-owner-approval"/);
+  const retention = privacy.match(/<section id="retention"[\s\S]*?<\/section>/)?.[0];
+  assert.ok(retention, "retention section exists");
+  assert.match(retention, /<h3 lang="en">Downloading or deleting your data<\/h3>/);
+  assert.match(retention, /<h3 lang="id">Mengunduh atau menghapus datamu<\/h3>/);
+  assert.doesNotMatch(privacy, /DRAFT — PENDING OWNER APPROVAL/);
+  assert.match(retention, /<li>When a request is carried out,[^<]*race entries[^<]*<\/li>/);
+  assert.match(retention, /We keep these only as long as needed/);
 });
 
 test("browser fixture is development-only", () => {

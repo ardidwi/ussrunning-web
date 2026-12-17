@@ -273,34 +273,20 @@ export default function PrivacyPage() {
                   ask us to delete it, subject to limited information we may need to
                   retain to record your opt-out or comply with law.
                 </p>
-                <aside className="privacy-pending" aria-labelledby="retention-draft-heading" data-status="pending-owner-approval">
-                  <p className="kicker" id="retention-draft-heading">DRAFT — PENDING OWNER APPROVAL</p>
-                  <p>
-                    The following describes how account export and deletion currently work.
-                    It is a working draft that has not yet been approved and is not final
-                    legal text.
-                  </p>
-                  <ul>
-                    <li>
-                      Signed-in members can download a copy of their own account data from
-                      Settings, and can ask for their account to be deleted there.
-                    </li>
-                    <li>
-                      Deletion requests are reviewed by a USS super admin. Members can cancel a
-                      request until it is carried out.
-                    </li>
-                    <li>
-                      When a request is carried out, your profile, profile photo, contact and
-                      emergency details, registration answers and the addresses on messages we
-                      sent you are erased, and your account is closed.
-                    </li>
-                    <li>
-                      We keep a limited record without your contact details: security and audit
-                      logs, anonymised event attendance, and a note that the request was
-                      completed. How long these are kept is still to be decided.
-                    </li>
-                  </ul>
-                </aside>
+                <h3 lang="en">Downloading or deleting your data</h3>
+                <ul lang="en">
+                  <li>Signed-in members can download a copy of their own account data from Settings, and can ask for their account to be deleted there.</li>
+                  <li>Deletion requests are reviewed by a USS super admin. Members can cancel a request until it is carried out.</li>
+                  <li>When a request is carried out, your profile, profile photo, contact and emergency details, registration answers and the addresses on messages we sent you are erased, and your account is closed. Your race entries, target history, race proposals and the links submitted with them, and your Instagram handle or explicit no-Instagram choice are also erased. Official links you suggested to the public race catalog may remain as catalog information without your name.</li>
+                  <li>We keep a limited record without your contact details: security and audit logs, anonymised event attendance, and a note that the request was completed. We keep these only as long as needed for security, to resolve disputes and to meet legal obligations.</li>
+                </ul>
+                <h3 lang="id">Mengunduh atau menghapus datamu</h3>
+                <ul lang="id">
+                  <li>Member yang sudah masuk ke akun dapat mengunduh salinan data akunnya sendiri melalui Settings dan mengajukan penghapusan akun di sana.</li>
+                  <li>Permintaan penghapusan ditinjau oleh super admin USS. Member dapat membatalkan permintaan sampai penghapusan dijalankan.</li>
+                  <li>Saat permintaan dijalankan, profil, foto profil, informasi kontak dan kontak darurat, jawaban pendaftaran, serta alamat penerima pesan yang kami kirimkan kepadamu dihapus, dan akunmu ditutup. Catatan race, riwayat target, usulan race beserta tautan yang dikirimkan bersama usulan tersebut, serta akun Instagram atau pilihan bahwa kamu tidak memiliki Instagram juga dihapus. Tautan resmi yang kamu usulkan ke katalog race publik dapat tetap tersimpan sebagai informasi katalog tanpa namamu.</li>
+                  <li>Kami menyimpan catatan terbatas tanpa informasi kontakmu: log keamanan dan audit, riwayat kehadiran event yang telah dianonimkan, serta catatan bahwa permintaan telah diselesaikan. Kami menyimpannya hanya selama diperlukan untuk keamanan, penyelesaian sengketa, dan pemenuhan kewajiban hukum.</li>
+                </ul>
               </div>
             </section>
 
