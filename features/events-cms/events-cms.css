@@ -85,3 +85,10 @@
   .uss-ops-list article { padding: var(--space-4) var(--space-6); }
 }
 .uss-ops-actions .uss-button { min-height: 48px; }
+
+/* Round 2: Events and Participants action alignment. */
+.uss-event-filters .uss-control,
+.uss-event-filters .uss-button { min-height: 52px; }
+.uss-ops-actions { max-width: 100%; }
+.uss-ops-actions .uss-button { white-space: normal; }
+.uss-ops-facts dd { line-height: 1.5; }

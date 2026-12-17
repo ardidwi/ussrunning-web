@@ -55,3 +55,7 @@
 .uss-gallery-row .uss-gallery-meta { line-height: 1.5; letter-spacing: 0.04em; }
 .uss-gallery-row .uss-gallery-muted { font-variant-numeric: tabular-nums; line-height: 1.5; }
 .uss-gallery-row > .uss-button { white-space: normal; }
+
+/* Round 2: gallery filters and titles. */
+.uss-gallery-filters [aria-current="page"] { text-decoration: underline; text-underline-offset: 0.25em; }
+.uss-gallery-row-copy h2 { overflow-wrap: anywhere; }

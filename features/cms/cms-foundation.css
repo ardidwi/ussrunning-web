@@ -955,3 +955,9 @@
     gap: var(--space-3);
   }
 }
+
+/* Round 2: existing Control Room overview and Members directory only. */
+.uss-control-room-actions { flex-wrap: wrap; gap: var(--space-2) var(--space-4); }
+.uss-control-room-actions a { overflow-wrap: anywhere; }
+.uss-admin-workspace[aria-labelledby="members-heading"] .uss-admin-table :is(th, td) { min-width: 0; }
+.uss-admin-workspace[aria-labelledby="members-heading"] .uss-admin-table .uss-badge { white-space: normal; }

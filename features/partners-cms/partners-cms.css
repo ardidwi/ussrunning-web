@@ -75,3 +75,7 @@
 }
 .uss-partner-row p { line-height: 1.5; max-width: 65ch; }
 .uss-partner-row > .uss-button { white-space: normal; }
+
+/* Round 2: partner editor/list only. */
+.uss-partner-row > div { min-width: 0; }
+.uss-partner-row p { overflow-wrap: anywhere; }
