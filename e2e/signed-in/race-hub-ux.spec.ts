@@ -196,6 +196,8 @@ test("UX-06: responsive widths, focus and before/after comparison evidence", asy
         expect(Math.max(...rows), "catalog row height").toBeLessThanOrEqual(84);
         const bottoms = await page.locator(".uss-hub-catalog-filters .uss-control").evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().bottom)));
         expect(new Set(bottoms).size, `filter controls share a baseline: ${bottoms}`).toBe(1);
+        const heights = await page.locator(".uss-hub-catalog-filters .uss-control").evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().height)));
+        expect(new Set(heights).size, `filter controls share a height: ${heights}`).toBe(1);
       }
       if (width === 390 || width === 1440) {
         await page.locator(":focus").blur();

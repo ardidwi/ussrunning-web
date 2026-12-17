@@ -252,6 +252,7 @@ a.uss-race-row-title:hover, a.uss-race-row-title:focus-visible { text-decoration
    first catalog pass above. */
 .uss-hub-catalog-filters { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-3); align-items: end; }
 .uss-hub-catalog-filters > label { flex: none; }
+.uss-hub-catalog-filters .uss-control { box-sizing: border-box; height: 48px; min-height: 48px; }
 .uss-hub-catalog-filters .uss-hub-filter-actions { min-height: 48px; justify-self: start; }
 .uss-hub-filter-help { grid-column: 1 / -1; margin: calc(var(--space-1) * -1) 0 0; }
 @media (min-width: 1200px) {
