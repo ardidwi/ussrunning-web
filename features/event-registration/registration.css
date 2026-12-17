@@ -119,3 +119,7 @@
   outline: 2px solid var(--uss-focus);
   outline-offset: 2px;
 }
+
+/* Round 2: member registration history, not the public RSVP form. */
+.uss-member-content .uss-registration-list li > div:first-child { gap: var(--space-2) var(--space-4); }
+.uss-member-content .uss-registration-list dd { line-height: 1.5; }

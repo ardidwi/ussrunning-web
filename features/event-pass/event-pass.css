@@ -100,3 +100,7 @@
 @media (max-width: 430px) {
   .uss-member-content .uss-pass-paper dl { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* Round 2: registration detail copy and actions, not QR geometry. */
+.uss-member-content .uss-pass-note { max-width: 65ch; line-height: 1.6; }
+.uss-member-content .uss-pass-entry .uss-button { min-height: 48px; }

@@ -163,3 +163,7 @@
   .uss-member-card { padding: var(--space-4); }
   .uss-member-card .uss-card-identity { align-items: flex-start; }
 }
+
+/* Round 2: identity text and controls only; preserve QR geometry. */
+.uss-member-card .uss-card-identity h2 { line-height: 1.25; }
+.uss-member-card .uss-card-disclaimer { max-width: 60ch; line-height: 1.6; }
