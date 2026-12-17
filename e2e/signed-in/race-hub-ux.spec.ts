@@ -115,7 +115,7 @@ test("UX-02 and UX-05: catalog lists editions independently and direct access re
   await expect(row).toContainText("No active members");
   // Less noise: Published is the default filter, so no badge; the year is not repeated before the date.
   await expect(row.locator(".uss-race-tag")).toHaveCount(0);
-  await expect(row.locator(".uss-race-meta")).not.toContainText("2027 ·");
+  await expect(row.locator(".uss-race-meta")).toHaveText(/^\d{1,2} \w+ \d{4} · Bandung$/);
   await expect(page.getByText("Fixture Private Draft")).toHaveCount(0);
   await row.getByRole("link", { name: /View details/ }).click();
   await expect(page.getByRole("heading", { name: "Fixture Catalog Only" })).toBeVisible();
