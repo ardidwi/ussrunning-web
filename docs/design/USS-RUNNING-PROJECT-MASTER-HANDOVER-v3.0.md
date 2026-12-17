@@ -18,9 +18,9 @@
 - Migration 039 recorded applied by lead; subsequent migrations require isolated rehearsal and explicit owner "Approve <number>". Lead alone executes. No database writes or verification by ChatGPT.
 - Authorized documentation tasks: R1 bilingual copy deck and Coach consent/disclaimer draft (requires coach, doctor and legal review); no race code edit. No personal names or real member records in new repository files.
 
-**Date:** 16 December 2026 (WIB)  
-**Repository:** `ardidwi/ussrunning-web` | **Live website:** https://www.ussrunning.com/  
-**Purpose:** single self-contained onboarding document for a new ChatGPT project conversation, with the full product, UI/UX, architecture and delivery specification for coordination with Claude Code.  
+**Date:** 16 December 2026 (WIB)\
+**Repository:** `ardidwi/ussrunning-web` | **Live website:** https://www.ussrunning.com/\
+**Purpose:** single self-contained onboarding document for a new ChatGPT project conversation, with the full product, UI/UX, architecture and delivery specification for coordination with Claude Code.\
 **Status:** latest owner working rules are binding. Product architecture, proposed business decisions and release gates remain subject to approval where marked. This is not a grant to implement prohibited code or apply migrations.
 
 ## 0. START HERE: owner authority, context and execution scope
