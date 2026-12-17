@@ -189,6 +189,8 @@ test("UX-06: responsive widths, focus and before/after comparison evidence", asy
       }
       if (width === 390 || width === 1440) {
         await page.locator(":focus").blur();
+        // Evidence only: hide the Next.js dev-mode indicator (not part of the app).
+        await page.addStyleTag({ content: "nextjs-portal{display:none!important}" });
         await page.screenshot({ path: `${evidence}/${name}-full-${width}x${height}.png`, fullPage: true, caret: "initial" });
         await workspace.evaluate((element) => element.scrollIntoView({ block: "start" }));
         await page.screenshot({ path: `${evidence}/${name}-${width}x${height}.png`, caret: "initial" });

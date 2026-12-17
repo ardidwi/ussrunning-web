@@ -113,6 +113,7 @@ a.uss-race-row-title:hover, a.uss-race-row-title:focus-visible { text-decoration
 
 /* Race Hub (Control Room) */
 .uss-hub-filters { display: flex; flex-wrap: wrap; gap: var(--space-3); align-items: end; }
+.uss-hub-filters legend:not(.sr-only) { padding: 0; margin-bottom: var(--space-1); font-size: var(--uss-type-caption); font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--uss-muted); }
 .uss-hub-filters label { display: grid; gap: var(--space-1); font-size: var(--uss-type-caption); font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--uss-muted); }
 .uss-hub-filters .uss-control, .uss-hub-filters .uss-button { min-height: 48px; margin: 0; }
 .uss-hub-kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-4); margin: 0; }
