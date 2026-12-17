@@ -19,7 +19,7 @@ async function seed(request: APIRequestContext) {
         RETURNING id,canonical_name
       ), editions AS (
         INSERT INTO uss.race_editions(series_id,edition_label,local_start_date,city,status)
-        SELECT s.id,'Test edition',CASE s.canonical_name WHEN 'Fixture Road A' THEN m+5 WHEN 'Fixture Trail B' THEN m+12 ELSE NULL END,
+        SELECT s.id,'Test edition',CASE s.canonical_name WHEN 'Fixture Road A' THEN m+5 WHEN 'Fixture Trail B' THEN m+12 WHEN 'Fixture Catalog Only' THEN m+70 ELSE NULL END,
           CASE WHEN s.canonical_name='Fixture Catalog Only' THEN 'Bandung' ELSE 'Jakarta' END,
           CASE WHEN s.canonical_name='Fixture Private Draft' THEN 'draft' ELSE 'published' END
         FROM series s CROSS JOIN day RETURNING id,series_id
@@ -102,7 +102,8 @@ test("UX-02 and UX-05: catalog lists editions independently and direct access re
   await page.goto(catalog);
   await expect(summary(page)).toHaveText("3 race editions");
   const row = page.locator(".uss-hub-catalog-row").filter({ hasText: "Fixture Catalog Only" });
-  await expect(row).toContainText("Date to confirm");
+  // UX-02: published and dated, but no member entries, so it is in the catalog and never in Member activity.
+  await expect(row).not.toContainText("Date to confirm");
   await expect(row).toContainText("17K Fajar");
   await expect(row).toContainText("17K Senja");
   await expect(row).toContainText("Active member count hidden");
@@ -112,10 +113,20 @@ test("UX-02 and UX-05: catalog lists editions independently and direct access re
   const details = page.url();
   await expect(page.getByText(/Fixture Runner/)).toHaveCount(0);
   await page.getByRole("link", { name: "Back to race catalog" }).click();
+  // Owner decision: dropdowns apply on change (no Search button); the filter is kept in the URL.
+  await expect(page.getByRole("button", { name: "Search catalog" })).toHaveCount(0);
   await page.getByLabel("Publication status").selectOption("draft");
-  await page.getByRole("button", { name: "Search catalog" }).click();
+  await expect(page).toHaveURL(/publication=draft/);
   await expect(summary(page)).toHaveText("1 race edition");
-  await expect(page.getByText("Fixture Private Draft")).toBeVisible();
+  await expect(page.locator(".uss-hub-catalog-row").filter({ hasText: "Fixture Private Draft" })).toContainText("Date to confirm");
+  await page.reload();
+  await expect(page.getByLabel("Publication status")).toHaveValue("draft");
+  await page.goBack();
+  await expect(page.getByLabel("Publication status")).toHaveValue("published");
+  // The search box applies after a short typing pause.
+  await page.getByLabel("Race name or city").pressSequentially("Bandung", { delay: 30 });
+  await expect(page).toHaveURL(/q=Bandung/);
+  await expect(summary(page)).toHaveText("1 race edition");
 
   const member = await browser.newContext();
   try {
@@ -135,7 +146,7 @@ test("UX-04: a successful catalog search with no matches offers reset", async ({
   await signIn(context, "super_admin");
   await page.goto(catalog);
   await page.getByLabel("Race name or city").fill("No fixture matches this.");
-  await page.getByRole("button", { name: "Search catalog" }).click();
+  await page.getByLabel("Race name or city").press("Enter");
   await expect(summary(page)).toHaveText("0 race editions");
   const results = page.getByRole("region", { name: "Race catalog results" });
   await expect(results).toContainText("No matching races. Try changing or resetting your filters.");

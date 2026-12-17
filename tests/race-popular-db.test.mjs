@@ -100,7 +100,8 @@ test("popular never returns names, emails or account ids", async () => {
 
 test("staff catalog returns the filtered total before paging and keeps same-distance categories distinct", async () => {
   const retired = await edition("Archive fixture", null, "archived");
-  const undated = await edition("Undated fixture", null);
+  // A published edition always has a date (039 CHECK); undated rows are drafts, postponed, cancelled or archived.
+  const undated = await edition("Undated fixture", null, "draft");
   await category(undated, "17K Fajar", "trail", 17000);
   await category(undated, "17K Senja", "trail", 17000);
   await edition("Postponed fixture", null, "postponed");
@@ -109,11 +110,15 @@ test("staff catalog returns the filtered total before paging and keeps same-dist
   const filters = { q: "", discipline: null, status: "published", from: null, to: null, sort: "date-asc" };
   const first = await repo.readStaffCatalog(staff, filters, 1, 2);
   const last = await repo.readStaffCatalog(staff, filters, 999, 2);
-  assert.deepEqual([first.total, first.page, first.pages], [5, 1, 3]);
-  assert.deepEqual([last.total, last.page, last.pages], [5, 3, 3]);
-  assert.equal(last.items[0].editionId, undated);
-  assert.deepEqual(last.items[0].categories.map((c) => c.label), ["17K Fajar", "17K Senja"]);
-  assert.equal(last.items[0].activeMembers, null);
+  assert.deepEqual([first.total, first.page, first.pages], [4, 1, 2]);
+  assert.deepEqual([last.total, last.page, last.pages], [4, 2, 2]);
+  assert.ok(first.items.concat(last.items).every((e) => e.status === "published" && e.startDate));
+  const drafts = await repo.readStaffCatalog(staff, { ...filters, status: "draft" }, 1, 20);
+  const undatedRow = drafts.items.find((e) => e.editionId === undated);
+  assert.equal(undatedRow.startDate, null);
+  assert.equal(drafts.items.at(-1).startDate, null, "undated editions sort after dated ones");
+  assert.deepEqual(undatedRow.categories.map((c) => c.label), ["17K Fajar", "17K Senja"]);
+  assert.equal(undatedRow.activeMembers, null);
 
   const range = await repo.readStaffCatalog(staff, { ...filters, q: "jakarta", from: "2027-07-01", to: "2027-07-31", sort: "date-desc" }, 1, 20);
   assert.deepEqual(range.items.map((e) => [e.editionId, e.activeMembers]), [[fx.edF, 5], [fx.edG, null], [fx.edE, 6]]);
