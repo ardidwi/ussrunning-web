@@ -5,3 +5,9 @@
 .uss-notice-success .uss-notice-index b { background: var(--uss-paper); color: var(--uss-bg); }
 .uss-notice-error .uss-notice-index b { background: var(--uss-red); color: var(--uss-bg); border-color: var(--uss-red); }
 .uss-notice-detail { display: inline-flex; max-width: 100%; margin-top: var(--space-5); padding: var(--space-3); border: 1px solid var(--uss-border); font-family: monospace; font-size: var(--uss-type-small); overflow-wrap: anywhere; }
+
+/* UX audit A03: long status text and references should wrap in the notice. */
+.uss-notice-index { flex-wrap: wrap; gap: var(--space-2) var(--space-4); }
+.uss-notice-index span { min-width: 0; overflow-wrap: anywhere; line-height: 1.5; }
+.uss-notice-index b { flex-shrink: 0; }
+.uss-notice-detail { box-sizing: border-box; white-space: normal; }
