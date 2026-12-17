@@ -12,6 +12,12 @@
 .uss-history-filters .uss-form-actions {
   grid-column: 1/-1;
 }
+/* Round 2: history controls and long read-only facts. */
+.uss-history-filters > * { min-width: 0; }
+.uss-history-filters .uss-control,
+.uss-history-filters .uss-button { min-height: 52px; }
+.uss-history-list dd { font-variant-numeric: tabular-nums; line-height: 1.5; }
+.uss-history-list h2 { overflow-wrap: anywhere; }
 .uss-history-list {
   display: grid;
   gap: var(--space-4);
@@ -230,6 +236,13 @@
 .uss-admin-role-list li > span {
   min-width: 0;
   flex: 1 1 12rem;
+}
+/* Round 2: privileged role review, no capability or mutation changes. */
+.uss-admin-workspace[aria-labelledby="roles-heading"] .uss-admin-role-list li { line-height: 1.5; }
+.uss-admin-workspace[aria-labelledby="roles-heading"] .uss-admin-role-list .uss-badge { white-space: normal; }
+.uss-admin-workspace[aria-labelledby="roles-heading"] .uss-admin-filters .uss-button { min-height: 52px; }
+@media (max-width: 430px) {
+  .uss-admin-workspace[aria-labelledby="roles-heading"] .uss-admin-role-list li > span { flex-basis: 100%; }
 }
 .uss-admin-photo-grid {
   list-style: none;
