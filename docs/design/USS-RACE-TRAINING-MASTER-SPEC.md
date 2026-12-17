@@ -88,6 +88,19 @@ Member navigation: MY USS → My Races with Overview / Training / Progress / His
 
 Do not conflate a pending proposal with a verified catalog item; keep a pending personal draft/status visible. Do not make race recording depend on coaching or support.
 
+### Decision log (owner rulings)
+
+| Date | Decision | Ruling |
+|---|---|---|
+| 2026-12-16 | D01–D10 | Approved by the owner as written in section 2 (D01 with the explicit "no Instagram account" option; D04 one active entry per edition; D07 month = edition local start date, default current Jakarta month). |
+| 2026-12-16 | D11–D15 | Not approved. Coaching (T0/T1), brand support (S1) and integrations (T3) do not start without separate approval. |
+| 2026-12-16 | D09 | Privacy, retention and UU PDP review for the race features completed by the USS legal reviewer. This satisfies the D09 launch gate for R1A + R1B. |
+| 2026-12-16 | Race flags | race_journey and race_hub stay OFF until the owner has reviewed the My Races and Race Hub screenshots (390/1440) and explicitly says to turn them on. |
+| 2026-12-16 | Migration 039 | Applied to production (additive; race tables empty; both switches OFF). From now on every migration needs the owner's explicit "Approve <number>" after rehearsal evidence. |
+| 2026-12-16 | Scraping | No scraping and no server-side fetching of member- or admin-supplied URLs; section 3 stays as approved. External scraping skills are not added to the codebase. |
+| 2026-12-16 | R1-B catalog import | Race Hub admins may import editions and categories from a CSV with the reviewer sheet columns (race, start date, end date, city, discipline, distances, status, official link, found in). Every imported edition lands as `draft` (needs review); only an explicit admin action publishes it. Links use the existing HTTPS and Instagram rules, with no fetching. The official registration link becomes an unreviewed official source of the edition (`website`, or `instagram` for an Instagram URL), which fits 039. "Found in" provenance is kept in the import audit record, so no schema change is needed. |
+| 2026-12-16 | R1-C popular with USS runners | My Races and the add-race search show published editions ranked by active USS entries (planning + registered). Aggregate counts only, never names or profiles. A count is shown only when at least 5 members have an active entry; below that nothing is shown. Same eligibility predicate as the Race Hub counts, covered by the section 11 fixture, behind `race_journey`. Both add-ons are part of the R1 screenshot review before any flag turns on. |
+
 ---
 
 ## 3. Race catalog, official links and member workflow

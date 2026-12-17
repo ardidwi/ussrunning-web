@@ -163,6 +163,16 @@ After required validation, integrate completed work forward into main under sect
 
 **Owner decision K-07 (2026-11-26), valid until public go-live:** do not push task branches to origin. All work, including the isolated-branch categories above, is delivered directly to `main` once the gates in [docs/GO-LIVE-DELIVERY-PLAN.md §2](docs/GO-LIVE-DELIVERY-PLAN.md#2-cara-delivery) pass: reviewed diff, `npm run typecheck`, `npm run test:ci`, `npm run build`, and browser checks for UI work. Parallel agents may use temporary local worktrees that are merged into local `main` and never pushed as branches. Persistent database migrations, production environment changes and destructive data operations still require backup plus explicit owner approval. Deliverable D5.10 revokes this exception before beta.
 
+**K-07 update (owner, 2026-12-16): two writers on `main`.**
+
+- **ChatGPT** has write access to this repository. It may open branches and pull requests, and may merge to `main` only when GitHub CI is green. Its lane: copy/text, documentation, CSS-only visual changes and CMS-independent content.
+- **Not in ChatGPT's lane:** migrations, database grants, auth/session/security code, check-in/scanner/attendance, race journey (R1) server code, env/config and dependencies.
+- **Claude** (lead engineer) owns everything else and remains the only one who applies migrations to any persistent database.
+- **Every work session and every push:** `git fetch`, rebase local work on `origin/main`, rerun the affected tests, then push. Never force push.
+- **Broken main:** if a ChatGPT commit makes CI red or causes runtime errors, tell the owner immediately and propose a normal `git revert` commit. Never rewrite history.
+- **Migrations (owner rule, 2026-12-16, no exceptions):** rehearse on an isolated Neon branch -> send the evidence -> WAIT for the owner's explicit "Approve <number>" (for example "Approve 040") -> only then apply to production. This holds even when the migration looks additive or urgent; a generic go-ahead or button click is not enough.
+- **Full suite first:** run the full unit suite (`npm run test:ci`) before any commit that touches migrations, database grants, or platform/System Health code, not only the new tests.
+
 ## 27. Commit policy
 
 Create commits by logical units of work with descriptive messages, such as `feat: add member card API integration`, `feat: add member card responsive UI`, or `feat: add frontend permission foundation`.

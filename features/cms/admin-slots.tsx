@@ -8,6 +8,7 @@ import { ParticipantsWorkspace } from "@/features/events-cms/ParticipantsWorkspa
 import { NotificationsWorkspace } from "@/features/notifications-cms/NotificationsWorkspace";
 import { DataRightsWorkspace } from "@/features/data-rights-cms/DataRightsWorkspace";
 import { SettingsWorkspace } from "@/features/settings-cms/SettingsWorkspace";
+import { RaceHubWorkspace } from "@/features/race-hub/RaceHubWorkspace";
 
 /**
  * Admin workspace slots for modules owned by other lanes.
@@ -31,4 +32,5 @@ export const ADMIN_SLOTS: AdminSlotRegistry = {
   notifications: NotificationsWorkspace,
   "data-rights": DataRightsWorkspace,
   settings: SettingsWorkspace,
+  races: RaceHubWorkspace,
 };
