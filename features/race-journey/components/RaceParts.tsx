@@ -40,8 +40,28 @@ export function TargetText({ entry }: { entry: Pick<EntryView, "targetKind" | "t
   );
 }
 
+/** USS square tag; "(self-reported)" stays plain small text beside the Registered tag. */
 export function StateTag({ state }: { state: string }) {
-  return <span className={`uss-race-tag uss-race-tag-${state}`}>{ENTRY_STATE_LABEL[state] ?? state}</span>;
+  const label = ENTRY_STATE_LABEL[state] ?? state;
+  const selfReported = label.endsWith(" (self-reported)");
+  return (
+    <span className="uss-race-state">
+      <span className={`uss-race-tag uss-race-tag-${state}`}>{selfReported ? label.replace(" (self-reported)", "") : label}</span>
+      {selfReported && <span className="uss-race-selfnote">(self-reported)</span>}
+    </span>
+  );
+}
+
+/** Large number for the hero facts: countdown and target lead, their labels stay small. */
+function BigTarget({ entry }: { entry: Pick<EntryView, "targetKind" | "targetSeconds" | "distanceM"> }) {
+  if (entry.targetKind !== "duration" || !entry.targetSeconds) return <span className="uss-race-big">Just finish</span>;
+  const pace = formatPace(entry.targetSeconds, entry.distanceM);
+  return (
+    <>
+      <span className="uss-race-big">{formatDuration(entry.targetSeconds)}</span>
+      {pace && <span className="uss-race-sub">avg {pace}</span>}
+    </>
+  );
 }
 
 export function NextRaceCard({ entry, today }: { entry: EntryView; today: string }) {
@@ -49,14 +69,21 @@ export function NextRaceCard({ entry, today }: { entry: EntryView; today: string
   return (
     <article className="uss-race-next" aria-labelledby="next-race-title">
       <p className="uss-member-kicker">YOUR NEXT FINISH LINE</p>
-      <h2 id="next-race-title">{entry.raceName}</h2>
-      <p className="uss-race-meta">
+      <h2 id="next-race-title" className="uss-race-hero-title">{entry.raceName}</h2>
+      <p className="uss-race-meta uss-race-num">
         {formatDateRange(entry.startDate, entry.endDate)}
         {entry.city ? ` · ${entry.city}` : ""} · {entry.discipline === "trail" ? "Trail" : "Road"} · {entry.categoryLabel}
       </p>
       <dl className="uss-race-facts">
-        <div><dt>Countdown</dt><dd className="uss-race-num">{days === null ? "Date to be confirmed" : days === 0 ? "Race day" : `${days} ${days === 1 ? "day" : "days"}`}</dd></div>
-        <div><dt>Target</dt><dd><TargetText entry={entry} /></dd></div>
+        <div>
+          <dt>Countdown</dt>
+          <dd>
+            {days === null ? "Date to be confirmed" : days === 0 ? <span className="uss-race-big">Race day</span> : (
+              <><span className="uss-race-big">{days}</span><span className="uss-race-unit">{days === 1 ? "day" : "days"}</span></>
+            )}
+          </dd>
+        </div>
+        <div><dt>Target</dt><dd><BigTarget entry={entry} /></dd></div>
         <div><dt>Status</dt><dd><StateTag state={entry.state} /></dd></div>
       </dl>
       <Link className="uss-button uss-button-secondary" href={`/dashboard/races/${entry.id}`}>Race details</Link>
@@ -98,7 +125,7 @@ export function PopularList({ items, linkToAdd = true }: { items: PopularEdition
                 )}
                 <span className="uss-race-muted">{formatLocalDate(p.localStartDate)}{p.city ? ` · ${p.city}` : ""}</span>
               </div>
-              <span className="uss-race-count"><span className="uss-race-num">{p.members}</span> USS runners</span>
+              <span className="uss-race-count"><span className="uss-race-num">{p.members}</span>USS runners</span>
             </li>
           ))}
         </ol>

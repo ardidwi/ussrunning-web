@@ -61,14 +61,14 @@ export default async function AddRacePage({ searchParams }: { searchParams: Prom
         <div className="uss-race-split">
           <section className="uss-member-panel" aria-labelledby="selected-title">
             <p className="uss-member-kicker">{v.selected.editionLabel}</p>
-            <h2 id="selected-title">{v.selected.raceName}</h2>
+            <h2 id="selected-title" className="uss-race-item-title">{v.selected.raceName}</h2>
             <p className="uss-race-meta">{formatDateRange(v.selected.startDate, v.selected.endDate)}{v.selected.city ? ` · ${v.selected.city}` : ""}</p>
             <SourceLinks sources={v.selected.sources} />
             {v.instagramReady ? <AddEntryForm categories={v.selected.categories} /> : <InstagramGate returnTo="add" />}
           </section>
           <aside className="uss-member-panel uss-race-side">
             <h2>Not this race?</h2>
-            <Link href="/dashboard/races/new">Search again</Link>
+            <Link className="uss-race-tap" href="/dashboard/races/new">Search again</Link>
           </aside>
         </div>
       ) : (

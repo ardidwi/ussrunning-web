@@ -67,7 +67,7 @@ export default async function EntryPage({ params, searchParams }: { params: Prom
           <section className="uss-member-panel uss-race-side">
             <h2>Withdrawn</h2>
             <p className="uss-race-muted">You can add this race again from the search.</p>
-            <Link href={`/dashboard/races/new?edition=${e.editionId}`}>Add it again</Link>
+            <Link className="uss-race-tap" href={`/dashboard/races/new?edition=${e.editionId}`}>Add it again</Link>
           </section>
         )}
       </div>

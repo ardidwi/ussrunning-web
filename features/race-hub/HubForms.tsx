@@ -18,14 +18,17 @@ function Problem({ state, field }: { state: FormState; field?: string }) {
   return message ? <p className="uss-race-error" role="alert">{message}</p> : null;
 }
 
-export function PublishButton({ editionId, version, month, ready }: { editionId: string; version: number; month: string; ready: boolean }) {
+/** blockedBy mirrors the server's publish rule (start date + an active category); the server still decides. */
+export function PublishButton({ editionId, version, month, blockedBy }: { editionId: string; version: number; month: string; blockedBy: string | null }) {
   const [state, action, pending] = useActionState(publishEditionAction, null);
+  const reasonId = `publish-reason-${editionId}`;
   return (
     <form action={action}>
       <input type="hidden" name="editionId" value={editionId} />
       <input type="hidden" name="version" value={version} />
       <input type="hidden" name="month" value={month} />
-      <Button type="submit" variant="primary" loading={pending} loadingLabel="Publishing…" disabled={!ready} title={ready ? undefined : "Needs a start date and a category"}>Publish</Button>
+      <Button type="submit" variant="primary" loading={pending} loadingLabel="Publishing…" disabled={blockedBy !== null} aria-describedby={blockedBy ? reasonId : undefined}>Publish</Button>
+      {blockedBy && <span id={reasonId} className="uss-hub-reason">{blockedBy}</span>}
       <Problem state={state} />
     </form>
   );

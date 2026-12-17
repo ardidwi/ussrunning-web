@@ -60,7 +60,7 @@ async function MonthView({ query }: { query: Query }) {
         <label>Discipline<select className="uss-control" name="discipline" defaultValue={h.discipline ?? ""}><option value="">Road and trail</option><option value="road">Road</option><option value="trail">Trail</option></select></label>
         <label>Status<select className="uss-control" name="state" defaultValue={h.state ?? ""}><option value="">Planning and registered</option><option value="registered">Registered</option><option value="planning">Planning</option></select></label>
         <button className="uss-button uss-button-secondary" type="submit">Apply</button>
-        {(h.discipline || h.state) && <Link href={href({ month: m })}>Clear filters</Link>}
+        {(h.discipline || h.state) && <Link className="uss-race-tap" href={href({ month: m })}>Clear filters</Link>}
       </form>
       <p className="uss-race-muted">{monthLabel(m)} · race local dates (Asia/Jakarta default) · data as of {s.asOf ? new Date(s.asOf).toLocaleString("en-GB", { timeZone: "Asia/Jakarta", hour: "2-digit", minute: "2-digit", day: "numeric", month: "short" }) : "now"} WIB · statuses are self-reported</p>
       <dl className="uss-hub-kpis">
@@ -76,7 +76,7 @@ async function MonthView({ query }: { query: Query }) {
             <p className="uss-race-muted">No member has a planned or registered race in {monthLabel(m)}{h.discipline || h.state ? " with these filters" : ""}. The review queue is on the right.</p>
           ) : h.editions.map((e) => (
             <article key={e.editionId} className="uss-hub-card">
-              <h3><Link href={href({ edition: e.editionId, month: m })}>{e.raceName}</Link> <span className="uss-race-muted">{e.editionLabel}</span></h3>
+              <h3 className="uss-race-item-title"><Link href={href({ edition: e.editionId, month: m })}>{e.raceName}</Link> <span className="uss-race-muted">{e.editionLabel}</span></h3>
               <p className="uss-race-muted">{formatDateRange(e.startDate, e.endDate)}{e.city ? ` · ${e.city}` : ""}{e.startDate < h.today ? " · past" : ""}</p>
               <div className="uss-hub-counts">
                 <span><strong>{e.runners}</strong> runners</span><span><strong>{e.registered}</strong> registered</span>
@@ -84,7 +84,7 @@ async function MonthView({ query }: { query: Query }) {
               </div>
               <p className="uss-race-muted">{(e.categories ?? []).filter((c) => c.entries > 0).map((c) => `${c.label} ${c.entries}`).join(" · ")}</p>
               <SourceLinks sources={e.sources} />
-              <Link href={href({ edition: e.editionId, month: m })}>View cohort →</Link>
+              <Link className="uss-race-tap" href={href({ edition: e.editionId, month: m })}>View cohort →</Link>
             </article>
           ))}
         </section>
@@ -95,8 +95,10 @@ async function MonthView({ query }: { query: Query }) {
             <li><span>Draft editions (imports)</span><strong className="uss-race-num">{h.queue.drafts.length}</strong></li>
             <li><span>Dates to confirm / postponed</span><strong className="uss-race-num">{h.queue.datesToReview.length}</strong></li>
           </ul>
-          <p className="uss-hub-queue-link"><Link href={href({ view: "catalog", month: m })}>Review catalog →</Link></p>
-          {h.canManage && <p><Link href={href({ view: "import", month: m })}>Import races from CSV →</Link></p>}
+          <div className="uss-hub-queue-links">
+            <Link className="uss-race-tap" href={href({ view: "catalog", month: m })}>Review catalog →</Link>
+            {h.canManage && <Link className="uss-race-tap" href={href({ view: "import", month: m })}>Import races from CSV →</Link>}
+          </div>
         </aside>
       </div>
     </div>
@@ -171,7 +173,7 @@ async function CatalogView({ month, saved }: { month?: string; saved?: string })
       <section className="uss-hub-panel" aria-labelledby="drafts-title">
         <h2 id="drafts-title">Draft editions <span className="uss-race-muted uss-race-num">{q.drafts.length}</span></h2>
         <p className="uss-race-muted">Drafts are invisible to members. Check the date, categories and official link, then publish.</p>
-        {q.drafts.length === 0 ? <p className="uss-race-muted">No drafts. <Link href={href({ view: "import", month })}>Import a CSV</Link></p> : (
+        {q.drafts.length === 0 ? <p className="uss-race-muted">No drafts. <Link className="uss-race-tap" href={href({ view: "import", month })}>Import a CSV</Link></p> : (
           <table className="uss-hub-table">
             <thead><tr><th>Race</th><th>Date</th><th>Categories</th><th>Official link</th><th>Provenance</th><th>Action</th></tr></thead>
             <tbody>
@@ -183,7 +185,7 @@ async function CatalogView({ month, saved }: { month?: string; saved?: string })
                   <td data-label="Link"><SourceLinks sources={d.sources} /></td>
                   <td data-label="Found in">{d.imported ? <>{d.imported.foundIn ?? "CSV import"}{d.imported.sheetStatus ? <span className="uss-hub-warn">Sheet: {d.imported.sheetStatus}</span> : null}</> : `Added ${formatLocalDate(d.createdAt)}`}</td>
                   <td data-label="Action">
-                    {q.canManage ? <div className="uss-hub-actions"><PublishButton editionId={d.editionId} version={d.version} month={m} ready={Boolean(d.startDate && d.categories.length)} /><ArchiveButton editionId={d.editionId} version={d.version} month={m} /></div> : "—"}
+                    {q.canManage ? <div className="uss-hub-actions"><PublishButton editionId={d.editionId} version={d.version} month={m} blockedBy={!d.startDate ? "Needs start date" : !d.categories.length ? "Needs a category" : null} /><ArchiveButton editionId={d.editionId} version={d.version} month={m} /></div> : "—"}
                   </td>
                 </tr>
               ))}
