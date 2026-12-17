@@ -38,9 +38,9 @@ function UpcomingEvents({ metric }: { metric: OverviewMetric<EventOperation[]> }
       {metric.state === "unavailable" ? <p className="uss-control-room-muted" role="status">Upcoming events are unavailable.</p>
         : metric.value.length === 0 ? (
           <div className="uss-control-room-empty">
-            <p>No published events yet.</p>
-            <p className="uss-control-room-muted">Members see an empty Runs page until you publish one.</p>
-            <LinkButton variant="primary" href={CREATE_EVENT_LINK}>Create first event</LinkButton>
+            <p>No upcoming or ongoing events.</p>
+            <p className="uss-control-room-muted">Publish an upcoming event to make it available on Runs.</p>
+            <LinkButton variant="primary" href={CREATE_EVENT_LINK}>Create event</LinkButton>
           </div>
         ) : (
           <ul className="uss-control-room-event-list">
