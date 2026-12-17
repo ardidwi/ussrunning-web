@@ -307,3 +307,13 @@ test("round 2 public structured data has canonical breadcrumbs and organization 
   assert.match(readFileSync("app/layout.tsx", "utf8"), /<JsonLd data=\{organizationJsonLd\(\)\}/);
   for (const route of ["runs", "stories", "gallery"]) assert.match(readFileSync(`app/${route}/[slug]/page.tsx`, "utf8"), /<JsonLd data=\{breadcrumbJsonLd\(/);
 });
+
+test("related public items exclude the current slug and duplicate links", () => {
+  const { relatedPublicItems } = loader()("features/seo/related.ts");
+  const items = ["a", "b", "b", "c", "d", "e"].map(slug => ({ slug }));
+  assert.deepEqual(relatedPublicItems(items, "a").map(x => x.slug), ["b", "c", "d"]);
+  assert.deepEqual(relatedPublicItems([{slug:"a"}], "a"), []);
+  assert.match(readFileSync("app/runs/[slug]/page.tsx", "utf8"), /href="\/runs">All runs/);
+  assert.match(readFileSync("app/stories/[slug]/page.tsx", "utf8"), /relatedPublicItems/);
+  assert.match(readFileSync("app/gallery/[slug]/page.tsx", "utf8"), /item\.altTextOverride \|\| item\.media\.altText \|\| item\.caption/);
+});

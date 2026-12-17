@@ -3,7 +3,8 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { cache } from "react";
 import { PublicPage } from "@/components/layout/PublicPage";
-import { cachedPublicStory } from "@/lib/stories/story-cache";
+import { relatedPublicItems } from "@/features/seo/related";
+import { cachedPublicStory, cachedPublicStories } from "@/lib/stories/story-cache";
 import { StoryBlocksView, firstParagraph } from "@/features/stories-cms/StoryBlocksView";
 import { deliverableUrl } from "@/features/public-site/media";
 import { publicDate } from "@/features/public-site/format";
@@ -57,6 +58,8 @@ export default async function StoryPage({ params }: Params) {
 
   const story = result.data;
   const cover = deliverableUrl(story.cover);
+  const nearby = story.category ? await cachedPublicStories({ category: story.category.slug, limit: 4 }) : null;
+  const related = nearby?.ok ? relatedPublicItems(nearby.data.items, story.slug) : [];
 
   return (
     <PublicPage>
@@ -82,7 +85,7 @@ export default async function StoryPage({ params }: Params) {
           <figure className="uss-article-cover">
             <img
               src={cover}
-              alt={story.cover?.altText || ""}
+              alt={story.cover?.altText || story.cover?.caption || `Cover for ${story.title}`}
               width={story.cover?.width ?? undefined}
               height={story.cover?.height ?? undefined}
             />
@@ -97,6 +100,7 @@ export default async function StoryPage({ params }: Params) {
             {story.tags.map((t) => <li key={t.slug}>#{t.name}</li>)}
           </ul>
         ) : null}
+        {related.length > 0 && <section aria-label="Related stories"><h2>More from this category</h2><ul>{related.map(item => <li key={item.slug}><Link href={`/stories/${encodeURIComponent(item.slug)}`}>{item.title}</Link></li>)}</ul></section>}
         <Link href="/stories" className="arrow-link">
           MORE STORIES ↗
         </Link>
