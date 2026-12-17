@@ -39,6 +39,13 @@
   --radius-sm: 0;
   --radius-md: 0;
   --control-height: 3.25rem;
+  --uss-action-height: 3rem;
+  --uss-field-gap: var(--space-6);
+  --uss-motion-press: 100ms;
+  --uss-motion-feedback: 120ms;
+  --uss-motion-hover: 150ms;
+  --uss-motion-color: 160ms;
+  --uss-motion-panel: 200ms;
   --uss-font-body: Arial, Helvetica, sans-serif;
   --uss-font-display: Impact, "Arial Narrow", sans-serif;
   /* Type scale (DESIGN.md "Type scale"): 1.618 modular scale from a 16px base.
@@ -329,7 +336,7 @@ select.uss-control {
 .uss-form-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-6);
+  gap: var(--uss-field-gap);
 }
 .uss-form-actions {
   display: flex;
@@ -350,7 +357,7 @@ select.uss-control {
   display: inline-flex;
   justify-content: center;
   align-items: center;
-  min-height: 48px;
+  min-height: var(--uss-action-height);
   min-width: 44px;
   border: 1px solid transparent;
   border-radius: var(--radius-sm);
@@ -770,4 +777,55 @@ select.uss-control {
   .uss-admin-shell {
     grid-template-columns: minmax(0, 1fr);
   }
+}
+
+/* HOLD until HER live: shared geometry and motion. Reviewer must compare both themes. */
+.uss-control { min-height: var(--control-height); }
+.uss-button-content, .uss-button-loading { min-width: 0; }
+.uss-button[aria-busy="true"] {
+  opacity: 1;
+  filter: none;
+  transform: none;
+}
+.uss-button[aria-disabled="true"] { cursor: not-allowed; }
+.uss-button[aria-disabled="true"]:active { transform: none; }
+.uss-toast { align-items: center; min-height: var(--control-height); }
+.uss-toast > strong { flex: 0 0 auto; }
+.uss-toast button:focus-visible { outline: 3px solid var(--uss-focus); outline-offset: 2px; }
+.uss-page-loading { min-width: 0; }
+.uss-page-loading > .uss-skeleton { min-width: 0; max-width: 100%; }
+.uss-page-loading > span { line-height: 1.5; overflow-wrap: anywhere; }
+@media (max-width: 760px) {
+  :root { --uss-field-gap: var(--space-4); }
+  .uss-modal-body { padding: var(--space-4); }
+  .uss-modal-actions { padding: var(--space-4); }
+  .uss-modal-actions > .uss-button { flex: 1 1 8rem; }
+  .uss-page-loading { gap: var(--space-4); padding: var(--space-4); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .uss-control {
+    transition: border-color var(--uss-motion-color) ease, background-color var(--uss-motion-color) ease;
+  }
+  .uss-button {
+    transition: background-color var(--uss-motion-color) ease,
+      border-color var(--uss-motion-color) ease,
+      filter var(--uss-motion-feedback) ease, transform var(--uss-motion-press) ease;
+  }
+  .uss-toast { animation: uss-toast-in var(--uss-motion-hover) ease-out both; }
+  .uss-modal[open] { animation: uss-modal-in var(--uss-motion-panel) ease-out both; }
+  @supports (transition-behavior: allow-discrete) {
+    .uss-modal {
+      opacity: 0;
+      transition: opacity var(--uss-motion-panel) ease, display var(--uss-motion-panel) allow-discrete,
+        overlay var(--uss-motion-panel) allow-discrete;
+    }
+    .uss-modal[open] { opacity: 1; }
+    .uss-modal:not([open]) { pointer-events: none; }
+  }
+}
+@keyframes uss-toast-in { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
+@keyframes uss-modal-in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) {
+  .uss-button:active { transform: none; }
+  .uss-toast, .uss-modal { animation: none; transition: none; }
 }
