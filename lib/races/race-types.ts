@@ -73,7 +73,7 @@ export type CatalogFilters = {
 
 export interface StaffCatalogEdition extends CatalogEdition {
   status: CatalogStatus;
-  activeMembers: number | null;
+  activeMembers: number;
 }
 
 export interface HubMonth {

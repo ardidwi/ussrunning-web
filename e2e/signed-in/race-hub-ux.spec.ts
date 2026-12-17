@@ -112,7 +112,10 @@ test("UX-02 and UX-05: catalog lists editions independently and direct access re
   await expect(row).not.toContainText("Date to confirm");
   await expect(row).toContainText("17K Fajar");
   await expect(row).toContainText("17K Senja");
-  await expect(row).toContainText("Active member count hidden");
+  await expect(row).toContainText("No active members");
+  // Less noise: Published is the default filter, so no badge; the year is not repeated before the date.
+  await expect(row.locator(".uss-race-tag")).toHaveCount(0);
+  await expect(row.locator(".uss-race-meta")).not.toContainText("2027 ·");
   await expect(page.getByText("Fixture Private Draft")).toHaveCount(0);
   await row.getByRole("link", { name: /View details/ }).click();
   await expect(page.getByRole("heading", { name: "Fixture Catalog Only" })).toBeVisible();
@@ -186,6 +189,13 @@ test("UX-06: responsive widths, focus and before/after comparison evidence", asy
         const rect = await page.getByRole("link", { name: "Previous month" }).boundingBox();
         expect(rect?.width).toBeGreaterThanOrEqual(44);
         expect(rect?.height).toBeGreaterThanOrEqual(44);
+      }
+      if (name === "race-catalog" && width >= 1440) {
+        // Owner polish (17 Dec): compact rows (~8-10 editions at 1440x900) and every filter control on one baseline.
+        const rows = await page.locator(".uss-hub-catalog-row").evaluateAll((els) => els.map((el) => el.getBoundingClientRect().height));
+        expect(Math.max(...rows), "catalog row height").toBeLessThanOrEqual(84);
+        const bottoms = await page.locator(".uss-hub-catalog-filters .uss-control").evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().bottom)));
+        expect(new Set(bottoms).size, `filter controls share a baseline: ${bottoms}`).toBe(1);
       }
       if (width === 390 || width === 1440) {
         await page.locator(":focus").blur();

@@ -47,14 +47,18 @@ export async function RaceCatalogView({ query }: { query: Query }) {
             {items.map((edition) => (
               <li key={edition.editionId} className="uss-hub-catalog-row">
                 <article>
-                  <h2 className="uss-race-item-title">{edition.raceName}</h2>
-                  <p className="uss-race-meta">{edition.editionLabel} · {dateLabel(edition)}{edition.city ? ` · ${edition.city}` : ""}</p>
-                  <p className="uss-race-tag">Publication · {publicationLabels[edition.status]}</p>
+                  <div className="uss-hub-catalog-main">
+                    <h2 className="uss-race-item-title">{edition.raceName}{editionSuffix(edition)}</h2>
+                    <p className="uss-race-meta">{dateLabel(edition)}{edition.city ? ` · ${edition.city}` : ""}</p>
+                  </div>
                   <Categories edition={edition} />
-                  <SourceLinks sources={edition.sources} />
-                  <MemberCount count={edition.activeMembers} />
-                  <Link className="uss-race-tap" href={hubHref({ ...params, details: edition.editionId })}
-                    aria-label={`View details for ${edition.raceName}, ${edition.editionLabel}`}>View details</Link>
+                  <div className="uss-hub-catalog-side">
+                    {(edition.status !== "published" || filters.status === "all") && <p className="uss-race-tag">{publicationLabels[edition.status]}</p>}
+                    <SourceState sources={edition.sources} />
+                    <MemberCount count={edition.activeMembers} />
+                    <Link className="uss-race-tap" href={hubHref({ ...params, details: edition.editionId })}
+                      aria-label={`View details for ${edition.raceName}, ${edition.editionLabel}`}>View details</Link>
+                  </div>
                 </article>
               </li>
             ))}
@@ -70,22 +74,39 @@ function CatalogHeading() {
   return <header className="uss-race-header"><div><p className="uss-member-kicker">CONTROL ROOM / RACE HUB</p><h1>Race catalog</h1></div></header>;
 }
 
+/** The edition label is usually the race year, already visible in the date; show it only when it adds something. */
+function editionSuffix(edition: StaffCatalogEdition) {
+  const year = edition.startDate?.slice(0, 4);
+  return !edition.editionLabel || edition.editionLabel === year ? "" : ` · ${edition.editionLabel}`;
+}
+
 function dateLabel(edition: StaffCatalogEdition) {
   return edition.startDate ? formatDateRange(edition.startDate, edition.endDate) : "Date to confirm";
 }
 
 function Categories({ edition }: { edition: StaffCatalogEdition }) {
-  if (edition.categories.length === 0) return <p className="uss-race-muted">No categories yet.</p>;
+  if (edition.categories.length === 0) return <p className="uss-race-muted uss-hub-category-list">No categories yet.</p>;
   return (
-    <ul className="uss-hub-category-list uss-race-muted" aria-label="Race categories">
+    <ul className="uss-hub-category-list" aria-label="Race categories">
       {edition.categories.map((category) => <li key={category.id}>{categoryText(category.label, category.distanceM)}</li>)}
     </ul>
   );
 }
 
-function MemberCount({ count }: { count: number | null }) {
-  return count === null ? <p className="uss-race-muted">Active member count hidden</p>
-    : <p className="uss-race-muted"><strong className="uss-race-num">{count}</strong> active members</p>;
+function MemberCount({ count }: { count: number }) {
+  return count === 0 ? <p className="uss-race-muted uss-hub-count">No active members</p>
+    : <p className="uss-hub-count"><strong className="uss-race-num">{count}</strong> <span className="uss-race-muted">active {count === 1 ? "member" : "members"}</span></p>;
+}
+
+/** Compact source state: quiet when a reviewed official link exists, highlighted only when staff need to act. */
+function SourceState({ sources }: { sources: StaffCatalogEdition["sources"] }) {
+  const verified = sources.find((s) => s.reviewState === "verified" && s.kind === "website") ?? sources.find((s) => s.reviewState === "verified");
+  if (verified) return (
+    <p className="uss-race-muted uss-hub-source">
+      <a href={verified.url} target="_blank" rel="noopener noreferrer">{verified.kind === "instagram" ? "Race Instagram" : "Official website"}</a>
+    </p>
+  );
+  return <p className="uss-hub-source uss-hub-source-action">{sources.length ? "Link to review" : "Needs official link"}</p>;
 }
 
 async function RaceCatalogDetails({ editionId, returnTo, retry }: { editionId: string; returnTo: string; retry: string }) {
@@ -103,7 +124,7 @@ function CatalogDetailPanel({ edition }: { edition: StaffCatalogEdition }) {
   return (
     <>
       <header className="uss-race-header"><div><p className="uss-member-kicker">RACE HUB / RACE CATALOG</p><h1>{edition.raceName}</h1>
-        <p className="uss-race-meta">{edition.editionLabel} · {dateLabel(edition)}{edition.city ? ` · ${edition.city}` : ""}</p>
+        <p className="uss-race-meta">{dateLabel(edition)}{edition.city ? ` · ${edition.city}` : ""}{editionSuffix(edition)}</p>
       </div></header>
       <section className="uss-hub-panel" aria-label="Edition details">
         <p className="uss-race-tag">Publication · {publicationLabels[edition.status]}</p>

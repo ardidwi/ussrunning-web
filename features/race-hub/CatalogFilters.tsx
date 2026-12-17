@@ -63,14 +63,10 @@ export function CatalogFilters({ values, statuses }: { values: CatalogFilterValu
           {statuses.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}
         </select>
       </label>
-      <fieldset className="uss-hub-date-range">
-        <legend>Date range</legend>
-        <label>From<input className="uss-control" name="from" type="date" value={current.from} onChange={(e) => date("from")(e.currentTarget.value)} /></label>
-        <label>To<input className="uss-control" name="to" type="date" value={current.to} onChange={(e) => date("to")(e.currentTarget.value)} /></label>
-        <p className="uss-race-muted">{current.from || current.to
-          ? <button type="button" className="uss-race-tap uss-hub-link-button" onClick={() => apply({ from: "", to: "" })}>All dates</button>
-          : "All dates, including dates to confirm."}</p>
-      </fieldset>
+      <label>From<input className="uss-control" name="from" type="date" value={current.from} aria-describedby="uss-catalog-dates"
+        onChange={(e) => date("from")(e.currentTarget.value)} /></label>
+      <label>To<input className="uss-control" name="to" type="date" value={current.to} aria-describedby="uss-catalog-dates"
+        onChange={(e) => date("to")(e.currentTarget.value)} /></label>
       <label>
         Sort by date
         <select className="uss-control" name="sort" value={current.sort} onChange={(e) => apply({ sort: e.currentTarget.value })}>
@@ -80,6 +76,9 @@ export function CatalogFilters({ values, statuses }: { values: CatalogFilterValu
       <div className="uss-hub-filter-actions">
         <Link className="uss-race-tap" href={hubHref({ view: "race-catalog" })}>Reset filters</Link>
       </div>
+      <p id="uss-catalog-dates" className="uss-race-muted uss-hub-filter-help">{current.from || current.to
+        ? <>Showing races in the chosen dates. <button type="button" className="uss-race-tap uss-hub-link-button" onClick={() => apply({ from: "", to: "" })}>All dates</button></>
+        : "All dates, including dates to confirm."}</p>
     </form>
   );
 }

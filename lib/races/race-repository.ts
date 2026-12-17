@@ -1,7 +1,7 @@
 import "server-only";
 import { query } from "@/lib/db";
 import { rolesForPermission } from "@/lib/authz/permissions";
-import { POPULAR_EDITIONS_SQL, ELIGIBLE_ENTRY_SQL, POPULAR_MIN_MEMBERS, type PopularEdition } from "./popular-sql";
+import { POPULAR_EDITIONS_SQL, ELIGIBLE_ENTRY_SQL, type PopularEdition } from "./popular-sql";
 import type { CatalogEdition, CatalogFilters, StaffCatalogEdition, DraftEdition, EntryView, HubEdition, HubMonth, ImportRowInput, OwnProposal, PendingProposal, CohortView } from "./race-types";
 
 // SQL is developer-owned; every external value is a parameter. The actor's state and roles are re-read from the
@@ -188,9 +188,10 @@ export async function readHubEditions(actor: string, month: string, discipline: 
 }
 
 // The new staff catalog uses the same tables and current-role grant checks as the existing Race Hub reads.
-// Keep small active cohorts private on this surface. Detail and list both use this same projection.
+// Staff with races.read already see per-race counts in Member activity, so the catalog shows the actual count too
+// (owner decision 2026-12-17). The min-5 rule stays on the member-facing "Popular with USS runners" list only.
 const staffCatalogProjection = `(${catalogProjection}) || jsonb_build_object('status',ed.status,'activeMembers',
-  (SELECT CASE WHEN count(DISTINCT e.account_id) >= ${POPULAR_MIN_MEMBERS} THEN count(DISTINCT e.account_id)::int END
+  (SELECT count(DISTINCT e.account_id)::int
    FROM uss.race_entries e JOIN uss.race_categories c ON c.id=e.category_id AND c.edition_id=e.edition_id
    JOIN uss.accounts a ON a.id=e.account_id WHERE e.edition_id=ed.id AND ${ELIGIBLE_ENTRY_SQL}))`;
 

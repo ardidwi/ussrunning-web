@@ -118,10 +118,10 @@ test("staff catalog returns the filtered total before paging and keeps same-dist
   assert.equal(undatedRow.startDate, null);
   assert.equal(drafts.items.at(-1).startDate, null, "undated editions sort after dated ones");
   assert.deepEqual(undatedRow.categories.map((c) => c.label), ["17K Fajar", "17K Senja"]);
-  assert.equal(undatedRow.activeMembers, null);
+  assert.equal(undatedRow.activeMembers, 0);
 
   const range = await repo.readStaffCatalog(staff, { ...filters, q: "jakarta", from: "2027-07-01", to: "2027-07-31", sort: "date-desc" }, 1, 20);
-  assert.deepEqual(range.items.map((e) => [e.editionId, e.activeMembers]), [[fx.edF, 5], [fx.edG, null], [fx.edE, 6]]);
+  assert.deepEqual(range.items.map((e) => [e.editionId, e.activeMembers]), [[fx.edF, 5], [fx.edG, 4], [fx.edE, 6]]);
   assert.equal((await repo.readStaffCatalog(staff, { ...filters, q: "%" }, 1, 20)).total, 0);
   const all = await repo.readStaffCatalog(staff, { ...filters, status: "all" }, 1, 20);
   assert.deepEqual(new Set(all.items.map((e) => e.status)), new Set(["published", "draft", "archived", "cancelled", "postponed"]));

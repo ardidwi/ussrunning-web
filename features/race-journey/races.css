@@ -247,3 +247,35 @@ a.uss-race-row-title:hover, a.uss-race-row-title:focus-visible { text-decoration
 .uss-cal-feedback p { margin: 0 0 var(--space-3); }
 .uss-cal-error { color: var(--uss-danger, #b42318); }
 .uss-cal-notes { margin: 0; padding-left: 1.1rem; display: grid; gap: var(--space-1); }
+
+/* Race catalog polish (owner, 17 Dec): one-baseline filter bar and compact one-line rows. Later rules override the
+   first catalog pass above. */
+.uss-hub-catalog-filters { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-3); align-items: end; }
+.uss-hub-catalog-filters > label { flex: none; }
+.uss-hub-catalog-filters .uss-hub-filter-actions { min-height: 48px; justify-self: start; }
+.uss-hub-filter-help { grid-column: 1 / -1; margin: calc(var(--space-1) * -1) 0 0; }
+@media (min-width: 1200px) {
+  .uss-hub-catalog-filters { grid-template-columns: minmax(12rem, 2fr) repeat(5, minmax(0, 1fr)) auto; }
+  .uss-hub-catalog-filters .uss-hub-filter-actions { justify-self: end; }
+}
+.uss-hub-catalog-row { padding-block: var(--space-3); }
+.uss-hub-catalog-row article { grid-template-columns: minmax(14rem, 1.3fr) minmax(10rem, 1fr) auto; align-items: center; gap: var(--space-2) var(--space-4); }
+.uss-hub-catalog-row .uss-race-item-title { font-size: var(--uss-type-body); }
+.uss-hub-catalog-main { min-width: 0; display: grid; gap: 2px; }
+.uss-hub-catalog-main .uss-race-meta { margin: 0; }
+.uss-hub-catalog-row .uss-hub-category-list { gap: var(--space-1); margin: 0; }
+.uss-hub-catalog-row .uss-hub-category-list li { border: 1px solid var(--uss-divider); padding: 0 var(--space-2); font-size: var(--uss-type-caption); line-height: 1.7; white-space: nowrap; }
+.uss-hub-catalog-side { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--space-1) var(--space-4); }
+.uss-hub-catalog-side p { margin: 0; }
+.uss-hub-catalog-side .uss-race-tap { min-height: 44px; }
+.uss-hub-count { white-space: nowrap; font-size: var(--uss-type-small); }
+.uss-hub-source { font-size: var(--uss-type-small); }
+.uss-hub-source a { color: inherit; text-underline-offset: 3px; }
+.uss-hub-source-action { font-weight: 700; color: var(--uss-text); border-left: 3px solid var(--uss-accent); padding-left: var(--space-2); }
+@media (max-width: 767px) {
+  .uss-hub-catalog-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .uss-hub-catalog-filters > label:first-child, .uss-hub-catalog-filters > label:nth-child(2), .uss-hub-catalog-filters > label:nth-child(3),
+  .uss-hub-catalog-filters > label:nth-child(6) { grid-column: 1 / -1; }
+  .uss-hub-catalog-row article { grid-template-columns: minmax(0, 1fr); }
+  .uss-hub-catalog-side { justify-content: flex-start; }
+}
