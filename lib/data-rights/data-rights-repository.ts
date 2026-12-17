@@ -60,7 +60,35 @@ const exportProjection = `jsonb_build_object(
       'cancelledAt', ${utc("n.cancelled_at")}) ORDER BY n.queued_at DESC, n.id)
     FROM uss.notification_deliveries n WHERE n.account_id = $1), '[]'::jsonb),
   'dataRightsRequests', COALESCE((SELECT jsonb_agg(uss.data_deletion_request_json(d) ORDER BY d.requested_at DESC, d.id)
-    FROM uss.data_deletion_requests d WHERE d.account_id = $1), '[]'::jsonb)
+    FROM uss.data_deletion_requests d WHERE d.account_id = $1), '[]'::jsonb),
+  -- 039 Race Journey: own entries with target history, own proposals with their links, links the member submitted to the
+  -- catalog, and the explicit "no Instagram account" choice. The handle itself is in profile.instagramHandle.
+  -- Reviewer identities are never exported.
+  'races', jsonb_build_object(
+    'instagramChoice', (SELECT pr.instagram_state FROM uss.member_race_preferences pr WHERE pr.account_id = $1),
+    'entries', COALESCE((SELECT jsonb_agg(jsonb_build_object('id', e.id, 'race', s.canonical_name, 'edition', ed.edition_label,
+        'startDate', ed.local_start_date, 'category', c.category_label, 'discipline', c.discipline, 'distanceM', c.distance_m::text,
+        'state', e.state, 'targetKind', e.target_kind, 'targetSeconds', e.target_seconds, 'supportInterest', e.support_interest,
+        'fromProposal', e.proposal_id IS NOT NULL, 'createdAt', ${utc("e.created_at")}, 'updatedAt', ${utc("e.updated_at")},
+        'withdrawnAt', ${utc("e.withdrawn_at")},
+        'targetHistory', COALESCE((SELECT jsonb_agg(jsonb_build_object('targetKind', t.target_kind, 'targetSeconds', t.target_seconds,
+            'changedAt', ${utc("t.changed_at")}) ORDER BY t.changed_at, t.id) FROM uss.race_target_revisions t WHERE t.entry_id = e.id), '[]'::jsonb))
+        ORDER BY ed.local_start_date NULLS LAST, e.id)
+      FROM uss.race_entries e JOIN uss.race_editions ed ON ed.id = e.edition_id JOIN uss.race_series s ON s.id = ed.series_id
+        JOIN uss.race_categories c ON c.id = e.category_id AND c.edition_id = e.edition_id WHERE e.account_id = $1), '[]'::jsonb),
+    'proposals', COALESCE((SELECT jsonb_agg(jsonb_build_object('id', p.id, 'raceName', p.race_name, 'startDate', p.local_start_date,
+        'city', p.city, 'countryCode', p.country_code, 'category', p.category_label, 'discipline', p.discipline, 'distanceM', p.distance_m::text,
+        'entryState', p.entry_state, 'targetKind', p.target_kind, 'targetSeconds', p.target_seconds, 'supportInterest', p.support_interest,
+        'state', p.state, 'reviewReason', p.review_reason, 'reviewedAt', ${utc("p.reviewed_at")}, 'createdAt', ${utc("p.created_at")},
+        'links', COALESCE((SELECT jsonb_agg(jsonb_build_object('kind', rs.kind, 'url', rs.original_url, 'reviewState', rs.review_state)
+            ORDER BY rs.created_at, rs.id) FROM uss.race_sources rs WHERE rs.proposal_id = p.id), '[]'::jsonb))
+        ORDER BY p.created_at DESC, p.id)
+      FROM uss.race_proposals p WHERE p.submitted_by = $1), '[]'::jsonb),
+    'catalogLinksSubmitted', COALESCE((SELECT jsonb_agg(jsonb_build_object('kind', rs.kind, 'url', rs.original_url,
+        'reviewState', rs.review_state, 'race', s.canonical_name, 'edition', ed.edition_label, 'submittedAt', ${utc("rs.created_at")})
+        ORDER BY rs.created_at, rs.id)
+      FROM uss.race_sources rs JOIN uss.race_editions ed ON ed.id = rs.edition_id JOIN uss.race_series s ON s.id = ed.series_id
+      WHERE rs.submitted_by = $1), '[]'::jsonb))
 )`;
 
 /** Correlation metadata for the export audit row. Never part of the exported JSON. */
