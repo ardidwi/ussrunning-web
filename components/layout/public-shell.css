@@ -425,3 +425,9 @@ html:has(.uss-public-header):not(:has(.uss-motion-story)) {
   text-underline-offset: 0.35em;
 }
 .uss-footer .uss-footer-column a { overflow-wrap: anywhere; }
+
+/* Round 2: public prose, not shared dashboard controls. */
+.page-black .about-story-copy p,
+.page-black .about-hero-copy p { max-width: 65ch; }
+.page-black .privacy-data-row > *,
+.page-black .privacy-data-head > * { overflow-wrap: anywhere; min-width: 0; }
