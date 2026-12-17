@@ -87,3 +87,8 @@
   flex-wrap: wrap;
   gap: var(--space-3);
 }
+
+/* UX audit C02: readable content slot headers and status wrapping. */
+.header h2, .preview h3 { font-size: var(--uss-type-lead); line-height: 1.4; }
+.header p { max-width: 65ch; line-height: 1.5; overflow-wrap: anywhere; }
+.status > span { white-space: normal; overflow-wrap: anywhere; }

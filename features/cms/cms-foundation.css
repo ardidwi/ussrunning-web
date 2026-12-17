@@ -905,3 +905,7 @@
     align-items: baseline;
   }
 }
+
+/* UX audit C01: Control Room overview metrics only, not Race Hub. */
+.uss-control-room-stat dd { font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.uss-control-room-stat dt { line-height: 1.5; }

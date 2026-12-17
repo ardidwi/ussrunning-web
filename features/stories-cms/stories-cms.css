@@ -118,3 +118,14 @@
 .uss-media-picker-search{display:flex;flex-wrap:wrap;gap:var(--space-2);align-items:center;margin-top:var(--space-4)}
 .uss-media-picker-search .uss-input,.uss-media-picker-search input{flex:1 1 12rem;min-width:0}
 .uss-media-picker-link{font-size:var(--uss-type-small);min-height:44px;display:inline-flex;align-items:center}
+
+/* UX audit C03: editorial workspace hierarchy and metadata. */
+.uss-story-toolbar h1, .uss-story-editor-header h1 {
+  font-size: var(--uss-type-display);
+  line-height: 1.08;
+  letter-spacing: -0.02em;
+  overflow-wrap: anywhere;
+}
+.uss-story-row-meta { line-height: 1.5; letter-spacing: 0.04em; }
+.uss-story-row-date, .uss-story-character-count { font-variant-numeric: tabular-nums; }
+.uss-story-row > .uss-button { white-space: normal; }
