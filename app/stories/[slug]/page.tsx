@@ -9,7 +9,8 @@ import { deliverableUrl } from "@/features/public-site/media";
 import { publicDate } from "@/features/public-site/format";
 import { PublicUnavailable } from "@/features/public-site/PublicUnavailable";
 import { JsonLd } from "@/features/seo/JsonLd";
-import { canonicalUrl, pageMetadata, SITE_NAME } from "@/features/seo/metadata";
+import { pageMetadata } from "@/features/seo/metadata";
+import { articleJsonLd, breadcrumbJsonLd } from "@/features/seo/structured-data";
 
 export const dynamic = "force-dynamic";
 
@@ -56,25 +57,11 @@ export default async function StoryPage({ params }: Params) {
 
   const story = result.data;
   const cover = deliverableUrl(story.cover);
-  const canonical = canonicalUrl(`/stories/${encodeURIComponent(story.slug)}`);
 
   return (
     <PublicPage>
-      <JsonLd
-        data={{
-          "@context": "https://schema.org",
-          "@type": "Article",
-          headline: story.title,
-          description: story.excerpt ?? undefined,
-          datePublished: story.publishedAt,
-          image: cover ? [cover] : undefined,
-          author: story.author.displayName
-            ? { "@type": "Person", name: story.author.displayName }
-            : { "@type": "Organization", name: SITE_NAME },
-          publisher: { "@type": "Organization", name: SITE_NAME },
-          mainEntityOfPage: canonical,
-        }}
-      />
+      <JsonLd data={articleJsonLd(story, cover)} />
+      <JsonLd data={breadcrumbJsonLd("stories", story.slug, story.title)} />
 
       <article className="cms-article uss-article">
         <nav aria-label="Breadcrumb" className="uss-article-breadcrumb">

@@ -10,6 +10,8 @@ import { deliverableUrl } from "@/features/public-site/media";
 import { publicDate } from "@/features/public-site/format";
 import { PublicUnavailable } from "@/features/public-site/PublicUnavailable";
 import { pageMetadata } from "@/features/seo/metadata";
+import { JsonLd } from "@/features/seo/JsonLd";
+import { breadcrumbJsonLd } from "@/features/seo/structured-data";
 
 export const dynamic = "force-dynamic";
 
@@ -64,6 +66,7 @@ export default async function GalleryPage({ params, searchParams }: Props) {
 
   return (
     <PublicPage>
+      <JsonLd data={breadcrumbJsonLd("gallery", gallery.data.slug, gallery.data.title)} />
       <PageHero
         kicker={
           <>

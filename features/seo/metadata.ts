@@ -38,10 +38,10 @@ export function siteUrl(): URL {
   return new URL("http://localhost:3000");
 }
 
-export function clampDescription(value: string | null | undefined, max = 160) {
+export function clampDescription(value: string | null | undefined, max = 155) {
   const text = (value ?? "").replace(/\s+/g, " ").trim();
   if (!text) return undefined;
-  return text.length > max ? `${text.slice(0, max - 1).trimEnd()}…` : text;
+  return Array.from(text).length > max ? `${Array.from(text).slice(0, max - 1).join("").trimEnd()}…` : text;
 }
 
 export type PageMetadataInput = {
@@ -59,7 +59,9 @@ export type PageMetadataInput = {
 /** One consistent metadata shape for every public route. */
 export function pageMetadata(input: PageMetadataInput): Metadata {
   const description = clampDescription(input.description) ?? DEFAULT_DESCRIPTION;
-  const fullTitle = input.title ? `${input.title} — ${SITE_NAME}` : `${SITE_NAME} — ${SITE_TAGLINE}`;
+  const suffix = ` — ${SITE_NAME}`;
+  const shortTitle = clampDescription(input.title, 60 - suffix.length);
+  const fullTitle = shortTitle ? `${shortTitle}${suffix}` : `${SITE_NAME} — ${SITE_TAGLINE}`;
   const canonical = canonicalUrl(input.path);
   const image = input.image
     ? {

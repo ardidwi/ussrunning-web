@@ -5,6 +5,7 @@ import { LinkButton } from "@/components/ui/Button";
 
 export const metadata: Metadata = {
   title: { absolute: "Page not found — USS Running" },
+  description: "Find your way back to USS Running, explore upcoming runs or read community stories.",
   robots: { index: false, follow: true },
 };
 

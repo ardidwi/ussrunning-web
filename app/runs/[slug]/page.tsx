@@ -8,7 +8,7 @@ import { PublicEventDetail } from "@/features/event-registration/components/Publ
 import { PublicUnavailable } from "@/features/public-site/PublicUnavailable";
 import { JsonLd } from "@/features/seo/JsonLd";
 import { pageMetadata } from "@/features/seo/metadata";
-import { eventJsonLd } from "@/features/seo/structured-data";
+import { breadcrumbJsonLd, eventJsonLd } from "@/features/seo/structured-data";
 import { eventCardDate } from "@/features/public-events/presentation";
 
 export const dynamic = "force-dynamic";
@@ -56,6 +56,7 @@ export default async function RunDetailPage({ params }: Params) {
   return (
     <PublicPage>
       <JsonLd data={eventJsonLd(event.data)} />
+      <JsonLd data={breadcrumbJsonLd("runs", event.data.slug, event.data.title)} />
       <PublicEventDetail
         event={event.data}
         registration={await loadRegistrationHistory(event.data.id)}

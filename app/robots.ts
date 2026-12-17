@@ -1,12 +1,11 @@
 import type { MetadataRoute } from "next";
 import { canonicalUrl } from "@/features/seo/metadata";
 
-/** Member, admin, auth and API surfaces are private and never indexed. */
+/** Keep private routes out of crawling; login/join remain crawlable for noindex. */
 const PRIVATE_PATHS = [
   "/admin",
   "/dashboard",
   "/api",
-  "/login",
   "/design-system",
 ] as const;
 

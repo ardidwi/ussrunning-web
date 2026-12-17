@@ -112,7 +112,12 @@ test("page metadata is canonical, absolute-titled and has share images", () => {
     assert.equal(fallback.title.absolute, "USS Running — Community in Motion");
     assert.deepEqual(fallback.openGraph.images[0], { ...DEFAULT_OG_IMAGE, url: "https://www.ussrunning.com/brand/og" });
     assert.equal(pageMetadata({ path: "/login", title: "Log in", noIndex: true }).robots.index, false);
-    assert.equal(clampDescription("x".repeat(200)).length, 160);
+    assert.equal(clampDescription("x".repeat(200)).length, 155);
+    const long = pageMetadata({ path: "/stories/long", title: "Long title ".repeat(20), description: "Long description ".repeat(20) });
+    assert.ok(long.title.absolute.length <= 60);
+    assert.ok(long.description.length <= 155);
+    assert.ok(long.title.absolute.endsWith(" — USS Running"));
+    assert.equal(long.twitter.title, long.openGraph.title);
     process.env.APP_BASE_URL = "not a url";
     assert.match(siteUrl().toString(), /^(https:\/\/|http:\/\/localhost)/);
   } finally {
@@ -143,6 +148,8 @@ test("sitemap follows published cursors past ten pages and survives a failing co
   const entries = await collectPublicSitemapEntries();
   const urls = entries.map((entry) => entry.url);
   assert.equal(storyReads, 12);
+  assert.ok(!urls.includes("https://www.ussrunning.com/join"));
+  assert.ok(urls.every(url => !/^https:\/\/www\.ussrunning\.com\/(?:admin|dashboard|login|api)(?:\/|$)/.test(url)));
   assert.ok(urls.includes("https://www.ussrunning.com/stories/day%2012"));
   assert.ok(urls.includes("https://www.ussrunning.com/gallery/race-week"));
   for (const path of STATIC_PUBLIC_PATHS) assert.ok(urls.includes("https://www.ussrunning.com" + path));
@@ -168,7 +175,10 @@ test("organization and event markup uses real public fields", () => {
   assert.equal(sparse["@type"], "Event");
   assert.equal(sparse.url, "https://www.ussrunning.com/runs/night-run");
   assert.equal(sparse.location.name, "GBK");
-  for (const key of ["address", "image", "eventAttendanceMode", "eventStatus", "organizer", "offers"]) {
+  assert.equal(sparse.startDate, "2026-12-05T19:00:00+07:00");
+  assert.equal(sparse.eventStatus, "https://schema.org/EventScheduled");
+  assert.equal(sparse.organizer["@id"], "https://www.ussrunning.com/#organization");
+  for (const key of ["address", "image", "eventAttendanceMode", "offers"]) {
     assert.equal((key === "address" ? sparse.location : sparse)[key], undefined, key);
   }
   const complete = eventJsonLd(event({
@@ -187,7 +197,7 @@ test("robots advertises the canonical sitemap and disallows private routes", () 
   assert.equal(output.sitemap, "https://www.ussrunning.com/sitemap.xml");
   assert.equal(output.rules.allow, "/");
   for (const path of ["/admin", "/dashboard", "/api"]) assert.ok(output.rules.disallow.includes(path));
-  for (const path of ["/join", "/runs", "/stories", "/gallery"]) assert.ok(!output.rules.disallow.includes(path));
+  for (const path of ["/login", "/join", "/runs", "/stories", "/gallery"]) assert.ok(!output.rules.disallow.includes(path));
 });
 
 test("proxy sends visitors without a session to sign in and leaves sessions to server guards", async () => {
@@ -275,4 +285,25 @@ test("join, membership and privacy declare canonical page metadata", () => {
     assert.match(code, /export const metadata: Metadata = pageMetadata\(\{/, page);
     assert.match(code, new RegExp(`path: "/${page}"`), page);
   }
+});
+
+
+test("round 2 public structured data has canonical breadcrumbs and organization authors", () => {
+  const { articleJsonLd, breadcrumbJsonLd, eventLocalDate } = loader()("features/seo/structured-data.ts");
+  for (const list of ["runs", "stories", "gallery"]) {
+    const crumb = breadcrumbJsonLd(list, "a b", "Example");
+    assert.equal(crumb["@type"], "BreadcrumbList");
+    assert.deepEqual(crumb.itemListElement.map(x => x.position), [1, 2, 3]);
+    assert.equal(crumb.itemListElement[2].item, `https://www.ussrunning.com/${list}/a%20b`);
+  }
+  const article = articleJsonLd({ slug: "example", title: "Example", excerpt: null, publishedAt: "2026-01-01T00:00:00Z" }, null);
+  assert.equal(article["@type"], "Article");
+  assert.equal(article.author["@type"], "Organization");
+  assert.equal(article.image[0], "https://www.ussrunning.com/brand/og");
+  assert.equal(article.datePublished, "2026-01-01T00:00:00Z");
+  assert.equal(eventLocalDate("2026-12-05T23:30:00Z", "Asia/Jakarta"), "2026-12-06T06:30:00+07:00");
+  assert.equal(eventLocalDate("2026-12-05T23:30:00Z", "Asia/Makassar"), "2026-12-06T07:30:00+08:00");
+  for (const route of ["join", "login"]) assert.match(readFileSync(`app/${route}/page.tsx`, "utf8"), /noIndex: true/);
+  assert.match(readFileSync("app/layout.tsx", "utf8"), /<JsonLd data=\{organizationJsonLd\(\)\}/);
+  for (const route of ["runs", "stories", "gallery"]) assert.match(readFileSync(`app/${route}/[slug]/page.tsx`, "utf8"), /<JsonLd data=\{breadcrumbJsonLd\(/);
 });

@@ -1,4 +1,6 @@
 import type { Metadata, Viewport } from "next";
+import { JsonLd } from "@/features/seo/JsonLd";
+import { organizationJsonLd } from "@/features/seo/structured-data";
 import { BrowserNotices } from "@/components/resilience/BrowserNotices";
 import "./globals.css";
 import "./cms.css";
@@ -66,6 +68,7 @@ export default function RootLayout({
   return (
     <html lang="en">
       <body>
+        <JsonLd data={organizationJsonLd()} />
         {children}
         <BrowserNotices />
       </body>
