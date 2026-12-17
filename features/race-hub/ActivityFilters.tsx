@@ -66,4 +66,3 @@ export function ActivityFilters({ values, today }: { values: ActivityValues; tod
     </div>
   );
 }
-
