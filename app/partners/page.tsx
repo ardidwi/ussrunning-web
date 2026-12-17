@@ -107,7 +107,7 @@ export default async function PartnersPage() {
                 </h2>
               </div>
               <p className="section-side-copy">
-                Active partners published through the USS Running partnership system.
+                Meet the brands building with USS Running.
               </p>
             </div>
 
