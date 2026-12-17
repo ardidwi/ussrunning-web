@@ -82,7 +82,7 @@ export default async function GalleryIndexPage({
                 {result.ok
                   ? cursor
                     ? "You've reached the end of the published galleries."
-                    : "No galleries are published yet. Community photos will appear here once the USS team publishes them."
+                    : "Photos from the USS community are coming soon."
                   : invalidCursor
                     ? "This page of galleries is no longer available."
                     : "The gallery is temporarily unavailable. Please try again soon."}

@@ -67,7 +67,7 @@ export default async function RunsPage({
 
           {events.ok && events.data.items.length === 0 ? (
             <div className="cms-empty-state" role="status">
-              <p>No public USS events are available right now. New sessions will appear here once they are published.</p>
+              <p>No upcoming runs just yet. Check back for the next USS session.</p>
             </div>
           ) : null}
 
@@ -87,7 +87,7 @@ export default async function RunsPage({
           ) : null}
           {cursor ? (
             <LinkButton href="/runs" variant="text">
-              First event page ↗
+              Latest runs ↗
             </LinkButton>
           ) : null}
         </div>

@@ -410,3 +410,18 @@ html:has(.uss-public-header):not(:has(.uss-motion-story)) {
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* UX audit P13: visible current page and consistent link hit areas. */
+.uss-public-nav a,
+.uss-public-brand,
+.uss-footer .uss-footer-column a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+.uss-public-nav a[aria-current="page"],
+.uss-public-menu nav a[aria-current="page"] {
+  text-decoration: underline;
+  text-underline-offset: 0.35em;
+}
+.uss-footer .uss-footer-column a { overflow-wrap: anywhere; }
