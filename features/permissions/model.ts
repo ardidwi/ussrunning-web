@@ -28,4 +28,5 @@ export const CMS_ACCESS: readonly Permission[] = [
   "members.lookup",
   "roles.manage",
   "settings.manage",
+  "races.read",
 ];
