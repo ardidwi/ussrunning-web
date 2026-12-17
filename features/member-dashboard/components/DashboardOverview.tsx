@@ -26,8 +26,7 @@ export function DashboardOverview({
           <span>{member.displayName}.</span>
         </h1>
         <p>
-          Your USS home: your Member Card, your next run and the runs you
-          actually showed up for.
+          Your Member Card, upcoming runs and attendance, all in one place.
         </p>
       </header>
       <div className="uss-member-grid">
@@ -55,8 +54,7 @@ export function DashboardOverview({
             </div>
           </dl>
           <p className="uss-dashboard-note">
-            Your permanent community identity. Show it at check-in for every
-            USS run.
+            Show your Member Card at check-in for USS runs.
           </p>
           <LinkButton href="/dashboard/member-card" variant="secondary">
             View Member Card

@@ -27,7 +27,8 @@
 .uss-race-item-title { margin: 0; font-family: var(--uss-font-body); font-size: var(--uss-type-lead); font-weight: 700; line-height: 1.3; letter-spacing: 0; text-transform: none; overflow-wrap: break-word; }
 .uss-race-count-badge { margin-left: var(--space-2); color: var(--uss-muted); font-variant-numeric: tabular-nums; }
 
-.uss-race-tabs { display: flex; gap: var(--space-2); border-bottom: 1px solid var(--uss-divider); }
+.uss-race-tabs { display: flex; flex-wrap: wrap; gap: var(--space-2); border-bottom: 1px solid var(--uss-divider); }
+.uss-race-page .uss-race-tabs a[aria-current="page"] { font-weight: 700; }
 .uss-race-tabs a, .uss-hub-tabs a { display: inline-flex; align-items: center; gap: var(--space-2); min-height: 48px; padding: 0 var(--space-4); color: var(--uss-muted); text-decoration: none; border-bottom: 2px solid transparent; }
 .uss-race-tabs a[aria-current="page"], .uss-hub-tabs a[aria-current="page"] { color: var(--uss-text); border-bottom-color: var(--uss-accent); }
 .uss-race-tabs a:focus-visible, .uss-hub-tabs a:focus-visible { outline: 2px solid var(--uss-focus); outline-offset: 2px; }
@@ -44,6 +45,10 @@
 .uss-race-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr)); gap: var(--space-4) var(--space-6); margin: 0; }
 .uss-race-facts dt { color: var(--uss-muted); font-size: var(--uss-type-caption); font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; line-height: 1.4; }
 .uss-race-facts dd { margin: var(--space-2) 0 0; font-size: var(--uss-type-body); line-height: 1.5; }
+.uss-race-page .uss-race-facts dd { min-width: 0; overflow-wrap: anywhere; }
+.uss-race-page .uss-race-sources li { min-width: 0; overflow-wrap: anywhere; }
+.uss-race-page .uss-race-details summary:focus-visible { outline: 2px solid var(--uss-focus); outline-offset: 2px; }
+.uss-race-page .uss-race-details[open] > summary { margin-bottom: var(--space-3); }
 .uss-race-big { display: inline-block; font-family: var(--uss-font-display); font-weight: 400; font-size: var(--uss-type-heading); line-height: 1; font-variant-numeric: tabular-nums; letter-spacing: 0.01em; }
 .uss-race-unit { margin-left: var(--space-2); color: var(--uss-muted); font-size: var(--uss-type-small); }
 .uss-race-sub { display: block; margin-top: var(--space-1); color: var(--uss-muted); font-size: var(--uss-type-small); }
@@ -92,6 +97,9 @@ a.uss-race-row-title:hover, a.uss-race-row-title:focus-visible { text-decoration
 .uss-race-search { display: grid; gap: var(--space-2); }
 .uss-race-search-row { display: grid; grid-template-columns: minmax(0, 1fr) 11.25rem auto; gap: var(--space-3); }
 .uss-race-search-row .uss-control, .uss-race-search-row .uss-button { min-height: 52px; margin: 0; }
+.uss-race-page .uss-race-search-row { align-items: stretch; }
+.uss-race-page .uss-race-search-row .uss-button { white-space: normal; }
+.uss-race-page .uss-race-gate p { line-height: 1.6; }
 .uss-race-propose { margin: var(--space-4) 0 0; }
 
 .uss-race-form { display: grid; gap: var(--space-5, 20px); margin-top: var(--space-4); }

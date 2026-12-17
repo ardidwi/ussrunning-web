@@ -107,3 +107,7 @@
 /* UX audit M07: larger error-jump links without changing validation or crop behavior. */
 .uss-onboarding-error-summary a { min-height: 44px; }
 .uss-onboarding-error-summary a { overflow-wrap: anywhere; }
+
+/* Round 2: keep long onboarding messages and crop labels readable. */
+.uss-onboarding-error-summary[data-visible="true"] { overflow-wrap: anywhere; line-height: 1.5; }
+.uss-avatar-filename { line-height: 1.5; }

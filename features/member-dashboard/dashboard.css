@@ -235,3 +235,12 @@
 .uss-member-completion strong { font-variant-numeric: tabular-nums; }
 .uss-member-content .uss-data-rights-actions { gap: var(--space-3); }
 .uss-member-content .uss-data-rights-actions .uss-button { white-space: normal; }
+
+/* Round 2: overview cards only; not settings, shell or Race Hub. */
+.uss-dashboard-person > div:last-child { overflow-wrap: anywhere; }
+.uss-member-identity .uss-dashboard-note { max-width: 60ch; line-height: 1.6; }
+.uss-member-identity .uss-button { min-height: 48px; }
+@media (max-width: 430px) {
+  .uss-member-identity .uss-button { width: 100%; }
+  .uss-dashboard-section > .uss-button { align-self: stretch; }
+}
