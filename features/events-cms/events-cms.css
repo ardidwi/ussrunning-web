@@ -55,3 +55,33 @@
 @media(max-width:900px) { .uss-ops-list article { flex-direction:column; } }
 @media(max-width:600px) { .uss-ops-list article { padding:var(--space-4); } .uss-ops-actions, .uss-ops-actions .uss-button, .uss-ops-list article > .uss-button, .uss-ops-export, .uss-ops-export .uss-button { width:100%; } }
 .uss-ops .uss-event-heading > a { flex-shrink:0; white-space:nowrap; overflow-wrap:normal; }
+
+/* UX audit C07/C08: event and participant workspace hierarchy and aligned facts. */
+.uss-event-heading h1 { font-size: var(--uss-type-display); line-height: 1.08; }
+.uss-event-heading p { max-width: 65ch; line-height: 1.5; }
+.uss-event-times dd, .uss-event-list p, .uss-ops-list article p { font-variant-numeric: tabular-nums; }
+.uss-event-filters > div { min-width: min(100%, 180px); }
+.uss-ops-list article .uss-button { white-space: normal; }
+@media (max-width: 600px) {
+  .uss-event-filters > div { min-width: 100%; }
+  .uss-ops-toolbar .uss-event-filters { flex-basis: 100%; }
+}
+
+/* UX density pass: existing Events and Participants controls only. */
+.uss-event-editor-grid .uss-form-section .uss-field-error,
+.uss-ops-toolbar .uss-field-error {
+  height: auto;
+  flex-basis: auto;
+  overflow: visible;
+  scrollbar-gutter: auto;
+}
+.uss-event-editor-grid .uss-form-section .uss-field-error:empty,
+.uss-ops-toolbar .uss-field-error:empty {
+  height: 0;
+  flex-basis: 0;
+}
+.uss-ops-list article { gap: var(--space-4); }
+@media (min-width: 901px) {
+  .uss-ops-list article { padding: var(--space-4) var(--space-6); }
+}
+.uss-ops-actions .uss-button { min-height: 48px; }

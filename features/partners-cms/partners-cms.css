@@ -67,3 +67,11 @@
   .uss-partner-grid, .uss-partner-row { grid-template-columns: minmax(0, 1fr); }
   .uss-partner-actions > .uss-button { flex: 1 1 180px; }
 }
+
+/* UX audit C05: partner workspace only. Leave public partner logos alone. */
+.uss-partner-editor h1, .uss-partner-heading h1 {
+  font-size: var(--uss-type-display);
+  line-height: 1.08;
+}
+.uss-partner-row p { line-height: 1.5; max-width: 65ch; }
+.uss-partner-row > .uss-button { white-space: normal; }

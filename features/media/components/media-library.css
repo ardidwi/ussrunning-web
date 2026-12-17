@@ -39,3 +39,17 @@
 /* Filter fields never show validation errors; drop the reserved error row so filters stay compact. */
 .uss-media-filters .uss-field-error:empty{display:none}
 @media(max-width:600px){.uss-media-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--space-2)}.uss-media-tile-copy{padding:var(--space-2)}}
+
+/* UX audit C06: completed uploads remain legible; success is still conveyed by existing text. */
+.uss-media-queue-item.is-done { opacity: 1; }
+.uss-media-queue-name, .uss-media-tile-copy small { line-height: 1.5; }
+.uss-media-filter-actions .uss-button { white-space: normal; }
+
+/* UX interaction pass: only the actionable media tile, not passive cards. */
+.uss-media-tile:active { border-color: var(--uss-focus); }
+@media (prefers-reduced-motion: no-preference) {
+  .uss-media-tile { transition: border-color 150ms ease, background-color 150ms ease; }
+}
+@media (hover: hover) and (pointer: fine) {
+  .uss-media-tile:hover { background: var(--uss-bg); }
+}

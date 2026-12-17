@@ -45,3 +45,13 @@
 @media(max-width:600px){.uss-gallery-toolbar,.uss-gallery-items-head{align-items:stretch;flex-direction:column}.uss-gallery-row{grid-template-columns:5.5rem minmax(0,1fr)}.uss-gallery-row>.uss-button{grid-column:1/-1;justify-self:stretch}.uss-gallery-fields-two{grid-template-columns:1fr}.uss-gallery-rail{padding:var(--space-4)}.uss-gallery-item{grid-template-columns:5.5rem minmax(0,1fr)}.uss-gallery-reorder{grid-column:1/-1;flex-direction:row}.uss-gallery-preview-grid{grid-template-columns:1fr}}
 @media(max-width:360px){.uss-gallery-row,.uss-gallery-item{grid-template-columns:1fr}.uss-gallery-thumb,.uss-gallery-item-visual{max-height:11rem}.uss-gallery-filters .uss-button{flex:1 1 7rem}}
 @media(prefers-reduced-motion:reduce){.uss-gallery-editor *{scroll-behavior:auto!important;animation-duration:.01ms!important;transition-duration:.01ms!important}}
+
+/* UX audit C04: gallery workspace uses the same heading and metadata rhythm. */
+.uss-gallery-toolbar h1 {
+  font-size: var(--uss-type-display);
+  line-height: 1.08;
+  letter-spacing: -0.02em;
+}
+.uss-gallery-row .uss-gallery-meta { line-height: 1.5; letter-spacing: 0.04em; }
+.uss-gallery-row .uss-gallery-muted { font-variant-numeric: tabular-nums; line-height: 1.5; }
+.uss-gallery-row > .uss-button { white-space: normal; }
