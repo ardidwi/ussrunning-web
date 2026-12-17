@@ -1,6 +1,6 @@
-# USS HER V2 & Add to Calendar - checklist uji perangkat owner
+# USS HER V2 & Add to Calendar - checklist uji perangkat owner (seluruh MY USS)
 
-DRAFT UJI PENERIMAAN - belum dijalankan. Dasar: Master Brief 17 Desember 2026, hal. 5-10; V2 HTML; main `a6ce1a3be3fa24164818d2e7b6dc3113c8bd3f6e`. Gunakan akun/fixture sintetis di lingkungan QA terisolasi yang disetujui lead, bukan akun member nyata atau database production. Preview tanpa DB memang dapat menampilkan error untuk halaman berdata; jangan menambahkan kredensial atau mencoba bypass. Lead menyediakan lingkungan/screenshot sintetis yang aman. Owner menilai hasil aktual, bukan sekadar tampilan HTML konsep. Tidak ada aktivasi atau merge dari dokumen ini.
+DRAFT UJI PENERIMAAN - belum dijalankan. Dasar: Master Brief 17 Desember 2026, hal. 5-10; V2 HTML; main awal `a6ce1a3be3fa24164818d2e7b6dc3113c8bd3f6e`; perluasan 18 Desember 2026 berdasarkan mockup #77–79 dan launch kit. Gunakan akun/fixture sintetis di lingkungan QA terisolasi yang disetujui lead, bukan akun member nyata atau database production. Preview tanpa DB memang dapat menampilkan error untuk halaman berdata; jangan menambahkan kredensial atau mencoba bypass. Lead menyediakan lingkungan/screenshot sintetis yang aman. Owner menilai hasil aktual, bukan sekadar tampilan HTML konsep. Tidak ada aktivasi atau merge dari dokumen ini.
 
 ## 1. Persiapan dan pencatatan
 
@@ -66,10 +66,32 @@ DRAFT UJI PENERIMAAN - belum dijalankan. Dasar: Master Brief 17 Desember 2026, h
 | HER-10 | Buka Classic, public, Login/Join, Control Room dan scanner QA sesuai izin. | Tidak ada perubahan palette, typography, radius, cursor, atau layout dari baseline. Tidak mencoba DB-backed preview. | NOT RUN |
 | HER-11 | Uji Add to Calendar yang sama di HER dan Classic. | Eligibility, URL, isi file dan perilaku sama; hanya tampilan yang berbeda. | NOT RUN |
 
-## 7. Gate keputusan
+## 7. Matriks halaman baru - iPhone Safari dan Android Chrome
+
+Ulangi setiap baris di **kedua tema** pada kedua perangkat fisik. Kolom IP dan AN untuk status gabungan Classic/HER; bila berbeda, catat per tema dalam log hasil. Screenshot owner: setiap rute/step di 390×844 dan 1440×900 (Classic dan HER, empat bukti per layar), kondisi data sintetis sama. Periksa 44px target, kontras, font, keyboard, safe area, scroll, fokus dan teks panjang; tidak ada efek kursor pada sentuhan. Tidak ada operasi nyata.
+
+| ID | Halaman / langkah | Harapan | IP | AN |
+| --- | --- | --- | --- | --- |
+| P-01 | Overview: lihat membership/next run, buka kartu dan run. | Data/status sama, CTA jelas, daftar kosong berbeda dari error; navigasi utuh. | NOT RUN | NOT RUN |
+| P-02 | Profile: input uji, foto, simpan valid/invalid, ulangi reload. | Label, keyboard, crop, error field, nilai tetap saat gagal; data sama, tidak ada perubahan akses. | NOT RUN | NOT RUN |
+| P-03 | Member Card: buka frame layar, cek QR/quiet zone tanpa ornamen; scan fixture dengan scanner QA yang diizinkan. | Hanya frame luar berbeda; QR/ID sama dan scan berhasil tanpa kehadiran nyata (HER-08). | NOT RUN | NOT RUN |
+| P-04 | Member Card: unduh PNG kedua tema, buka file dan scan. | Isi/piksel dibanding baseline, frame HER tidak masuk PNG (HER-09); unduhan benar-benar diterima. | NOT RUN | NOT RUN |
+| P-05 | Events: upcoming/history, no events, buka registration detail. | Status dan waktu sama; registered tidak berarti attended; kontrol tidak terpotong. | NOT RUN | NOT RUN |
+| P-06 | Registration detail: confirmed/waitlist/cancelled + petunjuk check-in. | CTA sesuai status, tidak ada QR baru atau janji akses; kembali ke Events utuh. | NOT RUN | NOT RUN |
+| P-07 | My Races list: Upcoming/History, empty, long title, buka detail. | Entry/target/status self-reported sama, navigasi dan tab terbaca. | NOT RUN | NOT RUN |
+| P-08 | My Races add: cari edisi/kategori, isi target dan pratinjau validasi; gunakan fixture QA saja. | Input/label/keyboard tepat, tampilkan alasan gagal, tiada duplikasi atau klaim berhasil palsu. | NOT RUN | NOT RUN |
+| P-09 | My Races detail: target, status, sumber resmi, Add to Calendar. | Tanggal lokal/eligibility, dialog, .ics/Google dan feedback sama (IP-01–07, AN-01–06, HER-11); jangan klaim Saved. | NOT RUN | NOT RUN |
+| P-10 | Settings: Appearance, pilih HER/Classic, reload, navigasi, kembali ke Classic; atur efek kursor OFF/reduced motion. | Pilihan tampilan tersedia bagi semua member; persistensi sesuai kontrak, data sama; tidak ada efek pada touch. | NOT RUN | NOT RUN |
+| P-11 | Settings: Download my data dan request/cancel account deletion pada fixture terisolasi. | Konfirmasi, error/retry, status pending bukan erased; file hanya data fixture sendiri. Tidak eksekusi penghapusan production. | NOT RUN | NOT RUN |
+| P-12 | Onboarding: privacy acknowledgment, photo/crop, contact; continue/back/resume. | Persetujuan eksplisit, validasi/fokus, langkah dapat dilanjutkan; kartu/akses tidak berubah; tidak ada signup nyata. | NOT RUN | NOT RUN |
+
+Tambahkan bukti masing-masing untuk variasi loading/empty/error/success yang berlaku dan navigasi menu. Saat switch OFF owner memeriksa staff preview pada ponsel sendiri sesuai izin; anggota lain tetap Classic. Jangan uji akun member sungguhan. Owner melihat hasil aktual dan mencatat perangkat, SHA, tema, hasil dan bukti.
+
+## 8. Gate keputusan
 
 - P0/P1: kode tidak terbaca, data bocor, akses berubah, tanggal salah, false Saved, atau Classic/protected surface berubah -> STOP, eskalasi ke lead. Tidak aktivasi.
 - Catat defect visual/kompatibilitas dan bukti perangkat. iOS import yang tidak tersedia atau alarm yang belum teruji tetap BLOCKED/NOT RUN; owner menentukan langkah setelah bukti, tidak menyamakan emulator dengan perangkat fisik.
-- Owner menyetujui screenshot aktual, hasil uji perangkat dan SHA yang tepat. CI hijau/preview build tidak membuktikan impor kalender, notifikasi, scan, atau acceptance visual. Tidak ada merge atau perubahan feature flag tanpa otorisasi terpisah.
+- Owner menyetujui screenshot aktual, hasil uji perangkat dan SHA yang tepat. CI hijau/preview build tidak membuktikan impor kalender, notifikasi, scan, atau acceptance visual. Tidak ada merge atau perubahan feature flag tanpa otorisasi terpisah. Urutan go-live dan rollback ada di [launch kit](../release/USS-HER-LAUNCH-KIT.md); owner hanya mengaktifkan setelah bukti diterima.
 
 Format hasil: ID uji | status | hasil aktual | bukti | SHA | versi perangkat | peran penguji | defect/tindak lanjut.
+
