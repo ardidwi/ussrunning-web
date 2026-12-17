@@ -1,0 +1,24 @@
+/* HER cursor only. Lead applies the preference attribute to the member theme
+   root or a contained preference subtree. Native controls take precedence. */
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+  [data-theme="her"][data-cursor="on"],
+  [data-theme="her"] [data-cursor="on"] {
+    cursor: url("/her/cursor-default.svg") 3 2, auto;
+  }
+
+  [data-theme="her"][data-cursor="on"] :is(a[href], button, [role="button"], [role="tab"], summary):not(:disabled):not([aria-disabled="true"]),
+  [data-theme="her"] [data-cursor="on"] :is(a[href], button, [role="button"], [role="tab"], summary):not(:disabled):not([aria-disabled="true"]) {
+    cursor: url("/her/cursor-hover.svg") 3 2, pointer;
+  }
+
+  /* Revert to native input/control behavior, including resize handles. */
+  [data-theme="her"][data-cursor="on"] :is(input, select, textarea, [contenteditable="true"]),
+  [data-theme="her"] [data-cursor="on"] :is(input, select, textarea, [contenteditable="true"]) {
+    cursor: auto;
+  }
+
+  [data-theme="her"][data-cursor="on"] :is(:disabled, [aria-disabled="true"], [aria-disabled="true"] *),
+  [data-theme="her"] [data-cursor="on"] :is(:disabled, [aria-disabled="true"], [aria-disabled="true"] *) {
+    cursor: not-allowed;
+  }
+}
