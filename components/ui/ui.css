@@ -58,6 +58,9 @@
   --uss-type-h1: clamp(3rem, 6vw, 6rem); /* Impact brand exception */
   --uss-type-h2: var(--uss-type-heading);
   --uss-type-h3: var(--uss-type-subheading);
+  --uss-reading-measure: 60ch;
+  --uss-reading-leading: 1.75;
+  --uss-target-min: 44px;
   --uss-shadow-modal: 0 1.5rem 4rem rgb(0 0 0 / 0.45);
 }
 @media (min-width: 64rem) {

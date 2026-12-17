@@ -2693,3 +2693,30 @@ html,body{
   max-width:100%;
   overflow-x:hidden;
 }
+
+/* UX audit F01/P11/P12: legal reading rhythm; scoped to public legal pages. */
+.legal-page .legal-section p,
+.privacy-page .privacy-section p,
+.privacy-page .privacy-section ul {
+  max-width: var(--uss-reading-measure);
+}
+.legal-page .legal-section p,
+.privacy-page .privacy-section p,
+.privacy-page .privacy-section li {
+  line-height: var(--uss-reading-leading);
+  overflow-wrap: anywhere;
+}
+.legal-page .legal-index a {
+  display: flex;
+  align-items: center;
+  min-height: var(--uss-target-min);
+  color: var(--uss-muted);
+}
+.legal-page .legal-index a:focus-visible {
+  outline: 2px solid var(--uss-focus);
+  outline-offset: 2px;
+}
+.legal-page .legal-section > span,
+.privacy-page .privacy-data-head span {
+  color: var(--uss-muted);
+}
