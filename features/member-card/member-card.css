@@ -157,3 +157,9 @@
 .uss-photo-status-rejected span {
   color: var(--uss-text, #fff);
 }
+
+/* UX audit M04: use the compact card padding at common phone widths. QR rules unchanged. */
+@media (max-width: 430px) {
+  .uss-member-card { padding: var(--space-4); }
+  .uss-member-card .uss-card-identity { align-items: flex-start; }
+}

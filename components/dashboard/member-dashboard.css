@@ -311,3 +311,12 @@
     width: 100%;
   }
 }
+
+/* UX audit M02: keep profile validation readable without nested error scrolling. */
+.uss-member-profile .uss-field-error {
+  height: auto;
+  flex-basis: auto;
+  overflow: visible;
+  scrollbar-gutter: auto;
+}
+.uss-member-profile .uss-field-error:empty { height: 0; flex-basis: 0; }

@@ -108,3 +108,14 @@
   height: 100%;
   object-fit: cover;
 }
+
+/* UX audit M05: readable registration links and visible focus in the member workspace only. */
+.uss-member-content .uss-registration-list h3 a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+.uss-member-content .uss-registration-list a:focus-visible {
+  outline: 2px solid var(--uss-focus);
+  outline-offset: 2px;
+}
