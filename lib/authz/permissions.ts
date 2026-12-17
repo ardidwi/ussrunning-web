@@ -1,11 +1,12 @@
 /** Security-owned policy, not editable/client-provided claims.
- * members.read (K-03): restricted read-only member directory; full email and account actions stay behind users.manage. */
-export const PERMISSIONS = ["profile.read.self", "profile.update.self", "member_card.read.self", "media.upload.self", "members.read", "members.lookup", "members.photo.review", "cms.content.manage", "stories.manage", "partners.manage", "events.manage", "events.checkin", "audit.read", "audit.read.all", "users.manage", "roles.manage", "settings.manage"] as const;
+ * members.read (K-03): restricted read-only member directory; full email and account actions stay behind users.manage.
+ * races.read / races.catalog.manage (039, D03): Race Hub for admin and super admin only; never Event Crew. */
+export const PERMISSIONS = ["profile.read.self", "profile.update.self", "member_card.read.self", "media.upload.self", "members.read", "members.lookup", "members.photo.review", "cms.content.manage", "stories.manage", "partners.manage", "events.manage", "events.checkin", "audit.read", "audit.read.all", "users.manage", "roles.manage", "settings.manage", "races.read", "races.catalog.manage"] as const;
 export type Permission = typeof PERMISSIONS[number];
 export const SYSTEM_ROLES = ["member", "admin", "super_admin", "event_crew"] as const;
 export type SystemRole = typeof SYSTEM_ROLES[number];
 const self: readonly Permission[] = ["profile.read.self", "profile.update.self", "member_card.read.self", "media.upload.self"];
-const operational: readonly Permission[] = ["cms.content.manage", "stories.manage", "partners.manage", "events.manage", "events.checkin", "audit.read", "members.read", "members.lookup", "members.photo.review"];
+const operational: readonly Permission[] = ["cms.content.manage", "stories.manage", "partners.manage", "events.manage", "events.checkin", "audit.read", "members.read", "members.lookup", "members.photo.review", "races.read", "races.catalog.manage"];
 export const ROLE_PERMISSIONS: Readonly<Record<SystemRole, readonly Permission[]>> = {
     member: self, admin: [...self, ...operational], super_admin: [...PERMISSIONS], event_crew: ["events.checkin"],
 };

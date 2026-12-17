@@ -34,6 +34,7 @@ import { AdminIdleWatch } from "@/features/cms/AdminIdleWatch";
 import { idleApplies } from "@/lib/authz/admin-idle";
 import { ADMIN_SLOTS } from "@/features/cms/admin-slots";
 import { isAdminSlot } from "@/features/cms/admin-slot-metadata";
+import { raceNavigationVisible } from "@/lib/races/race-access";
 import {
   getRevisionHistory,
   getHistorySnapshot,
@@ -50,10 +51,16 @@ export default async function AdminPage({
 }) {
   // P0b: an expired session goes to sign-in (and back here) instead of the admin shell around an error.
   await redirectWhenSessionEnded();
-  const [context, query] = await Promise.all([
+  const [loaded, query, raceHubVisible] = await Promise.all([
     loadCmsPermissions(),
     searchParams,
+    raceNavigationVisible("race_hub"),
   ]);
+  // 039 (UX only): while race_hub is OFF, admins don't see the Race Hub link; super admins see a staff preview.
+  // The Race Hub services re-check the switch, session and role on every request.
+  const context = loaded.ok && !raceHubVisible
+    ? { ...loaded, data: { ...loaded.data, permissions: loaded.data.permissions.filter((p) => !p.startsWith("races.")) } }
+    : loaded;
   // 037: an idle admin session is signed out by the idle route, which shows the reason on /login.
   if (!context.ok && context.code === "SESSION_IDLE") redirect("/admin/idle");
   if (!context.ok)

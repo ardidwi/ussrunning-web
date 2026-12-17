@@ -1,5 +1,6 @@
 // Synthetic, clearly fictional seed data for the signed-in harness. No real people, emails or secrets.
 import { createHash, randomBytes, randomUUID } from "node:crypto";
+import { seedRaces } from "./race-seed.mjs";
 
 export const PERSONAS = Object.freeze({
   member: { providerId: "e2e-provider-member", email: "member@e2e.example.test", name: "Rani Lari", status: "active", role: "member", complete: true },
@@ -76,5 +77,7 @@ export async function seed(query) {
   await query(`INSERT INTO uss.media_assets(id,storage_provider,storage_key,mime_type,byte_size,width,height,uploaded_by,purpose)
     VALUES($1,'memory-test',$2,'image/webp',100,512,512,$3,'member_avatar')`, [reviewId, `member-avatars/${reviewId}.webp`, ids.incomplete]);
   await query("UPDATE uss.member_profiles SET avatar_status='pending_review',avatar_media_id=$2 WHERE account_id=$1", [ids.incomplete, reviewId]).catch(() => null);
+  // 039 race screens: opt-in only, so the default suites keep the production default (both switches OFF).
+  if (process.env.USS_E2E_RACES === "1") await seedRaces(query, ids);
   return ids;
 }
