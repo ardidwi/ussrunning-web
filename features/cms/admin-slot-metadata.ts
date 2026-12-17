@@ -1,6 +1,6 @@
 import type { CmsModule } from "./navigation";
 
-export const ADMIN_SLOT_IDS = ["media", "participants", "notifications", "data-rights", "settings"] as const satisfies readonly CmsModule[];
+export const ADMIN_SLOT_IDS = ["media", "participants", "notifications", "data-rights", "settings", "races"] as const satisfies readonly CmsModule[];
 export type AdminSlotId = (typeof ADMIN_SLOT_IDS)[number];
 
 export function isAdminSlot(module: CmsModule): module is AdminSlotId {
@@ -27,5 +27,9 @@ export const ADMIN_SLOT_COPY: Record<AdminSlotId, { title: string; description: 
   settings: {
     title: "System settings",
     description: "Email copy, contact and social links. Super Admin only.",
+  },
+  races: {
+    title: "Race Hub",
+    description: "Which races members are running, the race catalog review queue and CSV import.",
   },
 };

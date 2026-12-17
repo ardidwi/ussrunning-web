@@ -13,7 +13,7 @@ const APP = "postgresql://uss_app:app-secret@ep-owner-pooler.example.test/neondb
 
 function clientWith(env) {
   const seen = [];
-  const saved = { DATABASE_URL: process.env.DATABASE_URL, USS_RUNTIME_DATABASE_URL: process.env.USS_RUNTIME_DATABASE_URL };
+  const saved = { DATABASE_URL: process.env.DATABASE_URL, USS_RUNTIME_DATABASE_URL: process.env.USS_RUNTIME_DATABASE_URL, VERCEL_ENV: process.env.VERCEL_ENV };
   for (const [k, v] of Object.entries(env)) { if (v === undefined) delete process.env[k]; else process.env[k] = v; }
   const client = loader({ "@neondatabase/serverless": { neon: url => { seen.push(url); return { url }; } } })("lib/db/client.ts");
   const restore = () => { for (const [k, v] of Object.entries(saved)) { if (v === undefined) delete process.env[k]; else process.env[k] = v; } };
@@ -74,4 +74,34 @@ test("readiness checks runtime privileges with the runtime URL, and migrations s
   assert.match(src, /neon\(env\.DATABASE_URL_UNPOOLED\?\.trim\(\) \|\| env\.DATABASE_URL\.trim\(\)\)/);
   const migrate = readFileSync("scripts/database/migrate.mjs", "utf8");
   assert.doesNotMatch(migrate, /USS_RUNTIME_DATABASE_URL/, "migrations never run as the runtime role");
+});
+
+// Deployment guard (preview credential plan, owner approval 2026-12-16).
+const PROD_OWNER = "postgresql://neondb_owner:prod-secret@ep-still-river-au4rkcdl-pooler.ap-southeast-2.aws.neon.tech/neondb?sslmode=require";
+const PROD_APP = "postgresql://uss_app:prod-app-secret@ep-still-river-au4rkcdl-pooler.ap-southeast-2.aws.neon.tech/neondb?sslmode=require";
+const QA_OWNER = "postgresql://neondb_owner:qa-secret@ep-qa-endpoint-pooler.ap-southeast-2.aws.neon.tech/neondb?sslmode=require";
+const QA_APP = "postgresql://uss_app:qa-app-secret@ep-qa-endpoint-pooler.ap-southeast-2.aws.neon.tech/neondb?sslmode=require";
+const refused = e => e.code === "DB_NOT_CONFIGURED" && !/secret|ep-|neon\.tech|neondb_owner|uss_app/.test(e.message);
+
+test("production never falls back to DATABASE_URL", () => {
+  let c = clientWith({ VERCEL_ENV: "production", DATABASE_URL: PROD_OWNER, USS_RUNTIME_DATABASE_URL: undefined });
+  try { assert.throws(() => c.client.getSql(), refused); assert.deepEqual(c.seen, []); } finally { c.restore(); }
+  c = clientWith({ VERCEL_ENV: "production", DATABASE_URL: PROD_OWNER, USS_RUNTIME_DATABASE_URL: PROD_APP });
+  try { c.client.getSql(); assert.deepEqual(c.seen, [PROD_APP]); } finally { c.restore(); }
+});
+
+test("preview and development refuse the production endpoint and owner roles before connecting", () => {
+  for (const env of ["preview", "development"]) {
+    for (const [db, runtime] of [[PROD_OWNER, undefined], [PROD_APP, undefined], [QA_OWNER, undefined], [QA_APP, PROD_APP], [PROD_OWNER.replace("-pooler", ""), undefined]]) {
+      const c = clientWith({ VERCEL_ENV: env, DATABASE_URL: db, USS_RUNTIME_DATABASE_URL: runtime });
+      try { assert.throws(() => c.client.getSql(), refused, env); assert.deepEqual(c.seen, []); } finally { c.restore(); }
+    }
+    const c = clientWith({ VERCEL_ENV: env, DATABASE_URL: QA_APP, USS_RUNTIME_DATABASE_URL: undefined });
+    try { c.client.getSql(); assert.deepEqual(c.seen, [QA_APP]); } finally { c.restore(); }
+  }
+});
+
+test("local runs without VERCEL_ENV keep the existing rules", () => {
+  const c = clientWith({ VERCEL_ENV: undefined, DATABASE_URL: QA_OWNER, USS_RUNTIME_DATABASE_URL: undefined });
+  try { c.client.getSql(); assert.deepEqual(c.seen, [QA_OWNER]); } finally { c.restore(); }
 });
