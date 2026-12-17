@@ -14,7 +14,6 @@ export const STATIC_PUBLIC_PATHS = [
   "/partners",
   "/about",
   "/membership",
-  "/join",
   "/privacy",
   "/terms",
 ] as const;

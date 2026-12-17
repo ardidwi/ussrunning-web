@@ -16,8 +16,6 @@ import { listPublicGalleryItems } from "@/lib/gallery/gallery-actions";
 import { loadUpcomingPublicEvents } from "@/features/public-events/server";
 import { deliverableUrl, firstDeliverable } from "@/features/public-site/media";
 import { pageMetadata } from "@/features/seo/metadata";
-import { JsonLd } from "@/features/seo/JsonLd";
-import { organizationJsonLd } from "@/features/seo/structured-data";
 
 export const dynamic = "force-dynamic";
 
@@ -296,7 +294,6 @@ export default async function HomePage() {
 
   return (
     <PublicPage className="uss-home-page">
-      <JsonLd data={organizationJsonLd()} />
       <HomeMotionExperience
         imageUrl={heroImage}
         established={hero.established}

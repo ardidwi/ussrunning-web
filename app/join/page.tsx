@@ -10,6 +10,7 @@ import { hasActiveSession } from "@/lib/auth/signed-in";
 export const metadata: Metadata = pageMetadata({
   path: "/join",
   title: "Join USS",
+  noIndex: true,
   description: "Create your free USS ID: one permanent USS Member ID, a personal member barcode and a profile photo for community runs in Jakarta.",
 });
 
