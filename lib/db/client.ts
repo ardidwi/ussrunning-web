@@ -17,6 +17,31 @@ function runtimeDatabaseUrl(): { url: string | undefined; source: "USS_RUNTIME_D
   return { url: process.env.DATABASE_URL?.trim() || undefined, source: "DATABASE_URL" };
 }
 
+/** Production database endpoint (Neon endpoint ids are not secrets). Non-production deployments must never reach it. */
+const PRODUCTION_DB_ENDPOINT = "ep-still-river-au4rkcdl";
+const OWNER_ROLES = new Set(["neondb_owner"]);
+
+/**
+ * Deployment guard, enforced before any connection (owner approval 2026-12-16, preview credential plan):
+ * - Production must use the least-privilege USS_RUNTIME_DATABASE_URL; it never falls back to the integration-managed
+ *   DATABASE_URL (owner role).
+ * - Preview and Development deployments may not connect to the production endpoint or as a database owner role.
+ * Local runs and tests (no VERCEL_ENV) are unaffected. Messages name variables only, never values or hosts.
+ */
+function assertDeploymentMayConnect(parsed: URL, source: "USS_RUNTIME_DATABASE_URL" | "DATABASE_URL") {
+  const deployment = process.env.VERCEL_ENV?.trim();
+  if (!deployment) return;
+  if (deployment === "production") {
+    if (source !== "USS_RUNTIME_DATABASE_URL") throw new DatabaseError("DB_NOT_CONFIGURED", "Production requires USS_RUNTIME_DATABASE_URL; it does not fall back to DATABASE_URL.");
+    return;
+  }
+  const endpoint = parsed.hostname.toLowerCase().split(".")[0].replace(/-pooler$/, "");
+  const user = decodeURIComponent(parsed.username).toLowerCase();
+  if (endpoint === PRODUCTION_DB_ENDPOINT || OWNER_ROLES.has(user)) {
+    throw new DatabaseError("DB_NOT_CONFIGURED", `${source} is not allowed for this ${deployment} deployment: non-production deployments must use a separate database with a least-privilege role.`);
+  }
+}
+
 export function isDatabaseConfigured() {
   // Preserve legacy presence semantics: invalid whitespace config must not enable demo fallback.
   return Boolean(process.env.USS_RUNTIME_DATABASE_URL?.trim() || process.env.DATABASE_URL);
@@ -25,12 +50,14 @@ export function isDatabaseConfigured() {
 export function getSql() {
   const { url, source } = runtimeDatabaseUrl();
   if (!url) throw new DatabaseError("DB_NOT_CONFIGURED", "DATABASE_URL is missing. Configure a server-side PostgreSQL connection string.");
+  let parsed: URL;
   try {
-    const parsed = new URL(url);
+    parsed = new URL(url);
     if (!["postgres:", "postgresql:"].includes(parsed.protocol)) throw new Error();
   } catch {
     throw new DatabaseError("DB_NOT_CONFIGURED", `${source} must be a valid PostgreSQL connection string.`);
   }
+  assertDeploymentMayConnect(parsed, source);
   if (!cached || cachedUrl !== url) {
     cached = neon(url);
     cachedUrl = url;

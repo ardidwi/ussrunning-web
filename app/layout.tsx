@@ -21,6 +21,7 @@ import "@/features/check-in/check-in.css";
 import "@/features/stories-cms/stories-cms.css";
 import "@/features/gallery-cms/gallery-cms.css";
 import "@/features/events-cms/events-cms.css";
+import "@/features/race-journey/races.css";
 import "@/features/partners-cms/partners-cms.css";
 import "@/features/public-site/public-site.css";
 import {

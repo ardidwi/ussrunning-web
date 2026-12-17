@@ -45,16 +45,24 @@ export default function MemberDashboardShell({
   children,
   activePath,
   signOutAction,
+  showRaces = false,
 }: {
   children: ReactNode;
   activePath?: string;
   signOutAction?: () => Promise<void>;
+  /** My Races link: decided on the server (race_journey switch + session); the pages re-check on every request. */
+  showRaces?: boolean;
 }) {
   const pathname = usePathname(),
     currentPath = activePath ?? pathname,
     path = currentPath.startsWith("/dashboard/registrations/")
       ? "/dashboard/events"
-      : currentPath;
+      : currentPath.startsWith("/dashboard/races")
+        ? "/dashboard/races"
+        : currentPath;
+  const items = showRaces
+    ? [...navigation.slice(0, 4), ["/dashboard/races", "My Races"], ...navigation.slice(4)]
+    : navigation;
   const [open, setOpen] = useState(false);
   // Close the mobile menu on navigation by adjusting state during render
   // (https://react.dev/learn/you-might-not-need-an-effect#adjusting-some-state-when-a-prop-changes).
@@ -68,7 +76,7 @@ export default function MemberDashboardShell({
       aria-label={mobile ? "Mobile member navigation" : "Member navigation"}
       className="uss-member-nav"
     >
-      {navigation.map(([href, label]) => (
+      {items.map(([href, label]) => (
         <Link
           key={href}
           href={href}
