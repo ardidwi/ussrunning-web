@@ -6,6 +6,9 @@ import { categoryText, daysUntil, formatDateRange } from "@/lib/races/race-forma
 import { loadOrNotFound } from "@/features/race-journey/components/load";
 import { SourceLinks, StaffPreviewBanner, StateTag, TargetText } from "@/features/race-journey/components/RaceParts";
 import { EditEntryForm, WithdrawForm } from "@/features/race-journey/components/RaceForms";
+import { AddToCalendar } from "@/features/race-journey/components/AddToCalendar";
+import { calendarOffer } from "@/lib/races/calendar-server";
+import { CALENDAR_BLOCK_MESSAGE } from "@/lib/races/calendar";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "My race — USS Running", robots: { index: false, follow: false } };
@@ -26,6 +29,9 @@ export default async function EntryPage({ params, searchParams }: { params: Prom
   const { entry: e, today, preview } = result.data;
   const days = daysUntil(today, e.startDate);
   const past = days !== null && days < 0;
+  const calendar = calendarOffer(e);
+  // Withdrawn, cancelled and postponed already explain themselves on this page.
+  const calendarNote = !calendar.ok && !["withdrawn", "cancelled", "postponed"].includes(calendar.reason) ? CALENDAR_BLOCK_MESSAGE[calendar.reason] : null;
   return (
     <div className="uss-race-page">
       {preview && <StaffPreviewBanner what="My Races" />}
@@ -36,7 +42,9 @@ export default async function EntryPage({ params, searchParams }: { params: Prom
           <h1>{e.raceName}</h1>
           <p className="uss-race-meta">{formatDateRange(e.startDate, e.endDate)}{e.city ? ` · ${e.city}` : ""}</p>
         </div>
+        {calendar.ok && <AddToCalendar event={calendar.event} uid={calendar.uid} raceName={calendar.raceName} dateText={calendar.dateText} category={calendar.category} />}
       </header>
+      {calendarNote && <p className="uss-race-muted uss-cal-unavailable">{calendarNote}</p>}
       {saved && SAVED[saved] && <p className="uss-race-notice" role="status">{SAVED[saved]}</p>}
       {e.editionStatus === "cancelled" && <p className="uss-race-preview" role="note">The organiser has cancelled this race. Your entry is kept for your records.</p>}
       {e.editionStatus === "postponed" && <p className="uss-race-preview" role="note">This race is postponed. Check the official link for the new date.</p>}

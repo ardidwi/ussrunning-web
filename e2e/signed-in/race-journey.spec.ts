@@ -95,6 +95,69 @@ test.describe("race journey and race hub", () => {
     await m.context.close();
   });
 
+  test("Add to Calendar: Google draft link and .ics hold public race fields only; past races are not offered", async ({ browser, request }) => {
+    const member = await idOf(request, "e2e-provider-member");
+    const [next] = await sql(request, `SELECT e.local_start_date::text AS start, (e.local_start_date + 1)::text AS end_excl FROM uss.race_editions e
+      JOIN uss.race_series s ON s.id=e.series_id WHERE s.canonical_name='Kota Contoh Marathon'`);
+    const [past] = await sql(request, `SELECT en.id FROM uss.race_entries en JOIN uss.race_editions e ON e.id=en.edition_id
+      JOIN uss.race_series s ON s.id=e.series_id WHERE en.account_id=$1 AND s.canonical_name='Pantai Contoh 21K'`, [member]);
+    const compact = (d: unknown) => String(d).replaceAll("-", "");
+    const m = await open(browser, "member");
+    // Never reach the real Google endpoint from the suite.
+    await m.context.route("https://calendar.google.com/**", (r) => r.fulfill({ status: 200, contentType: "text/html", body: "<title>stub</title>" }));
+    await m.page.goto("/dashboard/races");
+    const cta = m.page.getByRole("button", { name: "Add to Calendar" });
+    await cta.click();
+    const dialog = m.page.getByRole("dialog", { name: "Add to Calendar" });
+    await expect(dialog).toBeVisible();
+    await expect(dialog.getByText("Keep your next finish line on your calendar.")).toBeVisible();
+    await expect(dialog.getByText(/All day/)).toBeVisible();
+
+    const google = new URL(String(await dialog.getByRole("link", { name: "Open Google Calendar" }).getAttribute("href")));
+    expect(google.origin + google.pathname).toBe("https://calendar.google.com/calendar/render");
+    expect(Object.fromEntries(google.searchParams)).toEqual({
+      action: "TEMPLATE",
+      text: "Kota Contoh Marathon Half Marathon",
+      dates: `${compact(next.start)}/${compact(next.end_excl)}`,
+      location: "Jakarta",
+      details: "Check official race details before race day.\nhttps://kota-contoh-marathon.example.test/",
+    });
+    const popup = m.page.waitForEvent("popup");
+    await dialog.getByRole("link", { name: "Open Google Calendar" }).click();
+    await (await popup).close();
+    await expect(dialog.getByRole("status")).toContainText("Calendar opened");
+
+    await dialog.getByLabel("Reminder (.ics)").selectOption("P7D");
+    const download = m.page.waitForEvent("download");
+    await dialog.getByRole("button", { name: "Apple Calendar (.ics)" }).click();
+    const file = await download;
+    expect(file.suggestedFilename()).toBe(`kota-contoh-marathon-half-marathon-${next.start}.ics`);
+    const chunks: Buffer[] = [];
+    for await (const c of (await file.createReadStream())!) chunks.push(c as Buffer);
+    const ics = Buffer.concat(chunks).toString("utf8");
+    expect(ics.endsWith("END:VCALENDAR\r\n")).toBe(true);
+    expect(ics.replace(/\r\n/g, "")).not.toContain("\n");
+    expect(ics).toContain(`DTSTART;VALUE=DATE:${compact(next.start)}\r\nDTEND;VALUE=DATE:${compact(next.end_excl)}\r\n`);
+    expect(ics).toContain("SUMMARY:Kota Contoh Marathon Half Marathon\r\nLOCATION:Jakarta\r\n");
+    expect(ics).toContain("TRIGGER:-P7D");
+    expect(ics).toMatch(/\r\nUID:[0-9a-f]{32}@ussrunning\.com\r\n/);
+    expect(ics).toMatch(/\r\nDTSTAMP:\d{8}T\d{6}Z\r\n/);
+    // Data minimization: no identity, target, unreviewed link or internal id.
+    for (const secret of ["rani", "Rani", "instagram", "2:05", "7500", member]) expect(ics + google.href).not.toContain(secret);
+    await expect(dialog.getByRole("status")).toContainText("Calendar file downloaded");
+    await expect(m.page.getByText(/\bSaved\b/)).toHaveCount(0);
+
+    await m.page.keyboard.press("Escape");
+    await expect(dialog).toBeHidden();
+    await expect(cta).toBeFocused();
+
+    // Past entry: explained, never offered.
+    await m.page.goto(`/dashboard/races/${past.id}`);
+    await expect(m.page.getByText("This race date has passed. Calendar export is for upcoming races.")).toBeVisible();
+    await expect(m.page.getByRole("button", { name: "Add to Calendar" })).toHaveCount(0);
+    await m.context.close();
+  });
+
   test("member adds a catalog race (Instagram step first), edits it and withdraws", async ({ browser, request }) => {
     const journey = await idOf(request, "e2e-provider-journey");
     await sql(request, "DELETE FROM uss.member_race_preferences WHERE account_id=$1", [journey]);

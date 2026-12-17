@@ -1,6 +1,8 @@
 import Link from "next/link";
 import type { SourceView, EntryView } from "@/lib/races/race-types";
 import type { PopularEdition } from "@/lib/races/popular-sql";
+import type { CalendarOffer } from "@/lib/races/calendar-server";
+import { AddToCalendar } from "./AddToCalendar";
 import { categoryText, formatDateRange, formatDuration, formatLocalDate, formatPace, ENTRY_STATE_LABEL, daysUntil } from "@/lib/races/race-format";
 
 /** Shown on every race screen while the switch is OFF: only super admins can see it. */
@@ -64,7 +66,7 @@ function BigTarget({ entry }: { entry: Pick<EntryView, "targetKind" | "targetSec
   );
 }
 
-export function NextRaceCard({ entry, today }: { entry: EntryView; today: string }) {
+export function NextRaceCard({ entry, today, calendar }: { entry: EntryView; today: string; calendar?: CalendarOffer }) {
   const days = daysUntil(today, entry.startDate);
   return (
     <article className="uss-race-next" aria-labelledby="next-race-title">
@@ -86,7 +88,10 @@ export function NextRaceCard({ entry, today }: { entry: EntryView; today: string
         <div><dt>Target</dt><dd><BigTarget entry={entry} /></dd></div>
         <div><dt>Status</dt><dd><StateTag state={entry.state} /></dd></div>
       </dl>
-      <Link className="uss-button uss-button-secondary" href={`/dashboard/races/${entry.id}`}>Race details</Link>
+      <div className="uss-cal-actions">
+        <Link className="uss-button uss-button-secondary" href={`/dashboard/races/${entry.id}`}>Race details</Link>
+        {calendar?.ok && <AddToCalendar event={calendar.event} uid={calendar.uid} raceName={calendar.raceName} dateText={calendar.dateText} category={calendar.category} />}
+      </div>
     </article>
   );
 }

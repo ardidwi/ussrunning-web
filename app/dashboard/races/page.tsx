@@ -5,6 +5,7 @@ import { raceMessage } from "@/lib/races/race-errors";
 import { formatLocalDate } from "@/lib/races/race-format";
 import { loadOrNotFound } from "@/features/race-journey/components/load";
 import { EntryRow, NextRaceCard, PopularList, StaffPreviewBanner } from "@/features/race-journey/components/RaceParts";
+import { calendarOffer } from "@/lib/races/calendar-server";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "My Races — USS Running", robots: { index: false, follow: false } };
@@ -56,7 +57,7 @@ export default async function MyRacesPage({ searchParams }: { searchParams: Prom
         <>
           {next ? (
             <div className="uss-race-split">
-              <NextRaceCard entry={next} today={r.today} />
+              <NextRaceCard entry={next} today={r.today} calendar={calendarOffer(next)} />
               <section className="uss-member-panel uss-race-side" aria-labelledby="upcoming-title">
                 <h2 id="upcoming-title">Also coming up</h2>
                 {later.length ? (

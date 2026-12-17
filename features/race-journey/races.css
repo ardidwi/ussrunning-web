@@ -228,3 +228,22 @@ a.uss-race-row-title:hover, a.uss-race-row-title:focus-visible { text-decoration
   .uss-hub-month-nav { grid-column: 1 / -1; }
   .uss-hub-catalog-row article { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* Add to Calendar (owner brief p. 7): CTA, chooser dialog and feedback. Same in every theme. */
+.uss-cal-actions { display: flex; flex-wrap: wrap; gap: var(--space-3); }
+.uss-cal-cta, .uss-cal-options .uss-button { min-height: 44px; }
+.uss-cal-unavailable { margin: 0; }
+.uss-cal-summary { display: grid; gap: var(--space-2); margin: 0 0 var(--space-4); }
+.uss-cal-summary div { display: grid; grid-template-columns: 6rem minmax(0, 1fr); gap: var(--space-3); }
+.uss-cal-summary dt { color: var(--uss-muted); font-size: var(--uss-type-small); }
+.uss-cal-summary dd { margin: 0; overflow-wrap: anywhere; }
+.uss-cal-options { list-style: none; margin: 0 0 var(--space-4); padding: 0; display: grid; gap: var(--space-3); }
+.uss-cal-options li { display: grid; gap: var(--space-1); }
+.uss-cal-options p { margin: 0; }
+.uss-cal-options .uss-button { justify-content: center; width: 100%; }
+.uss-cal-reminder { display: grid; gap: var(--space-2); margin-bottom: var(--space-3); }
+.uss-cal-reminder label { font-weight: 700; }
+.uss-cal-reminder p { margin: 0; }
+.uss-cal-feedback p { margin: 0 0 var(--space-3); }
+.uss-cal-error { color: var(--uss-danger, #b42318); }
+.uss-cal-notes { margin: 0; padding-left: 1.1rem; display: grid; gap: var(--space-1); }
