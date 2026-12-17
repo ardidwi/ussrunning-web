@@ -29,25 +29,26 @@ const workspaceImports = {
   "@/features/notifications-cms/NotificationsWorkspace": { NotificationsWorkspace: "notifications-workspace" },
   "@/features/data-rights-cms/DataRightsWorkspace": { DataRightsWorkspace: "data-rights-workspace" },
   "@/features/settings-cms/SettingsWorkspace": { SettingsWorkspace: "settings-workspace" },
+  "@/features/race-hub/RaceHubWorkspace": { RaceHubWorkspace: "race-hub-workspace" },
 };
 const slots = load("features/cms/admin-slots.tsx", workspaceImports);
 const navigation = load("features/cms/navigation.ts");
 const metadata = load("features/cms/admin-slot-metadata.ts");
 const permissions = load("lib/authz/permissions.ts");
 const permissionModel = load("features/permissions/model.ts");
-const expected = { media: "media-workspace", participants: "participants-workspace", notifications: "notifications-workspace", "data-rights": "data-rights-workspace", settings: "settings-workspace" };
+const expected = { media: "media-workspace", participants: "participants-workspace", notifications: "notifications-workspace", "data-rights": "data-rights-workspace", settings: "settings-workspace", races: "race-hub-workspace" };
 // settings.manage and users.manage stay Super Admin only.
 const superAdminOnly = new Set(["data-rights", "settings"]);
 
 test("every mandatory admin slot is registered, not just imported", () => {
-  assert.equal(Object.keys(slots.ADMIN_SLOTS).length, 5);
+  assert.equal(Object.keys(slots.ADMIN_SLOTS).length, 6);
   for (const [id, component] of Object.entries(expected)) {
     assert.equal(metadata.isAdminSlot(id), true);
     assert.equal(slots.ADMIN_SLOTS[id], component);
   }
 });
 
-function route(context) {
+function route(context, raceHubVisible = true) {
   const imports = {
     "@/features/permissions/server": { loadCmsPermissions: async () => context },
     // Session routing (P0b) is covered by tests/public-account-navigation.test.mjs and the signed-in e2e.
@@ -69,6 +70,8 @@ function route(context) {
     // 037 step 2: idle watch is covered by tests/admin-idle.test.mjs and rbac-history.
     "@/features/cms/AdminIdleWatch": { AdminIdleWatch: "idle-watch" },
     "@/lib/authz/admin-idle": { idleApplies: () => false },
+    // 039: switch + session + role are decided by race-access (tests/race-*.test.mjs); here only its answer matters.
+    "@/lib/races/race-access": { raceNavigationVisible: async () => raceHubVisible },
   };
   // Other workspace imports are deliberately inert. Only the audited slot routes
   // are exercised here; unexpected execution of another service will fail.
@@ -104,6 +107,25 @@ for (const role of ["admin", "super_admin", "member"]) {
     });
   }
 }
+test("Race Hub OFF: admins get no Race Hub link or slot; the switch decides, not the role alone", async () => {
+  const context = { ok: true, data: { roles: ["admin"], permissions: permissions.ROLE_PERMISSIONS.admin, displayName: "Synthetic account" } };
+  const view = await route(context, false)({ searchParams: Promise.resolve({ module: "races" }) });
+  assert.equal(find(view, "race-hub-workspace"), undefined);
+  assert.equal(find(view, "feedback").props.code, "INSUFFICIENT_PERMISSION");
+  const snapshot = find(view, "permissions-provider").props.snapshot;
+  assert.equal(snapshot.permissions.some(p => p.startsWith("races.")), false);
+  assert.ok(snapshot.permissions.includes("events.manage"));
+  const on = await route(context, true)({ searchParams: Promise.resolve({ module: "events" }) });
+  assert.ok(find(on, "permissions-provider").props.snapshot.permissions.includes("races.read"));
+});
+test("Race Hub permissions are never given to Event Crew or members", () => {
+  for (const role of ["event_crew", "member"]) {
+    assert.equal((permissions.ROLE_PERMISSIONS[role] ?? []).some(p => p.startsWith("races.")), false, role);
+  }
+  for (const role of ["admin", "super_admin"]) {
+    for (const p of ["races.read", "races.catalog.manage"]) assert.ok(permissions.ROLE_PERMISSIONS[role].includes(p), role + " " + p);
+  }
+});
 test("Event Crew reaches only assigned-run check-in from /admin", async () => {
   const context = { ok: true, data: { roles: ["event_crew"], permissions: permissions.ROLE_PERMISSIONS.event_crew, displayName: "Synthetic crew" } };
   const page = route(context);
