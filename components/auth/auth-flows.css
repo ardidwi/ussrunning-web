@@ -383,3 +383,13 @@
   padding-block: 12px;
   margin-block: -12px;
 }
+
+/* UX audit A01/A02: keep the approved auth composition; improve wrapped label/link spacing. */
+.uss-auth-page .uss-field-label-row > * { min-width: 0; }
+.uss-auth-page .uss-auth-head p { max-width: 65ch; }
+@media (max-width: 430px) {
+  .uss-auth-page .uss-auth-brand { gap: var(--space-4); }
+  .uss-auth-page .uss-auth-main { padding-block-start: var(--space-6); }
+  .uss-auth-page .uss-field-label-row { row-gap: var(--space-1); }
+  .uss-auth-page .uss-auth-forgot { margin-block: 0; }
+}
