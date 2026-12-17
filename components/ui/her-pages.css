@@ -1,0 +1,317 @@
+/* USS HER V2: unimported, member-scoped treatments. Load after existing CSS and #54. */
+[data-theme="her"].uss-member-shell,
+[data-theme="her"] .uss-member-shell {
+  background: var(--her-canvas);
+  color: var(--her-ink);
+}
+
+[data-theme="her"] .uss-member-sidebar {
+  background: var(--her-sidebar);
+}
+
+[data-theme="her"] .uss-member-nav a {
+  border-radius: var(--her-radius-control);
+}
+
+[data-theme="her"] .uss-member-nav a:hover {
+  background: var(--her-canvas);
+}
+
+[data-theme="her"] .uss-member-nav a[aria-current="page"] {
+  color: var(--her-wordmark);
+  background: var(--her-header);
+  border-color: var(--her-header);
+  box-shadow: 3px 3px 0 var(--her-wordmark);
+}
+
+[data-theme="her"] .uss-member-content h1 {
+  color: var(--her-ink);
+}
+
+[data-theme="her"] .uss-member-panel,
+[data-theme="her"] .uss-form-section,
+[data-theme="her"] .uss-registration-panel,
+[data-theme="her"] .uss-race-popular,
+[data-theme="her"] .uss-race-next {
+  border-radius: var(--her-radius-card);
+  background-color: var(--her-surface);
+  box-shadow: 0 3px 0 var(--her-divider);
+}
+
+[data-theme="her"] .uss-member-identity {
+  background-color: var(--her-hero);
+  --uss-muted: var(--her-ink);
+  background-image: linear-gradient(90deg, var(--her-hero) 35%, rgb(255 158 208 / .94)), url("/her/bloom-magenta.svg");
+  background-repeat: no-repeat;
+  background-position: center, right -44px top -48px;
+  background-size: 100% 100%, 184px 184px;
+}
+
+[data-theme="her"] .uss-member-completion,
+[data-theme="her"] .uss-dashboard-section {
+  background-color: var(--her-secondary);
+}
+
+[data-theme="her"] .uss-member-completion progress {
+  background: var(--her-surface);
+  accent-color: var(--her-focus);
+}
+
+[data-theme="her"] .uss-member-completion progress::-webkit-progress-bar {
+  background: var(--her-surface);
+}
+
+[data-theme="her"] .uss-member-completion progress::-webkit-progress-value {
+  background: var(--her-focus);
+}
+
+[data-theme="her"] .uss-member-completion progress::-moz-progress-bar {
+  background: var(--her-focus);
+}
+
+[data-theme="her"] .uss-member-profile .uss-form-section {
+  background: var(--her-surface);
+}
+
+[data-theme="her"] .uss-control:not(.uss-member-card *),
+[data-theme="her"] .uss-button:not(.uss-member-card *) {
+  border-radius: var(--her-radius-control);
+}
+
+[data-theme="her"] .uss-button-primary:not(.uss-member-card *) {
+  background: var(--her-action);
+  color: var(--her-on-action);
+  border-color: var(--her-action-border);
+}
+
+[data-theme="her"] .uss-button-primary:not(.uss-member-card *):hover:not(:disabled) {
+  background: var(--her-action-hover);
+  color: var(--her-on-action);
+  border-color: var(--her-action-border);
+}
+
+[data-theme="her"] .uss-button-secondary:not(.uss-member-card *) {
+  border-color: var(--her-border);
+}
+
+[data-theme="her"] .uss-button-secondary:not(.uss-member-card *):hover:not(:disabled) {
+  background: var(--her-attention-fill);
+  color: var(--her-ink);
+}
+
+[data-theme="her"] .uss-field-error:not(.uss-member-card *),
+[data-theme="her"] .uss-member-save-feedback[role="alert"] {
+  color: var(--her-danger);
+}
+
+[data-theme="her"] .uss-field-success:not(.uss-member-card *) {
+  color: var(--her-success);
+}
+
+[data-theme="her"] .uss-member-card {
+  /* Preserve Classic interior, including white logo and code. External frame only. */
+  --uss-bg: var(--black);
+  --uss-surface: #151515;
+  --uss-text: var(--white);
+  --uss-muted: #bdbdbd;
+  --uss-border: #424242;
+  --uss-control-border: #737373;
+  --uss-control-bg: #070707;
+  --uss-danger: #ffb3a8;
+  --uss-success: #c8edbf;
+  --uss-warning: #f3ce80;
+  --uss-focus: var(--red);
+  --uss-primary-bg: var(--red);
+  --uss-primary-text: #070707;
+  --uss-ground: #070707;
+  --uss-card: #141414;
+  --uss-divider: #262626;
+  --uss-border-strong: #525252;
+  --uss-text-muted: #a3a3a3;
+  --uss-accent: var(--red);
+  --uss-on-accent: #070707;
+  --uss-success-text: #8ee59b;
+  --uss-success-border: #3c6b44;
+  --uss-attention: #ff8a78;
+  --uss-attention-fill: #2a1310;
+  --radius-sm: 0;
+  --radius-md: 0;
+  border-radius: var(--her-radius-card);
+  box-shadow: 0 0 0 2px var(--her-focus), 0 5px 0 2px var(--her-hero);
+}
+
+[data-theme="her"] .uss-registration-history {
+  color: var(--her-ink);
+}
+
+[data-theme="her"] .uss-registration-list li {
+  border-bottom-color: var(--her-border);
+}
+
+[data-theme="her"] .uss-registration-list a {
+  color: var(--her-focus);
+}
+
+[data-theme="her"] .uss-registration-feedback {
+  background: var(--her-attention-fill);
+  border-left-color: var(--her-danger);
+}
+
+[data-theme="her"] .uss-race-header h1 {
+  color: var(--her-ink);
+}
+
+[data-theme="her"] .uss-race-tabs {
+  border-color: var(--her-border);
+}
+
+[data-theme="her"] .uss-race-tabs a[aria-current="page"] {
+  color: var(--her-focus);
+  border-bottom-color: var(--her-focus);
+  font-weight: 700;
+}
+
+[data-theme="her"] .uss-race-next {
+  color: var(--her-ink);
+  --uss-muted: var(--her-ink);
+  background-color: var(--her-hero);
+  background-image: linear-gradient(90deg, var(--her-hero) 36%, rgb(255 158 208 / .94)), url("/her/bloom-magenta.svg"), url("/her/bloom-lilac.svg");
+  background-repeat: no-repeat;
+  background-position: center, right -48px top -48px, right -18px bottom -38px;
+  background-size: 100% 100%, 184px 184px, 96px 96px;
+  border-color: var(--her-border);
+}
+
+[data-theme="her"] .uss-race-hero-title,
+[data-theme="her"] .uss-race-big {
+  color: var(--her-ink);
+  overflow-wrap: anywhere;
+}
+
+[data-theme="her"] .uss-race-next .uss-race-facts {
+  background: var(--her-attention-fill);
+  border-radius: var(--her-radius-compact);
+  box-shadow: 0 0 0 1px var(--her-border);
+}
+
+[data-theme="her"] .uss-race-next .uss-button-secondary {
+  background: var(--her-attention-fill);
+  color: var(--her-ink);
+}
+
+[data-theme="her"] .uss-race-side {
+  background: var(--her-secondary);
+}
+
+[data-theme="her"] .uss-race-count .uss-race-num {
+  color: var(--her-focus);
+}
+
+[data-theme="her"] .uss-race-fieldset {
+  background: var(--her-surface);
+  border-color: var(--her-border);
+  border-radius: var(--her-radius-control);
+}
+
+[data-theme="her"] .uss-race-tag {
+  border-radius: var(--her-radius-control);
+}
+
+[data-theme="her"] .uss-race-tag-registered {
+  background: var(--her-ink);
+  color: var(--her-white);
+  border-color: var(--her-ink);
+}
+
+[data-theme="her"] .uss-race-notice,
+[data-theme="her"] .uss-race-preview,
+[data-theme="her"] .uss-race-error {
+  border-radius: var(--her-radius-control);
+  background: var(--her-surface);
+}
+
+[data-theme="her"] .uss-data-rights-panel {
+  background: var(--her-surface);
+}
+
+[data-theme="her"] .uss-data-rights-request {
+  border-radius: var(--her-radius-control);
+  background: var(--her-attention-fill);
+}
+
+[data-theme="her"] .uss-empty-state:not(.uss-member-card *),
+[data-theme="her"] .uss-modal,
+[data-theme="her"] .uss-toast {
+  border-radius: var(--her-radius-card);
+  background-color: var(--her-surface);
+}
+
+[data-theme="her"] .uss-toast button {
+  border-radius: var(--her-radius-control);
+}
+
+[data-theme="her"] .uss-page-loading:not(.uss-member-card *) {
+  color: var(--her-ink);
+}
+
+[data-theme="her"] .uss-skeleton:not(.uss-member-card *) {
+  background: var(--her-divider);
+}
+
+[data-theme="her"] .uss-member-header {
+  background: var(--her-header);
+  color: var(--her-header-text);
+  --uss-focus: var(--her-header-focus);
+  border-color: var(--her-header);
+}
+
+[data-theme="her"] .uss-member-header .uss-member-kicker {
+  color: var(--her-wordmark);
+}
+
+[data-theme="her"] .uss-member-header .uss-member-menu {
+  color: var(--her-header-text);
+  background: transparent;
+  border-color: var(--her-wordmark);
+  border-radius: var(--her-radius-control);
+}
+
+[data-theme="her"] .uss-member-header .uss-member-menu:hover:not(:disabled) {
+  background: var(--her-header);
+  color: var(--her-header-text);
+  border-color: var(--her-sticker);
+}
+
+[data-theme="her"] .uss-member-header a:focus-visible {
+  outline: 3px solid var(--her-header-focus);
+  outline-offset: 3px;
+}
+@media (max-width: 767px) {
+  [data-theme="her"] .uss-race-next {
+    background-size: 100% 100%, 128px 128px, 72px 72px;
+  }
+  
+  [data-theme="her"] .uss-member-identity {
+    background-size: 100% 100%, 128px 128px;
+  }
+  
+  [data-theme="her"] .uss-member-panel,
+  [data-theme="her"] .uss-race-next,
+  [data-theme="her"] .uss-race-popular,
+  [data-theme="her"] .uss-modal {
+    border-radius: var(--her-radius-compact);
+  }
+  
+}
+
+@media (forced-colors: active) {
+  [data-theme="her"] .uss-race-next,
+  [data-theme="her"] .uss-member-identity {
+    background-image: none;
+  }
+  
+  [data-theme="her"] .uss-member-card {
+    box-shadow: none;
+  }
+  
+}
