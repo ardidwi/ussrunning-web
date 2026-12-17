@@ -82,7 +82,7 @@ export default async function GalleryPage({ params, searchParams }: Props) {
           {photos.length ? (
             <ul className="uss-gallery-photos" aria-label={`${gallery.data.title} photos`}>
               {photos.map((item) => {
-                const alt = item.altTextOverride || item.media.altText || item.caption || `Photo from ${gallery.data.title}`;
+                const alt = item.altTextOverride || item.media.altText || item.caption || "";
                 return (
                   <li key={item.id}>
                     <figure>
