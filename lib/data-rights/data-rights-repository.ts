@@ -26,6 +26,8 @@ const exportProjection = `jsonb_build_object(
       'gender', p.gender, 'city', p.city, 'emergencyContactName', p.emergency_contact_name,
       'emergencyContactPhone', p.emergency_contact_phone, 'instagramHandle', p.instagram_handle,
       'jerseySize', p.jersey_size, 'runningPreferences', p.running_preferences,
+      'appearanceTheme', to_jsonb(p)->'appearance_theme', 'cursorEffects', to_jsonb(p)->'cursor_effects',
+      'appearanceNoticeSeenAt', ${utc("(to_jsonb(p)->>'appearance_notice_seen_at')::timestamptz")},
       'createdAt', ${utc("p.created_at")}, 'updatedAt', ${utc("p.updated_at")})
     FROM uss.member_profiles p WHERE p.account_id = $1),
   'consents', (SELECT jsonb_build_object('marketing', p.marketing_consent, 'marketingConsentAt', ${utc("p.marketing_consent_at")},

@@ -1,6 +1,5 @@
-/* USS HER V2: unimported, member-scoped treatments. Load after existing CSS and #54. */
-[data-theme="her"].uss-member-shell,
-[data-theme="her"] .uss-member-shell {
+/* USS HER V2 member-scoped treatments. Loaded by the MY USS layout. */
+[data-theme="her"].uss-member-shell {
   background: var(--her-canvas);
   color: var(--her-ink);
 }

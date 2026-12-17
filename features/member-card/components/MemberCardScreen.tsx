@@ -7,10 +7,12 @@ import {
   Skeleton,
   LinkButton,
   EmptyState,
+  Badge,
 } from "@/components/ui";
 import { ServiceFeedback } from "@/features/shared/ServiceFeedback";
 import { cardPresentation } from "../utils/presentation";
-import { MemberCard } from "./MemberCard";
+import { MemberCard, MemberCardDownload } from "./MemberCard";
+import { HerCopy } from "@/components/dashboard/member-theme";
 export type MemberCardAdapter = () => Promise<MemberCardResult>;
 export function MemberCardSkeleton() {
   return (
@@ -89,15 +91,45 @@ export function MemberCardScreen({
   return (
     <>
       <header className="uss-member-intro">
-        <p className="uss-member-kicker">MY USS / MEMBER CARD</p>
-        <h1>
-          ONE CREW.
-          <br />
-          YOUR IDENTITY.
-        </h1>
-        <p>Your permanent USS identity, wherever the next run takes you.</p>
+        <p className="uss-member-kicker">
+          MY USS / MEMBER CARD
+          <span className="uss-her-only uss-her-sticker" aria-hidden="true">HER EDITION ✦</span>
+        </p>
+        <HerCopy
+          classic={<>
+            <h1 className="uss-her-headline">
+              ONE CREW.
+              <br />
+              <span className="uss-her-headline-accent">YOUR IDENTITY.</span>
+            </h1>
+            <p>Your permanent USS identity, wherever the next run takes you.</p>
+          </>}
+          her={<>
+            <h1 className="uss-her-headline">YOUR USS <span className="uss-her-headline-accent">MEMBER CARD.</span></h1>
+            <p>One card for every USS run.</p>
+          </>}
+        />
       </header>
-      <MemberCard key={state.result.data.memberId} card={state.result.data} />
+      {/* Classic: both wrappers are display:contents, so the page renders exactly as before. USS HER (>= 1024px): card on
+          the left, lavender info panel on the right with the PNG download; the card box, QR and export are unchanged. */}
+      <div className="uss-her-card-layout">
+        <div className="uss-her-frame">
+          <MemberCard key={state.result.data.memberId} card={state.result.data} />
+        </div>
+        <section className="uss-her-only uss-her-card-info uss-her-card-soft" aria-labelledby="card-info-title">
+          <span className="uss-her-bloom uss-her-bloom-magenta uss-her-card-info-bloom" aria-hidden="true" />
+          <span className="uss-her-bloom uss-her-bloom-lemon uss-her-card-info-bloom-small" aria-hidden="true" />
+          <h2 id="card-info-title">At check-in</h2>
+          <ol>
+            <li>Open this page, or your downloaded card, before you reach the check-in desk.</li>
+            <li>Show the QR code to the USS crew. They scan it from your screen.</li>
+            <li>Your attendance is recorded when the crew checks you in. No separate pass is needed.</li>
+          </ol>
+          <p className="uss-her-card-info-status"><span>Membership</span> <Badge tone="success">Active · Email verified</Badge></p>
+          <MemberCardDownload card={state.result.data} />
+          <p className="uss-her-card-info-help">Your Member Card stays the same for every run. Staff see your current status when they scan it.</p>
+        </section>
+      </div>
     </>
   );
 }

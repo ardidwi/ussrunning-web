@@ -1,2 +1,4 @@
 # Calendar golden fixtures: folded iCalendar lines keep significant trailing spaces (RFC 5545).
 docs/design/USS-CALENDAR-GOLDEN-FIXTURES.md -whitespace
+# Upstream SIL OFL license text is kept byte-for-byte (it contains trailing spaces).
+components/dashboard/fonts/lobster-two/OFL.txt -whitespace

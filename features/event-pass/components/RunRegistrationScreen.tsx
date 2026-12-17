@@ -1,3 +1,4 @@
+import { HerCopy } from "@/components/dashboard/member-theme";
 import { Badge, LinkButton } from "@/components/ui";
 import {
   eventDate,
@@ -30,8 +31,14 @@ export function RunRegistrationScreen({
     <section className="uss-event-pass" aria-label="Run registration">
       <div className="uss-pass-paper">
         <header>
-          <p className="uss-member-kicker">USS RUNNING / RUN CHECK-IN</p>
-          <h1>{registration.event.title}</h1>
+          <p className="uss-member-kicker">
+            USS RUNNING / RUN CHECK-IN
+            <span className="uss-her-only uss-her-sticker" aria-hidden="true">HER EDITION ✦</span>
+          </p>
+          <HerCopy classic={<h1>{registration.event.title}</h1>}
+            her={<><h1 className="uss-her-headline">YOUR RUN <span className="uss-her-headline-accent">DETAILS.</span></h1>
+              <h2 className="uss-her-hero-title uss-her-race-name">{registration.event.title}</h2>
+              <p className="uss-her-note">Your registration for this run.</p></>} />
         </header>
         <dl>
           <div>

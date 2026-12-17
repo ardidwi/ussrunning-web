@@ -44,7 +44,7 @@ export function Toast({
     </div>
   );
 }
-export function ToastProvider({ children }: { children: ReactNode }) {
+export function ToastProvider({ children, inline = false }: { children: ReactNode; inline?: boolean }) {
   const [items, setItems] = useState<ToastItem[]>([]);
   const notify = useCallback((message: string, tone: Tone = "info") => {
     setItems((current) =>
@@ -53,27 +53,18 @@ export function ToastProvider({ children }: { children: ReactNode }) {
         : [...current.slice(-2), { id: Date.now(), message, tone }],
     );
   }, []);
+  const region = items.length > 0 && (
+    <div className="uss-toast-region" aria-label="Notifications">
+      {items.map((item) => (
+        <Toast key={item.id} {...item}
+          onDismiss={() => setItems((current) => current.filter((other) => other.id !== item.id))} />
+      ))}
+    </div>
+  );
   return (
     <ToastContext.Provider value={notify}>
       {children}
-      {items.length > 0 &&
-        typeof document !== "undefined" &&
-        createPortal(
-          <div className="uss-toast-region" aria-label="Notifications">
-            {items.map((item) => (
-              <Toast
-                key={item.id}
-                {...item}
-                onDismiss={() =>
-                  setItems((current) =>
-                    current.filter((other) => other.id !== item.id),
-                  )
-                }
-              />
-            ))}
-          </div>,
-          document.body,
-        )}
+      {inline ? region : region && typeof document !== "undefined" && createPortal(region, document.body)}
     </ToastContext.Provider>
   );
 }

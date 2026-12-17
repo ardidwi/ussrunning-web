@@ -4,12 +4,15 @@ import { EmptyState } from "@/components/ui";
 export function DashboardSection({
   title,
   children,
+  her = "uss-her-card-surface",
 }: {
   title: string;
   children: ReactNode;
+  /** USS HER card hook(s) for this section; Classic ignores them. */
+  her?: string;
 }) {
   return (
-    <section className="uss-member-panel uss-dashboard-section">
+    <section className={`uss-member-panel uss-dashboard-section ${her}`}>
       <h2>{title}</h2>
       {children}
     </section>

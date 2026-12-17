@@ -9,7 +9,7 @@ const attendanceDate = new Intl.DateTimeFormat("en-GB", {
 export async function AttendanceHistory({ before }: { before?: string }) {
   const attendance = await readOwnAttendance(before);
   return (
-    <section id="attendance" className="uss-member-panel" aria-labelledby="attendance-title">
+    <section id="attendance" className="uss-member-panel uss-her-card-soft" aria-labelledby="attendance-title">
       <h2 id="attendance-title">Attendance history</h2>
       {!attendance ? (
         <p role="status">Attendance is unavailable right now. Refresh the page to try again.</p>

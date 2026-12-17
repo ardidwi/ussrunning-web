@@ -1,7 +1,11 @@
 "use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useRef, useState, useTransition, type ReactNode } from "react";
+import { useEffect, useRef, useState, useTransition, type PointerEvent, type ReactNode } from "react";
+import type { MemberTheme } from "@/lib/member/appearance-policy";
+import { AppearanceNotice } from "./AppearanceNotice";
+import { useHerCursor } from "./useHerCursor";
+import { MemberThemeProvider } from "./member-theme";
 import { Button, Modal, ToastProvider } from "@/components/ui";
 import { PermissionGate } from "@/features/permissions/Permissions";
 import { CMS_ACCESS } from "@/features/permissions/model";
@@ -46,12 +50,23 @@ export default function MemberDashboardShell({
   activePath,
   signOutAction,
   showRaces = false,
+  theme = "classic",
+  cursorEffects = false,
+  showAppearanceNotice = false,
+  staffAppearancePreview = false,
+  herFontClassName,
 }: {
   children: ReactNode;
   activePath?: string;
   signOutAction?: () => Promise<void>;
   /** My Races link: decided on the server (race_journey switch + session); the pages re-check on every request. */
   showRaces?: boolean;
+  theme?: MemberTheme;
+  cursorEffects?: boolean;
+  showAppearanceNotice?: boolean;
+  staffAppearancePreview?: boolean;
+  /** next/font variable for the HER handwriting; applied only while the shell renders HER. */
+  herFontClassName?: string;
 }) {
   const pathname = usePathname(),
     currentPath = activePath ?? pathname,
@@ -60,6 +75,24 @@ export default function MemberDashboardShell({
       : currentPath.startsWith("/dashboard/races")
         ? "/dashboard/races"
         : currentPath;
+  const isCheckIn = currentPath === "/dashboard/check-in" || currentPath.startsWith("/dashboard/check-in/");
+  const memberTheme = isCheckIn ? "classic" : theme;
+  const cursorOn = useHerCursor(memberTheme === "her" && cursorEffects);
+  const [sparkle, setSparkle] = useState<{ x: number; y: number; id: number } | null>(null);
+  const sparkleId = useRef(0);
+  useEffect(() => {
+    if (!sparkle) return;
+    const cleanup = window.setTimeout(() => setSparkle(null), 500);
+    return () => window.clearTimeout(cleanup);
+  }, [sparkle]);
+
+  function showClickSparkle(event: PointerEvent<HTMLDivElement>) {
+    if (!cursorOn || event.pointerType !== "mouse" || event.button !== 0 || !(event.target instanceof Element)) return;
+    if (event.target.closest("input, label, select, textarea, [contenteditable], .uss-member-card, :disabled, [aria-disabled=true]")) return;
+    sparkleId.current += 1;
+    setSparkle({ x: event.clientX, y: event.clientY, id: sparkleId.current });
+  }
+
   const items = showRaces
     ? [...navigation.slice(0, 4), ["/dashboard/races", "My Races"], ...navigation.slice(4)]
     : navigation;
@@ -91,9 +124,11 @@ export default function MemberDashboardShell({
     </nav>
   );
   return (
-    <ToastProvider>
-      <MemberNavigationGuard>
-        <div className="uss-member-shell">
+    <div className={memberTheme === "her" && herFontClassName ? `uss-member-shell ${herFontClassName}` : "uss-member-shell"} data-theme={memberTheme} data-cursor={cursorOn ? "on" : undefined}
+      data-appearance-preview={staffAppearancePreview && !isCheckIn ? "" : undefined}
+      onPointerDown={cursorOn ? showClickSparkle : undefined}>
+      <ToastProvider inline>
+        <MemberNavigationGuard>
           <a className="uss-member-skip" href="#member-content">
             Skip to content
           </a>
@@ -105,6 +140,23 @@ export default function MemberDashboardShell({
                 width="120"
                 height="42"
               />
+              {/* "USS Her" lockup from the owner's HER V2 prototype (its markup and CSS values, not redrawn): script "Her"
+                  in Lobster Two Bold Italic and the prototype's bloom symbol. HER only; the link keeps "USS Running home". */}
+              {memberTheme === "her" && (
+                <span className="uss-her-lockup" aria-hidden="true">
+                  <span className="uss-her-lockup-word">Her</span>
+                  <svg className="uss-her-lockup-flower" viewBox="0 0 100 100" focusable="false">
+                    <g fill="currentColor">
+                      <ellipse cx="50" cy="24" rx="17" ry="25" />
+                      <ellipse cx="50" cy="24" rx="17" ry="25" transform="rotate(72 50 50)" />
+                      <ellipse cx="50" cy="24" rx="17" ry="25" transform="rotate(144 50 50)" />
+                      <ellipse cx="50" cy="24" rx="17" ry="25" transform="rotate(216 50 50)" />
+                      <ellipse cx="50" cy="24" rx="17" ry="25" transform="rotate(288 50 50)" />
+                    </g>
+                    <circle cx="50" cy="50" r="10" fill="#070707" />
+                  </svg>
+                </span>
+              )}
             </Link>
             <span className="uss-member-kicker">
               MY USS / COMMUNITY IN MOTION
@@ -145,13 +197,16 @@ export default function MemberDashboardShell({
                 </Link>
               </PermissionGate>
               {signOutAction && <MemberSignOut action={signOutAction} />}
+              {memberTheme === "her" && <p className="uss-her-motto" aria-hidden="true">Fast looks good<br />on you. ✿</p>}
             </aside>
             <main
               id="member-content"
-              className="uss-member-content"
+              className={isCheckIn ? "uss-member-content" : "uss-member-content uss-her-page"}
               tabIndex={-1}
             >
-              {children}
+              {!isCheckIn && staffAppearancePreview && <p className="uss-appearance-staff-preview">USS HER · Staff preview</p>}
+              {!isCheckIn && showAppearanceNotice && <AppearanceNotice />}
+              <MemberThemeProvider theme={memberTheme}>{children}</MemberThemeProvider>
             </main>
           </div>
           <Modal
@@ -190,8 +245,11 @@ export default function MemberDashboardShell({
             </PermissionGate>
             {signOutAction && <MemberSignOut action={signOutAction} />}
           </Modal>
-        </div>
-      </MemberNavigationGuard>
-    </ToastProvider>
+          {cursorOn && sparkle &&
+            <span key={sparkle.id} aria-hidden="true" className="uss-her-click-sparkle"
+              style={{ left: sparkle.x, top: sparkle.y }} onAnimationEnd={() => setSparkle(null)} />}
+        </MemberNavigationGuard>
+      </ToastProvider>
+    </div>
   );
 }

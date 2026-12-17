@@ -48,7 +48,7 @@ export function StateTag({ state }: { state: string }) {
   const selfReported = label.endsWith(" (self-reported)");
   return (
     <span className="uss-race-state">
-      <span className={`uss-race-tag uss-race-tag-${state}`}>{selfReported ? label.replace(" (self-reported)", "") : label}</span>
+      <span className={`uss-race-tag uss-race-tag-${state} uss-her-chip`}>{selfReported ? label.replace(" (self-reported)", "") : label}</span>
       {selfReported && <span className="uss-race-selfnote">(self-reported)</span>}
     </span>
   );
@@ -56,11 +56,11 @@ export function StateTag({ state }: { state: string }) {
 
 /** Large number for the hero facts: countdown and target lead, their labels stay small. */
 function BigTarget({ entry }: { entry: Pick<EntryView, "targetKind" | "targetSeconds" | "distanceM"> }) {
-  if (entry.targetKind !== "duration" || !entry.targetSeconds) return <span className="uss-race-big">Just finish</span>;
+  if (entry.targetKind !== "duration" || !entry.targetSeconds) return <span className="uss-race-big uss-her-fact-value">Just finish</span>;
   const pace = formatPace(entry.targetSeconds, entry.distanceM);
   return (
     <>
-      <span className="uss-race-big">{formatDuration(entry.targetSeconds)}</span>
+      <span className="uss-race-big uss-her-fact-value">{formatDuration(entry.targetSeconds)}</span>
       {pace && <span className="uss-race-sub">avg {pace}</span>}
     </>
   );
@@ -69,19 +69,23 @@ function BigTarget({ entry }: { entry: Pick<EntryView, "targetKind" | "targetSec
 export function NextRaceCard({ entry, today, calendar }: { entry: EntryView; today: string; calendar?: CalendarOffer }) {
   const days = daysUntil(today, entry.startDate);
   return (
-    <article className="uss-race-next" aria-labelledby="next-race-title">
-      <p className="uss-member-kicker">YOUR NEXT FINISH LINE</p>
-      <h2 id="next-race-title" className="uss-race-hero-title">{entry.raceName}</h2>
-      <p className="uss-race-meta uss-race-num">
-        {formatDateRange(entry.startDate, entry.endDate)}
-        {entry.city ? ` · ${entry.city}` : ""} · {entry.discipline === "trail" ? "Trail" : "Road"} · {entry.categoryLabel}
-      </p>
-      <dl className="uss-race-facts">
+    <article className="uss-race-next uss-her-hero-card" aria-labelledby="next-race-title">
+      {/* Classic: display:contents keeps the original grid spacing. HER: intro block with a reserved flower corner. */}
+      <div className="uss-her-hero-copy">
+        <span className="uss-her-only uss-her-hero-art" aria-hidden="true" />
+        <p className="uss-member-kicker">YOUR NEXT FINISH LINE</p>
+        <h2 id="next-race-title" className="uss-race-hero-title uss-her-hero-title">{entry.raceName}</h2>
+        <p className="uss-race-meta uss-race-num">
+          {formatDateRange(entry.startDate, entry.endDate)}
+          {entry.city ? ` · ${entry.city}` : ""} · {entry.discipline === "trail" ? "Trail" : "Road"} · {entry.categoryLabel}
+        </p>
+      </div>
+      <dl className="uss-race-facts uss-her-hero-facts">
         <div>
           <dt>Countdown</dt>
           <dd>
-            {days === null ? "Date to be confirmed" : days === 0 ? <span className="uss-race-big">Race day</span> : (
-              <><span className="uss-race-big">{days}</span><span className="uss-race-unit">{days === 1 ? "day" : "days"}</span></>
+            {days === null ? "Date to be confirmed" : days === 0 ? <span className="uss-race-big uss-her-fact-value">Race day</span> : (
+              <><span className="uss-race-big uss-her-fact-value">{days}</span><span className="uss-race-unit">{days === 1 ? "day" : "days"}</span></>
             )}
           </dd>
         </div>
@@ -113,7 +117,7 @@ export function EntryRow({ entry }: { entry: EntryView }) {
 /** R1-C: aggregate counts only, listed only from 5 members (threshold enforced in SQL). */
 export function PopularList({ items, linkToAdd = true }: { items: PopularEdition[]; linkToAdd?: boolean }) {
   return (
-    <section className="uss-race-popular" aria-labelledby="popular-title">
+    <section className="uss-race-popular uss-her-card-surface" aria-labelledby="popular-title">
       <h2 id="popular-title">Popular with USS runners</h2>
       <p className="uss-race-muted">Upcoming races where at least 5 USS members are planning or registered. Counts only — no names are shared.</p>
       {items.length === 0 ? (

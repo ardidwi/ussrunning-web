@@ -66,7 +66,7 @@ export function MemberSummaryPanels({ summary }: { summary?: MemberDashboardSumm
   const attendance = summary?.attendance, nextRun = summary?.nextRun, activity = summary?.activity;
   return (
     <>
-      <DashboardSection title="Next run">
+      <DashboardSection title="Next run" her="uss-her-card-soft uss-her-next-run">
         {nextRun?.state === "ok" ? <NextRunPanel value={nextRun.value} /> : <p role="status">{unavailable}</p>}
       </DashboardSection>
       <DashboardSection title="Attendance">

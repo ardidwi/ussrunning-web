@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { HerCopy } from "@/components/dashboard/member-theme";
 import { redirectIncompleteMember } from "@/features/member-onboarding/server";
 import { loadOwnEntry } from "@/lib/races/race-service";
 import { raceMessage } from "@/lib/races/race-errors";
@@ -36,10 +37,15 @@ export default async function EntryPage({ params, searchParams }: { params: Prom
     <div className="uss-race-page">
       {preview && <StaffPreviewBanner what="My Races" />}
       <Link className="uss-race-back" href="/dashboard/races">← My Races</Link>
-      <header className="uss-race-header">
+      <header className="uss-race-header uss-her-heading">
         <div>
-          <p className="uss-member-kicker">{e.editionLabel} · {e.discipline === "trail" ? "TRAIL" : "ROAD"}</p>
-          <h1>{e.raceName}</h1>
+          <p className="uss-member-kicker">
+            {e.editionLabel} · {e.discipline === "trail" ? "TRAIL" : "ROAD"}
+            <span className="uss-her-only uss-her-sticker" aria-hidden="true">HER EDITION ✦</span>
+          </p>
+          <HerCopy classic={<h1 className="uss-her-headline">{e.raceName}</h1>}
+            her={<><h1 className="uss-her-headline">YOUR NEXT <span className="uss-her-headline-accent">FINISH LINE.</span></h1>
+              <h2 className="uss-her-hero-title uss-her-race-name">{e.raceName}</h2></>} />
           <p className="uss-race-meta">{formatDateRange(e.startDate, e.endDate)}{e.city ? ` · ${e.city}` : ""}</p>
         </div>
         {calendar.ok && <AddToCalendar event={calendar.event} uid={calendar.uid} raceName={calendar.raceName} dateText={calendar.dateText} category={calendar.category} />}

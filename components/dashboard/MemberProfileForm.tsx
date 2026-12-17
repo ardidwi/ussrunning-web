@@ -1,4 +1,5 @@
 "use client";
+import { HerCopy } from "./member-theme";
 import { startTransition, useEffect, useRef, useState } from "react";
 import {
   Field,
@@ -152,16 +153,24 @@ export default function MemberProfileForm({
   return (
     <>
       <header className="uss-member-intro">
-        <p className="uss-member-kicker">MY USS / PROFILE</p>
-        <h1>
-          YOUR DETAILS.
-          <br />
-          YOUR NEXT STEP.
-        </h1>
-        <p>
-          Keep your profile ready for USS Running activities. Optional fields
-          can be added later.
+        <p className="uss-member-kicker">
+          MY USS / PROFILE
+          <span className="uss-her-only uss-her-sticker" aria-hidden="true">HER EDITION ✦</span>
         </p>
+        <HerCopy
+          classic={<>
+            <h1 className="uss-her-headline">
+              YOUR DETAILS.
+              <br />
+              <span className="uss-her-headline-accent">YOUR NEXT STEP.</span>
+            </h1>
+            <p>Keep your profile ready for USS Running activities. Optional fields can be added later.</p>
+          </>}
+          her={<>
+            <h1 className="uss-her-headline">MAKE IT <span className="uss-her-headline-accent">YOURS.</span></h1>
+            <p>Your details, your choices.</p>
+          </>}
+        />
       </header>
       <div className="uss-member-panel">
         <ProfileCompletion completion={profile.completion} />

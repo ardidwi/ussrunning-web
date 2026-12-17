@@ -6,9 +6,13 @@
     cursor: url("/her/cursor-default.svg") 3 2, auto;
   }
 
-  [data-theme="her"][data-cursor="on"] :is(a[href], button, [role="button"], [role="tab"], summary):not(:disabled):not([aria-disabled="true"]),
-  [data-theme="her"] [data-cursor="on"] :is(a[href], button, [role="button"], [role="tab"], summary):not(:disabled):not([aria-disabled="true"]) {
+  [data-theme="her"][data-cursor="on"] :is(a[href], button, [role="button"], [role="tab"], summary):not(:disabled):not([aria-disabled="true"]):not(.uss-member-card *),
+  [data-theme="her"] [data-cursor="on"] :is(a[href], button, [role="button"], [role="tab"], summary):not(:disabled):not([aria-disabled="true"]):not(.uss-member-card *) {
     cursor: url("/her/cursor-hover.svg") 3 2, pointer;
+  }
+
+  [data-theme="her"][data-cursor="on"] .uss-member-card {
+    cursor: auto;
   }
 
   /* Revert to native input/control behavior, including resize handles. */

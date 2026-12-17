@@ -1,0 +1,188 @@
+/* USS HER V2: lead wiring on top of GPT's her-art.css hooks (docs/design/USS-HER-ART-DIRECTION-CONTRACT.md).
+   Covers what her-art.css leaves open: HER-only decorative nodes, shell/header/sidebar, Classic-neutral hook
+   wrappers, badges, Events, Overview and form surfaces, and 44px text actions. Every rule is scoped to
+   [data-theme="her"], so Classic USS renders as before. Nothing styles the inside of .uss-member-card. */
+
+/* HER-only decorative nodes (sticker, taglines, flower art) are not rendered visibly in Classic. */
+.uss-her-only { display: none; }
+[data-theme="her"] .uss-her-only { display: revert; }
+[data-theme="her"] .uss-her-hero-art.uss-her-only { display: block; }
+[data-theme="her"][data-appearance-preview] .uss-her-tip.uss-her-only { display: none; }
+/* Hook wrappers stay layout-neutral in Classic (the hero card keeps its original grid gaps). */
+.uss-her-hero-copy { display: contents; }
+[data-theme="her"] .uss-her-hero-copy { display: grid; gap: var(--space-3); }
+
+.uss-her-bloom { background: center / contain no-repeat; pointer-events: none; flex: none; }
+[data-theme="her"] .uss-her-bloom { display: inline-block; }
+.uss-her-bloom-magenta { background-image: url("/her/bloom-magenta.svg"); }
+.uss-her-bloom-lemon { background-image: url("/her/bloom-lemon.svg"); }
+
+/* Shell: full-height canvas (no white band), dark header, blush sidebar, larger pill navigation, motto. */
+[data-theme="her"].uss-member-shell { display: flex; flex-direction: column; min-height: 100dvh; }
+[data-theme="her"] .uss-member-layout { flex: 1 0 auto; width: 100%; min-height: calc(100dvh - 96px); }
+/* Member Card frame: the wrapper leaves layout entirely and the rings are shadows on the card's outside edge, so the
+   card keeps its exact Classic box (size, position, sub-pixel offsets) and the QR interior stays pixel-identical. */
+[data-theme="her"] .uss-her-page .uss-her-frame { display: contents; }
+[data-theme="her"] .uss-her-frame > .uss-member-card { box-shadow: 0 0 0 2px var(--her-focus), 0 0 0 12px var(--her-secondary), 0 0 0 14px var(--her-focus), 0 10px 0 14px var(--her-hero); }
+/* Member Card page: Classic keeps its single column (layout wrapper is display:contents). HER stacks card then info on
+   phones and puts them side by side from 1024px. The card column never drops below 368px, so the QR stays 320px.
+   In HER the PNG download lives in the info panel; the in-card copy is hidden (one visible control). */
+.uss-her-card-layout { display: contents; }
+[data-theme="her"] .uss-her-card-layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-6); align-items: start; }
+[data-theme="her"] .uss-her-card-layout .uss-member-card > .uss-button,
+[data-theme="her"] .uss-her-card-layout .uss-member-card > p[role] { display: none; }
+[data-theme="her"] .uss-her-card-info.uss-her-only { display: grid; gap: var(--space-3); align-content: start; position: relative; isolation: isolate; overflow: hidden; padding: var(--space-6) var(--space-6) 128px; }
+[data-theme="her"] .uss-her-card-info h2 { margin: 0; }
+[data-theme="her"] .uss-her-card-info ol { margin: 0; padding-left: 1.25rem; display: grid; gap: var(--space-2); line-height: 1.5; }
+[data-theme="her"] .uss-her-card-info p { margin: 0; }
+[data-theme="her"] .uss-her-card-info-status { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); font-weight: 700; }
+[data-theme="her"] .uss-her-card-info .uss-button { justify-self: start; }
+[data-theme="her"] .uss-her-card-info-help { color: var(--her-muted); font-size: 15px; }
+/* Decorative blooms in a reserved strip at the bottom of the panel: outside the card, never under text. */
+[data-theme="her"] .uss-her-card-info .uss-her-card-info-bloom { position: absolute; z-index: -1; width: 140px; height: 140px; right: -34px; bottom: -34px; transform: rotate(16deg); }
+[data-theme="her"] .uss-her-card-info .uss-her-card-info-bloom-small { position: absolute; z-index: -1; width: 46px; height: 46px; right: 128px; bottom: 22px; transform: rotate(-14deg); }
+@media (min-width: 1024px) {
+  [data-theme="her"] .uss-her-card-layout { grid-template-columns: minmax(368px, 480px) minmax(240px, 1fr); }
+}
+[data-theme="her"] .uss-member-header { position: relative; overflow: hidden; height: 96px; min-height: 96px; background: var(--her-header); color: var(--her-white); border-bottom: 0; }
+[data-theme="her"] .uss-member-header::after { content: ""; position: absolute; right: 12%; bottom: -68px; width: 130px; height: 130px; border: 1px solid rgb(255 115 186 / .2); border-radius: 50%; pointer-events: none; }
+[data-theme="her"] .uss-member-header > a { display: inline-flex; align-items: center; gap: 3px; isolation: isolate; }
+[data-theme="her"] .uss-member-header .uss-member-kicker { color: #ffb5d9; }
+/* "USS Her" lockup: values copied from the HER V2 prototype (.her .herword / .her .brand .flower). */
+[data-theme="her"] .uss-her-lockup { display: inline-flex; align-items: center; gap: 1px; white-space: nowrap; pointer-events: none; }
+[data-theme="her"] .uss-her-lockup-word { position: relative; display: inline-block; font-family: var(--her-font-handwriting, cursive), cursive; font-style: italic; font-weight: 700;
+  font-size: 52px; line-height: .95; letter-spacing: -3px; color: #ff73ba; transform: rotate(-12deg) translate(-1px, -1px); text-shadow: 2px 2px 0 #160b14; }
+[data-theme="her"] .uss-her-lockup-word::after { content: ""; position: absolute; left: -4px; right: 0; bottom: -2px; height: 6px; border-bottom: 3px solid #ff73ba; border-radius: 50%; transform: rotate(-4deg); }
+[data-theme="her"] .uss-her-lockup-flower { width: 28px; height: 28px; color: #faffab; transform: translate(-1px, -19px) rotate(20deg); }
+[data-theme="her"] .uss-member-menu { color: var(--her-white); border-color: var(--her-wordmark); background: transparent; }
+[data-theme="her"] .uss-member-sidebar { background: var(--her-sidebar); border-right-color: #efc7da; padding: var(--space-8) var(--space-4); }
+[data-theme="her"] .uss-member-sidebar > .uss-member-kicker { color: #6a4a5c; }
+[data-theme="her"] .uss-member-nav { gap: 6px; }
+[data-theme="her"] .uss-member-nav a { min-height: 52px; align-items: center; padding: 12px 16px; font-size: 17px; color: var(--her-ink); border: 1px solid transparent; border-radius: 12px; }
+[data-theme="her"] .uss-member-nav a:hover:not([aria-current="page"]) { background: var(--her-canvas); border-color: #efc7da; }
+[data-theme="her"] .uss-member-back,
+[data-theme="her"] .uss-member-sidebar .uss-button-text { display: flex; align-items: center; min-height: 44px; color: var(--her-muted); font-size: 15px; }
+[data-theme="her"] .uss-member-back { margin-top: var(--space-6); }
+[data-theme="her"] .uss-member-back + .uss-member-back { margin-top: 0; }
+[data-theme="her"] .uss-her-motto { margin: 42px 8px 0; color: #8a0d50; font-family: var(--her-font-handwriting, cursive), cursive; font-style: italic; font-size: 27px; line-height: 1.15; transform: rotate(-5deg); }
+
+/* Titles: sticker beside the breadcrumb, note under the headline (headline itself is her-art.css). */
+[data-theme="her"] .uss-member-content .uss-member-kicker:has(.uss-her-sticker) { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; color: var(--her-focus); letter-spacing: .12em; }
+/* Whole-pixel title block: fluid display sizes would otherwise leave fractional heights and shift everything below by
+   half a pixel (visible as anti-aliasing changes on the Member Card QR centre logo). */
+[data-theme="her"] .uss-her-headline { line-height: round(nearest, .95em, 1px); }
+/* The sticker overhangs instead of growing the breadcrumb row, so the row keeps the Classic kicker height. */
+[data-theme="her"] .uss-member-content .uss-member-kicker .uss-her-sticker { line-height: 16px; padding: 5px 10px; margin-block: -6px; }
+[data-theme="her"] .uss-her-note { margin: 12px 0 0; color: var(--her-muted); font-size: 15px; }
+/* Intro pages (Overview, Profile, Member Card): two-line HER headline on the Classic line box (1.08 x the Classic size), so
+   everything below, including the Member Card QR, keeps Classic's exact sub-pixel position. */
+/* Classic's unitless 1.08 is floored to the 1/64px layout grid; a length would be rounded instead, so subtract half a
+   layout unit to land on the same value. */
+[data-theme="her"] .uss-member-intro .uss-her-headline { line-height: calc(1.08 * clamp(2rem, 4vw, 3.5rem) - 0.0078125px); }
+
+/* Buttons outside .uss-her-page reach (sidebar, dialogs) keep HER radius; secondary buttons soft. */
+[data-theme="her"] .uss-button:not(.uss-member-card *) { border-radius: 12px; }
+[data-theme="her"] .uss-button-secondary:not(.uss-member-card *) { background: #fff9fb; border-color: #b07f98; color: var(--her-ink); }
+[data-theme="her"] .uss-button-secondary:not(.uss-member-card *):hover:not(:disabled) { background: #ffe7f2; }
+
+/* Cards and section labels. */
+[data-theme="her"] .uss-member-panel:not(.uss-her-hero-card, .uss-her-card-soft) { border: 1px solid #e5c4d4; border-radius: 20px; box-shadow: 0 4px 0 #efcfdd; background: var(--her-surface); }
+[data-theme="her"] .uss-her-card-soft h2,
+[data-theme="her"] .uss-her-card-surface > h2 { font-family: var(--uss-font-body); font-size: 14px; font-weight: 700; letter-spacing: .09em; text-transform: uppercase; }
+[data-theme="her"] .uss-race-popular h2 { color: var(--her-focus); }
+[data-theme="her"] .uss-race-count .uss-race-num { font-family: var(--uss-font-display); font-weight: 400; font-size: 34px; color: var(--her-focus); }
+
+/* Hero: secondary action blush, calendar action dark. */
+[data-theme="her"] .uss-her-page .uss-her-hero-card { overflow: hidden; border-color: #d74e91; box-shadow: 0 5px 0 #c9548d;
+  background: radial-gradient(circle at 91% 7%, #ffd6ec 0 14%, transparent 14.2%), linear-gradient(124deg, #ffb3dc 0%, #ff9ed0 52%, #fa84c0 100%); }
+[data-theme="her"] .uss-her-hero-facts dd .uss-her-fact-value { display: inline-block; }
+[data-theme="her"] .uss-her-hero-facts .uss-race-unit { margin-left: 6px; }
+[data-theme="her"] .uss-her-hero-card .uss-member-kicker { margin: 0; color: var(--her-ink); }
+[data-theme="her"] .uss-her-hero-card .uss-button-secondary { background: var(--her-attention-fill); border-color: var(--her-border); }
+[data-theme="her"] .uss-her-hero-card .uss-cal-cta { background: var(--her-ink); border-color: var(--her-ink); color: var(--her-white); }
+[data-theme="her"] .uss-her-hero-card .uss-cal-cta:hover { background: #4a1834; }
+[data-theme="her"] .uss-race-facts dt { color: var(--her-ink); }
+
+/* Status chips: dark for registered/confirmed, outlined blush for planning/pending (meaning stays in text). */
+[data-theme="her"] .uss-her-page .uss-her-chip.uss-race-tag-planning,
+[data-theme="her"] .uss-her-page .uss-her-chip.uss-race-tag-pending { background: var(--her-canvas); border-color: var(--her-border); color: var(--her-ink); }
+[data-theme="her"] .uss-her-page .uss-her-chip.uss-race-tag-withdrawn { background: #f3e9ee; border-color: var(--her-border); color: var(--her-ink); }
+[data-theme="her"] .uss-race-selfnote { color: var(--her-muted); }
+
+/* Lilac card motto and lemon tips. */
+[data-theme="her"] .uss-her-card-motto { margin: var(--space-5) 0 0; padding-top: var(--space-5); border-top: 1px dashed var(--her-border); color: #593780; }
+[data-theme="her"] .uss-her-card-motto span { float: right; font-style: normal; }
+[data-theme="her"] .uss-her-tip.uss-her-only { display: flex; align-items: center; gap: 14px; }
+[data-theme="her"] .uss-her-tip .uss-her-bloom { width: 34px; height: 34px; }
+[data-theme="her"] .uss-her-tip p { margin: 0; }
+[data-theme="her"] .uss-her-tip.uss-her-only .uss-button { margin-left: auto; }
+[data-theme="her"] .uss-her-tip .uss-button-secondary { background: #fffdeb; }
+[data-theme="her"] .uss-member-quick.uss-her-tip { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 16px; align-items: center; padding: 18px 20px; }
+[data-theme="her"] .uss-member-quick.uss-her-tip > * { grid-column: 2; }
+[data-theme="her"] .uss-member-quick.uss-her-tip .uss-her-bloom { grid-column: 1; grid-row: 1 / span 3; width: 40px; height: 40px; }
+[data-theme="her"] .uss-member-quick.uss-her-tip p { margin: 4px 0 12px; color: var(--her-ink); }
+
+/* Overview: identity hero (member ID as big numerals), profile completion in lilac. */
+[data-theme="her"] .uss-member-identity .uss-her-hero-copy { min-height: 0; padding-inline-end: 0; align-self: stretch; }
+[data-theme="her"] .uss-member-identity .uss-her-hero-art { width: 96px; height: 96px; }
+[data-theme="her"] .uss-member-identity h2 { font-family: var(--uss-font-display); font-weight: 400; font-size: clamp(28px, 2.4vw, 38px); line-height: 1.05; text-transform: uppercase; }
+[data-theme="her"] .uss-member-identity dl { align-self: stretch; padding: 14px 16px; border: 1px solid var(--her-border); border-radius: var(--her-radius-compact); background: var(--her-attention-fill); }
+[data-theme="her"] .uss-member-identity dt { color: var(--her-ink); }
+[data-theme="her"] .uss-member-identity dd { font-family: var(--uss-font-display); font-size: clamp(28px, 2.6vw, 40px); letter-spacing: .02em; }
+[data-theme="her"] .uss-member-completion strong { font-family: var(--uss-font-display); font-weight: 400; font-size: 40px; color: var(--her-ink); }
+[data-theme="her"] .uss-member-completion progress { height: 10px; border-radius: 10px; background: var(--her-canvas); overflow: hidden; }
+[data-theme="her"] .uss-member-completion progress::-webkit-progress-bar { background: var(--her-canvas); border-radius: 10px; }
+[data-theme="her"] .uss-member-completion progress::-webkit-progress-value { background: var(--her-action); border-radius: 10px; }
+[data-theme="her"] .uss-member-completion progress::-moz-progress-bar { background: var(--her-action); border-radius: 10px; }
+[data-theme="her"] .uss-dashboard-run-title { font-family: var(--uss-font-display); font-weight: 400; font-size: 30px; text-transform: uppercase; }
+
+/* Badges as HER chips; no Classic green. */
+[data-theme="her"] .uss-badge:not(.uss-member-card *) { align-items: center; padding: 4px 10px; border-radius: 6px; font-weight: 800; letter-spacing: .05em; text-transform: uppercase; }
+[data-theme="her"] .uss-badge.uss-tone-success:not(.uss-member-card *) { background: var(--her-ink); border-color: var(--her-ink); color: var(--her-white); }
+[data-theme="her"] .uss-badge.uss-tone-info:not(.uss-member-card *) { background: var(--her-canvas); border-color: var(--her-border); color: var(--her-ink); }
+[data-theme="her"] .uss-badge.uss-tone-warning:not(.uss-member-card *) { background: #fffbd6; border-color: var(--her-warning); color: var(--her-warning); }
+[data-theme="her"] .uss-badge.uss-tone-error:not(.uss-member-card *) { background: #ffe8ee; border-color: var(--her-danger); color: var(--her-danger); }
+
+/* Events: registrations as soft cards inside the surface panel. */
+[data-theme="her"] .uss-registration-list { display: grid; gap: 14px; }
+[data-theme="her"] .uss-registration-list li { padding: 18px 20px; border: 1px solid #e5c4d4; border-radius: 16px; background: var(--her-attention-fill); }
+[data-theme="her"] .uss-registration-list h3 { font-family: var(--uss-font-display); font-weight: 400; font-size: 26px; text-transform: uppercase; }
+[data-theme="her"] .uss-registration-list a { color: var(--her-focus); }
+[data-theme="her"] .uss-registration-list dt { color: var(--her-muted); text-transform: uppercase; letter-spacing: .06em; font-weight: 700; }
+[data-theme="her"] .uss-event-pass .uss-pass-paper { border-radius: 20px; border: 1px solid #e5c4d4; box-shadow: 0 4px 0 #efcfdd; background: var(--her-surface); overflow: hidden; }
+[data-theme="her"] .uss-event-pass h1 { font-family: var(--uss-font-display); font-weight: 400; text-transform: uppercase; }
+
+/* Profile and Settings: blush form surfaces with white fields; appearance choices as soft cards. */
+[data-theme="her"] .uss-member-content .uss-form-section:not(.uss-member-card *) { border: 1px solid #e5c4d4; border-radius: 20px; background: #fff0f7; }
+[data-theme="her"] .uss-member-content .uss-control:not(.uss-member-card *) { background: var(--her-white); border-color: var(--her-border); border-radius: 12px; }
+[data-theme="her"] .uss-member-content .uss-appearance-form .uss-form-section:not(.uss-member-card *) { background: var(--her-secondary); border-color: #c4acef; box-shadow: 0 4px 0 #d2bcef; }
+[data-theme="her"] .uss-appearance-choice { background: var(--her-white); border-color: var(--her-border); border-radius: 14px; }
+[data-theme="her"] .uss-appearance-choice:has(:checked) { background: var(--her-attention-fill); border-color: var(--her-action); }
+
+/* Text actions (Registration history, Find a run, Sign out, ...): readable and at least 44px tall. */
+[data-theme="her"] .uss-member-content .uss-button-text:not(.uss-member-card *) { display: inline-flex; align-items: center; min-height: 44px; color: var(--her-focus); font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
+
+/* Overview (GPT mockup): identity hero + Next run side by side, then the other sections. Classic: wrapper is
+   display:contents, so its two grids render exactly as before. */
+.uss-her-overview, .uss-her-layout { display: contents; }
+[data-theme="her"] .uss-her-layout.uss-her-grid { display: grid; }
+[data-theme="her"] .uss-her-overview { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: var(--space-6); align-items: start; }
+[data-theme="her"] .uss-her-overview > .uss-member-grid { display: contents; }
+[data-theme="her"] .uss-her-overview > .uss-member-grid > * { order: 3; }
+[data-theme="her"] .uss-her-overview .uss-member-identity { order: 1; }
+[data-theme="her"] .uss-her-overview .uss-her-next-run { order: 2; }
+[data-theme="her"] .uss-her-race-name { margin: var(--space-3) 0 0; font-size: clamp(26px, 2.4vw, 36px); text-transform: uppercase; }
+[data-theme="her"] .uss-her-greeting { margin: 0; font-family: var(--uss-font-display); font-size: clamp(34px, 3vw, 46px); line-height: 1.05; text-transform: none; }
+[data-theme="her"] .uss-member-identity .uss-her-hero-copy > p:not(.uss-member-kicker, .uss-her-greeting) { margin: 0; }
+@media (max-width: 1100px) { [data-theme="her"] .uss-her-overview { grid-template-columns: minmax(0, 1fr); } }
+
+@media (max-width: 767px) {
+  [data-theme="her"] .uss-member-header { height: 80px; min-height: 80px; }
+  [data-theme="her"] .uss-her-lockup-word { font-size: 42px; }
+  [data-theme="her"] .uss-her-lockup-flower { width: 22px; height: 22px; }
+  [data-theme="her"] .uss-member-layout { min-height: calc(100dvh - 80px); }
+  [data-theme="her"] .uss-her-tip.uss-her-only { flex-wrap: wrap; }
+  [data-theme="her"] .uss-her-tip.uss-her-only .uss-button { margin-left: 0; width: 100%; }
+  [data-theme="her"] .uss-member-panel:not(.uss-her-hero-card, .uss-her-card-soft) { border-radius: 16px; }
+}
+@media (max-width: 340px) { [data-theme="her"] .uss-her-sticker { display: none; } }

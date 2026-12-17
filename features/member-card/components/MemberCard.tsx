@@ -6,7 +6,8 @@ import { Badge, Button } from "@/components/ui";
 import { MemberAvatar } from "./MemberAvatar";
 import { PhotoStatus } from "./PhotoStatus";
 import { MemberBarcode } from "./MemberBarcode";
-export function MemberCard({ card }: { card: MemberCardPresentationDTO }) {
+/** PNG download state shared by the card and the USS HER info panel (one visible at a time). */
+export function useMemberCardDownload(card: MemberCardPresentationDTO) {
   const lock = useRef(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
@@ -19,6 +20,25 @@ export function MemberCard({ card }: { card: MemberCardPresentationDTO }) {
     catch { setMessage("We couldn't download the card. Refresh your account status and try again."); }
     finally { setBusy(false); lock.current = false; }
   }
+  return { busy, message, download };
+}
+
+/** Download control: the same button, status and error text wherever it is placed. */
+export function MemberCardDownload({ card }: { card: MemberCardPresentationDTO }) {
+  const { busy, message, download } = useMemberCardDownload(card);
+  return (
+    <>
+      <Button variant="secondary" disabled={busy || !card.avatar} onClick={download}>
+        {busy ? "Preparing card…" : "Download Member Card (PNG)"}
+      </Button>
+      {!card.avatar && <p role="status">Refresh your account status to load your profile photo for download.</p>}
+      {message && <p role="alert">{message}</p>}
+    </>
+  );
+}
+
+export function MemberCard({ card }: { card: MemberCardPresentationDTO }) {
+  const { busy, message, download } = useMemberCardDownload(card);
   return (
     <article
       className="uss-member-card"

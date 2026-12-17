@@ -22,7 +22,8 @@ const hoursAgo = (hours: number) => new Date(Date.now() - hours * 3600_000);
 
 const IDLE_TITLE = "You were signed out after 2 hours without activity.";
 const adminShown = (page: Page) => expect(page.getByText(/Signed in as .* Super Admin/i).first()).toBeVisible();
-const dashboardShown = (page: Page) => expect(page.getByText("WELCOME BACK").first()).toBeVisible();
+// The dashboard breadcrumb is the same in Classic and in the USS HER staff preview (headlines differ by theme).
+const dashboardShown = (page: Page) => expect(page.getByText("MY USS / YOUR CREW. YOUR NEXT RUN.").first()).toBeVisible();
 const signInShown = (page: Page) => expect(page.getByRole("heading", { name: "Welcome back" })).toBeVisible();
 async function idleSignInShown(page: Page) {
   await expect(page).toHaveURL(/\/login\?.*reason=idle/);
@@ -36,6 +37,14 @@ async function signInAgainReturnsToAdmin(page: Page) {
   await page.goto(new URL(page.url()).searchParams.get("returnTo")!);
   await adminShown(page);
 }
+
+test("a plain member (no staff preview) still sees the Classic dashboard heading", async ({ context, page }) => {
+  // USS HER is OFF by default and only super admins get the staff preview, so members keep the Classic copy.
+  await signIn(context, "member");
+  await page.goto("/dashboard");
+  await expect(page.locator(".uss-member-shell")).toHaveAttribute("data-theme", "classic");
+  await expect(page.getByRole("heading", { level: 1, name: /WELCOME BACK,/ })).toBeVisible();
+});
 
 for (const [how, leave] of [
   ["a full page load", (page: Page) => page.goto("/dashboard")],

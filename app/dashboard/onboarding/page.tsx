@@ -1,3 +1,4 @@
+import { HerCopy } from "@/components/dashboard/member-theme";
 import { eventReturnPath, onboardingHref } from "@/lib/auth/return-path";
 import { redirect } from "next/navigation";
 import { AvatarEditor } from "@/features/member-onboarding/AvatarEditor";
@@ -26,7 +27,11 @@ export default async function OnboardingPage({ searchParams }: { searchParams: P
   return (
     <>
       <header className="uss-member-intro">
-        <h1>Set up your membership.</h1>
+        <p className="uss-her-only uss-member-kicker" aria-hidden="true">
+          MY USS / WELCOME <span className="uss-her-sticker">HER EDITION ✦</span>
+        </p>
+        <HerCopy classic={<h1 className="uss-her-headline">Set up <span className="uss-her-headline-accent">your membership.</span></h1>}
+          her={<h1 className="uss-her-headline">SET UP YOUR <span className="uss-her-headline-accent">MEMBERSHIP.</span></h1>} />
         <p>Complete your profile to open your Member Card and RSVP to USS events. You can come back anytime.</p>
         {eventPath && <p role="status">After setup, you will return to your selected run. Your place is not reserved yet.</p>}
       </header>

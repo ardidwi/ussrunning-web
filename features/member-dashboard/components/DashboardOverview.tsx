@@ -7,6 +7,8 @@ import { DashboardRegistrations } from "@/features/event-registration/components
 import type { HistoryResult } from "@/features/event-registration/model";
 import type { MemberDashboardSummary } from "@/lib/member/dashboard-summary";
 import { MemberSummaryPanels } from "./MemberSummaryPanels";
+import { HerBloom } from "@/components/dashboard/PageTitle";
+import { HerCopy } from "@/components/dashboard/member-theme";
 export function DashboardOverview({
   member,
   registrations,
@@ -19,22 +21,36 @@ export function DashboardOverview({
   return (
     <>
       <header className="uss-member-intro">
-        <p className="uss-member-kicker">MY USS / YOUR CREW. YOUR NEXT RUN.</p>
-        <h1>
-          WELCOME BACK,
-          <br />
-          <span>{member.displayName}.</span>
-        </h1>
-        <p>
-          Your Member Card, upcoming runs and attendance, all in one place.
+        <p className="uss-member-kicker">
+          MY USS / YOUR CREW. YOUR NEXT RUN.
+          <span className="uss-her-only uss-her-sticker" aria-hidden="true">HER EDITION ✦</span>
         </p>
+        <HerCopy
+          classic={<>
+            <h1 className="uss-her-headline">
+              WELCOME BACK,
+              <br />
+              <span className="uss-her-headline-accent">{member.displayName}.</span>
+            </h1>
+            <p>Your Member Card, upcoming runs and attendance, all in one place.</p>
+          </>}
+          her={<>
+            <h1 className="uss-her-headline">YOUR RUNNING <span className="uss-her-headline-accent">HOME.</span></h1>
+            <p>Good to have you here.</p>
+          </>}
+        />
       </header>
+      <div className="uss-her-overview">
       <div className="uss-member-grid">
         <section
-          className="uss-member-panel uss-member-identity"
+          className="uss-member-panel uss-member-identity uss-her-hero-card"
           aria-label="Member identity"
         >
-          <p className="uss-member-kicker">MEMBER IDENTITY</p>
+          <div className="uss-her-hero-copy">
+            <span className="uss-her-only uss-her-hero-art" aria-hidden="true" />
+            <HerCopy classic={<p className="uss-member-kicker">MEMBER IDENTITY</p>}
+              her={<><p className="uss-member-kicker">YOUR USS</p><p className="uss-her-hero-title uss-her-greeting">Hello, runner.</p><p>Your membership is active.</p></>} />
+          </div>
           <div className="uss-dashboard-person">
             <MemberAvatar
               avatar={member.avatar}
@@ -61,7 +77,7 @@ export function DashboardOverview({
           </LinkButton>
         </section>
         <section
-          className="uss-member-panel uss-member-completion"
+          className="uss-member-panel uss-member-completion uss-her-card-surface"
           aria-label="Profile completion"
         >
           <div>
@@ -105,7 +121,9 @@ export function DashboardOverview({
           </>
         )}
       </div>
-      <section className="uss-member-quick">
+      </div>
+      <section className="uss-member-quick uss-her-tip">
+        <HerBloom tone="magenta" className="uss-her-quick-bloom" />
         <h2>Make it yours.</h2>
         <p>Update your details or explore your account preferences.</p>
         <div>

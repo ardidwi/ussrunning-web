@@ -193,7 +193,7 @@
 .uss-dashboard-stats { grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr)); }
 .uss-dashboard-stats div { grid-template-columns: 1fr; gap: var(--space-1); }
 .uss-dashboard-stats dd { font-family: var(--uss-font-display); font-size: var(--uss-type-heading); line-height: 1; }
-.uss-dashboard-activity { display: grid; gap: var(--space-3); margin: 0 0 var(--space-4); padding: 0; list-style: none; }
+.uss-dashboard-activity { display: grid; gap: var(--space-3); margin: 0 0 var(--space-4); padding: 0; list-style: none; align-self: stretch; width: 100%; }
 .uss-dashboard-activity li { display: grid; gap: var(--space-1); padding-bottom: var(--space-3); border-bottom: 1px solid var(--uss-border); overflow-wrap: anywhere; }
 .uss-dashboard-activity time { color: var(--uss-muted); font-size: var(--uss-type-small); }
 

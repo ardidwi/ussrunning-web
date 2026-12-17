@@ -64,6 +64,10 @@ REVOKE ALL ON uss.race_feature_switches FROM :"app_role";
 REVOKE UPDATE ON uss.race_target_revisions FROM :"app_role";
 GRANT EXECUTE ON FUNCTION uss.race_feature_state(),uss.set_race_feature(uuid,text,boolean,integer,text),uss.race_hub_month(uuid,date,text,text) TO :"app_role";
 
+-- 041: appearance switch writes stay inside its audited setter.
+REVOKE ALL ON uss.appearance_feature_switches FROM :"app_role";
+GRANT EXECUTE ON FUNCTION uss.appearance_feature_state(),uss.set_appearance_feature(uuid,text,boolean,integer,text) TO :"app_role";
+
 -- Member Identity: issuance by account provisioning. The bootstrap function remains owner-only.
 GRANT USAGE ON SEQUENCE uss.member_number_sequence TO :"app_role";
 

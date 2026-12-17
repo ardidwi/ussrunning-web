@@ -15,15 +15,16 @@ export const registrationLabels = {
   pending: "Pending review",
   rejected: "Not approved",
 } as const;
+/** Indonesian zone abbreviations members read on tickets and invites (e.g. "17:38 WIB"); others keep the IANA name. */
+const ZONE_LABELS: Record<string, string> = { "Asia/Jakarta": "WIB", "Asia/Pontianak": "WIB", "Asia/Makassar": "WITA", "Asia/Jayapura": "WIT" };
 export function eventDate(value: string, timezone: string) {
   try {
-    return (
-      new Intl.DateTimeFormat("en-GB", {
-        dateStyle: "medium",
-        timeStyle: "short",
-        timeZone: timezone,
-      }).format(new Date(value)) + ` (${timezone})`
-    );
+    const formatted = new Intl.DateTimeFormat("en-GB", {
+      dateStyle: "medium",
+      timeStyle: "short",
+      timeZone: timezone,
+    }).format(new Date(value));
+    return `${formatted} ${ZONE_LABELS[timezone] ?? `(${timezone})`}`;
   } catch {
     return "Date unavailable";
   }

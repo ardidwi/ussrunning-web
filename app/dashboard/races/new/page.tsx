@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { PageTitle } from "@/components/dashboard/PageTitle";
 import { redirectIncompleteMember } from "@/features/member-onboarding/server";
 import { loadAddRace } from "@/lib/races/race-service";
 import { raceMessage } from "@/lib/races/race-errors";
@@ -41,10 +42,10 @@ export default async function AddRacePage({ searchParams }: { searchParams: Prom
       {v.preview && <StaffPreviewBanner what="My Races" />}
       <Link className="uss-race-back" href="/dashboard/races">← My Races</Link>
       <header className="uss-race-header">
-        <div>
-          <p className="uss-member-kicker">MY USS / MY RACES / ADD</p>
-          <h1>{propose ? "TELL US ABOUT YOUR RACE." : v.selected ? "ADD THIS RACE." : "FIND YOUR RACE."}</h1>
-        </div>
+        {propose ? <PageTitle kicker="MY USS / MY RACES / ADD" title="TELL US ABOUT" accent="YOUR RACE." />
+          : v.selected ? <PageTitle kicker="MY USS / MY RACES / ADD" title="ADD" accent="THIS RACE." />
+          : <PageTitle kicker="MY USS / MY RACES / ADD" title="FIND" accent="YOUR RACE."
+            her={{ title: "FIND YOUR", accent: "RACE.", note: "Big goals. Good miles. Your own pace." }} />}
       </header>
 
       {propose ? (

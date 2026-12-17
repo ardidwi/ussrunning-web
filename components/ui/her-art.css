@@ -1,4 +1,5 @@
-/* HER V2 art direction. Import after her-pages.css; hooks are MY USS only. */
+/* HER V2 art direction. Import after her-pages.css; hooks are MY USS only. Display text uses the site's display face
+   (var(--uss-font-display), same as Classic headings); no extra font files. */
 [data-theme="her"].uss-member-shell,
 [data-theme="her"] .uss-member-shell {
   min-height: 100vh;
@@ -17,11 +18,11 @@
   gap: 18px;
 }
 [data-theme="her"] .uss-her-headline {
-  font-family: Impact, "Arial Narrow", "Liberation Sans Narrow", sans-serif;
+  font-family: var(--uss-font-display);
   font-size: clamp(2.625rem, 4.6vw, 4.25rem);
-  font-weight: 900;
-  line-height: 1;
-  letter-spacing: -.035em;
+  font-weight: 400;
+  line-height: .95;
+  letter-spacing: -.03em;
   text-transform: uppercase;
   color: var(--her-ink);
   overflow-wrap: anywhere;
@@ -77,7 +78,7 @@
   pointer-events: none;
 }
 [data-theme="her"] .uss-her-hero-title {
-  font-family: Impact, "Arial Narrow", "Liberation Sans Narrow", sans-serif;
+  font-family: var(--uss-font-display);
   font-size: clamp(2rem, 3.5vw, 3.125rem);
   line-height: 1.05;
   color: var(--her-ink);
@@ -95,7 +96,7 @@
 }
 [data-theme="her"] .uss-her-fact-value {
   display: block;
-  font-family: Impact, "Arial Narrow", "Liberation Sans Narrow", sans-serif;
+  font-family: var(--uss-font-display);
   font-size: clamp(1.875rem, 3vw, 2.875rem);
   font-variant-numeric: tabular-nums;
   line-height: 1.1;
@@ -136,9 +137,9 @@
 }
 [data-theme="her"] .uss-her-tagline {
   color: var(--her-focus);
-  font-family: Georgia, "Times New Roman", serif;
+  font-family: var(--her-font-handwriting, cursive), cursive;
   font-style: italic;
-  font-weight: 700;
+  font-weight: 400;
   font-size: clamp(1.375rem, 2vw, 1.625rem);
   line-height: 1.2;
 }

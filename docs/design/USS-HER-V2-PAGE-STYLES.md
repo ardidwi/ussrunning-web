@@ -2,12 +2,12 @@
 
 Base `a6ce1a3be3fa24164818d2e7b6dc3113c8bd3f6e`. Dependencies: #53 assets (fd6d8f6), #54 tokens (3bf37a2). No imports, markup, logic or existing files changed. Load after existing member/shared CSS. Master brief pp. 2-5, 9-10 and V2 HTML guide visual treatments. Background images are inherently decorative, not accessibility objects; no pseudo-element overlay, extra nodes, layout or size changes. Oversized blooms use a strong contrast veil behind content; rendered visual review remains required. V2 split title, logo lockup, calendar chooser, appearance choices and notice require lead markup; no guessed classes. Settings uses existing member data-rights panels, not admin settings.
 
-Member Card: external article radius and shadow only; restore original Classic aliases at article boundary to retain interior colors, white mark and QR. Shared cosmetic controls/states exclude card descendants. No selector targets code, image, quiet zone, or export; existing PNG canvas renderer unchanged. Actual scan and PNG parity pending. No scanner selectors; check-in routes redirect to admin. Lead must keep theme off public/auth/admin and protected QR/pass views. Do not set attribute on html/body. ToastProvider portals to document.body; lead scopes member toast container with attribute, not body. Native modal remains in member tree. No portal wiring.
+Member Card: external article radius and shadow only; restore original Classic aliases at article boundary to retain interior colors, white mark and QR. Shared cosmetic controls/states exclude card descendants. No selector targets code, image, quiet zone, or export; existing PNG canvas renderer unchanged. Actual scan and PNG parity pending. No scanner selectors; check-in routes redirect to admin. Public, authentication and Control Room layouts use Classic. The theme attribute lives on the MY USS shell. Member toasts render inside that shell and native dialogs stay in the same tree.
 
 ## Every selector dependency (including media)
 
 - `[data-theme="her"].uss-member-shell`
-- `[data-theme="her"] .uss-member-shell`
+
 - `[data-theme="her"] .uss-member-sidebar`
 - `[data-theme="her"] .uss-member-nav a`
 - `[data-theme="her"] .uss-member-nav a:hover`

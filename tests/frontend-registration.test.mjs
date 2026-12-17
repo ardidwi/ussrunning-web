@@ -91,6 +91,9 @@ test("event calendar day uses the event timezone, not browser timezone", () => {
     model.eventDate("2027-01-15T23:00:00Z", "Asia/Jakarta"),
     /16 Jan 2027/,
   );
+  assert.equal(model.eventDate("2027-01-15T10:38:00Z", "Asia/Jakarta"), "15 Jan 2027, 17:38 WIB");
+  assert.equal(model.eventDate("2027-01-15T10:38:00Z", "Asia/Makassar"), "15 Jan 2027, 18:38 WITA");
+  assert.equal(model.eventDate("2027-01-15T10:38:00Z", "Europe/London"), "15 Jan 2027, 10:38 (Europe/London)");
   assert.equal(model.eventDate("broken", "broken"), "Date unavailable");
 });
 test("an RSVP or cancellation without a clear answer is reconciled before any retry", () => {

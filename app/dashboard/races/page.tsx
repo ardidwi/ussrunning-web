@@ -6,6 +6,7 @@ import { formatLocalDate } from "@/lib/races/race-format";
 import { loadOrNotFound } from "@/features/race-journey/components/load";
 import { EntryRow, NextRaceCard, PopularList, StaffPreviewBanner } from "@/features/race-journey/components/RaceParts";
 import { calendarOffer } from "@/lib/races/calendar-server";
+import { HerBloom, PageTitle } from "@/components/dashboard/PageTitle";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "My Races — USS Running", robots: { index: false, follow: false } };
@@ -36,35 +37,35 @@ export default async function MyRacesPage({ searchParams }: { searchParams: Prom
   return (
     <div className="uss-race-page">
       {r.preview && <StaffPreviewBanner what="My Races" />}
-      <header className="uss-race-header">
-        <div>
-          <p className="uss-member-kicker">MY USS / MY RACES</p>
-          <h1>{r.upcoming.length ? "YOUR NEXT FINISH LINE." : "MY RACES."}</h1>
-        </div>
+      <header className="uss-race-header uss-her-heading">
+        {r.upcoming.length
+          ? <PageTitle kicker="MY USS / MY RACES" title="YOUR NEXT" accent="FINISH LINE." note="Big goals. Good miles. Your own pace." />
+          : <PageTitle kicker="MY USS / MY RACES" title="MY" accent="RACES." note="Big goals. Good miles. Your own pace." />}
         <Link className="uss-button uss-button-primary" href="/dashboard/races/new">+ Add a race</Link>
       </header>
       {notice && <p className="uss-race-notice" role="status">{notice}</p>}
       <nav className="uss-race-tabs" aria-label="My Races views">
         <Link href="/dashboard/races" aria-current={!history ? "page" : undefined}>
-          Upcoming <span className="uss-race-num">{r.upcoming.length}</span>
+          Upcoming <span className="uss-race-num uss-her-tab-count">{r.upcoming.length}</span>
         </Link>
         <Link href="/dashboard/races?view=history" aria-current={history ? "page" : undefined}>
-          History <span className="uss-race-num">{r.history.length}</span>
+          History <span className="uss-race-num uss-her-tab-count">{r.history.length}</span>
         </Link>
       </nav>
 
       {!history && (
         <>
           {next ? (
-            <div className="uss-race-split">
+            <div className="uss-race-split uss-her-grid">
               <NextRaceCard entry={next} today={r.today} calendar={calendarOffer(next)} />
-              <section className="uss-member-panel uss-race-side" aria-labelledby="upcoming-title">
+              <section className="uss-member-panel uss-race-side uss-her-card-soft" aria-labelledby="upcoming-title">
                 <h2 id="upcoming-title">Also coming up</h2>
                 {later.length ? (
                   <ul className="uss-race-list">{later.map((e) => <EntryRow key={e.id} entry={e} />)}</ul>
                 ) : (
                   <p className="uss-race-muted">No other upcoming races yet.</p>
                 )}
+                <p className="uss-her-only uss-her-tagline uss-her-card-motto" aria-hidden="true">More miles, more smiles. <span>✿</span></p>
               </section>
             </div>
           ) : (
@@ -99,6 +100,11 @@ export default async function MyRacesPage({ searchParams }: { searchParams: Prom
             </section>
           )}
           <PopularList items={r.popular} />
+          <aside className="uss-her-only uss-her-tip" aria-label="Appearance">
+            <HerBloom tone="magenta" />
+            <p><strong>Your space, your style.</strong><br /><span>Choose the look that feels like you.</span></p>
+            <Link className="uss-button uss-button-secondary" href="/dashboard/settings#appearance">Appearance</Link>
+          </aside>
         </>
       )}
 
