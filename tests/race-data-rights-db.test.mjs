@@ -1,4 +1,4 @@
-// D09 follow-up: member export covers every 039 Race Journey table (PGlite, all migrations); erasure tests come with 040.
+// D09 follow-up: member export and account erasure cover every 039 Race Journey table (PGlite, all migrations).
 // Tables: race_entries, race_target_revisions, race_proposals, race_sources (proposal links and catalog links the
 // member submitted), member_race_preferences, plus member_profiles.instagram_handle. Catalog races and other members'
 // data are untouched. Synthetic accounts only.
@@ -65,4 +65,36 @@ test("export: own race entries with target history, proposals with links, submit
   assert.deepEqual(r.catalogLinksSubmitted.map((l) => [l.race, l.url]), [["Diterima Data Run", "https://diterima.example.test/"]]);
   const json = JSON.stringify(out.out_data);
   for (const leaked of [fx.other.id, fx.otherEntry, fx.admin.id, fx.root.id]) assert.ok(!json.includes(leaked), `export must not include ${leaked}`);
+});
+
+test("erasure: every 039 table is cleared for the member; catalog races and other members stay", async () => {
+  const [req] = await query("SELECT * FROM uss.request_account_deletion($1,ARRAY['member'],NULL,$2)", [fx.me.id, fx.me.email]);
+  assert.equal(req.out_code, "OK");
+  const [d] = await query("SELECT * FROM uss.decide_account_deletion($1,ARRAY['super_admin'],$2,'approve',$3,'Member asked to be erased')", [fx.root.id, req.out_data.id, req.out_data.version]);
+  assert.equal(d.out_code, "OK");
+  const [x] = await query("SELECT * FROM uss.execute_account_deletion($1,$2,$3)", [fx.root.id, req.out_data.id, d.out_data.version]);
+  assert.equal(x.out_code, "OK");
+  const me = fx.me.id;
+  assert.equal(await count("SELECT count(*) n FROM uss.race_entries WHERE account_id=$1", [me]), 0);
+  assert.equal(await count("SELECT count(*) n FROM uss.race_target_revisions WHERE actor_account_id=$1", [me]), 0);
+  assert.equal(await count("SELECT count(*) n FROM uss.race_proposals WHERE submitted_by=$1", [me]), 0);
+  assert.equal(await count("SELECT count(*) n FROM uss.race_sources WHERE submitted_by=$1", [me]), 0);
+  assert.equal(await count("SELECT count(*) n FROM uss.race_sources WHERE proposal_id=ANY($1::uuid[])", [[fx.proposal, fx.accepted]]), 0);
+  assert.equal(await count("SELECT count(*) n FROM uss.member_race_preferences WHERE account_id=$1", [me]), 0);
+  assert.equal(await count("SELECT count(*) n FROM uss.member_profiles WHERE account_id=$1", [me]), 0, "Instagram handle erased with the profile");
+  assert.equal(await count("SELECT count(*) n FROM uss.race_sources WHERE edition_id=$1 AND submitted_by IS NULL", [fx.acceptedEdition]), 1, "the catalog keeps the race link, unlinked from the member");
+  assert.equal(await count("SELECT count(*) n FROM uss.race_editions WHERE id=ANY($1::uuid[])", [[fx.ed, fx.acceptedEdition]]), 2);
+  assert.equal(await count("SELECT count(*) n FROM uss.race_entries WHERE id=$1", [fx.otherEntry]), 1);
+  assert.equal(await count("SELECT count(*) n FROM uss.race_target_revisions WHERE entry_id=$1", [fx.otherEntry]), 1);
+  const summary = (await one("SELECT erasure_summary s FROM uss.data_deletion_requests WHERE id=$1", [req.out_data.id])).s;
+  assert.deepEqual([summary.raceEntriesErased, summary.raceTargetRevisionsErased, summary.raceProposalsErased, summary.raceLinksUnlinked, summary.racePreferencesErased], [2, 3, 2, 1, 1]);
+});
+
+test("target history stays append-only outside erasure, even for the database owner", async () => {
+  await assert.rejects(query("DELETE FROM uss.race_target_revisions WHERE entry_id=$1", [fx.otherEntry]), /append-only/);
+  await assert.rejects(query("UPDATE uss.race_target_revisions SET target_seconds=1 WHERE entry_id=$1", [fx.otherEntry]), /append-only/);
+  await assert.rejects(pg.transaction(async (tx) => {
+    await tx.query("SELECT set_config('uss.erasure_account',$1,true)", [fx.me.id]);
+    await tx.query("DELETE FROM uss.race_target_revisions WHERE entry_id=$1", [fx.otherEntry]);
+  }), /append-only/, "the erasure flag only unlocks the erased account's own history");
 });
