@@ -4,7 +4,7 @@ import { attempt, loadCohort, loadHub, loadReviewQueue } from "@/lib/races/race-
 import { raceMessage } from "@/lib/races/race-errors";
 import { categoryText, formatDateRange, formatDuration, formatLocalDate, ENTRY_STATE_LABEL, publishBlocker } from "@/lib/races/race-format";
 import { SourceLinks, StaffPreviewBanner } from "@/features/race-journey/components/RaceParts";
-import { ArchiveButton, ImportPanel, PublishButton, RejectProposalForm } from "./HubForms";
+import { AcceptProposalForm, ArchiveButton, ImportPanel, PublishButton, RejectProposalForm } from "./HubForms";
 
 // Race Hub (RH-01..RH-04, R1-B import). Every value from the query string is validated here or in the service;
 // the service re-checks switch, session and role on each request (navigation gating is UX only).
@@ -13,7 +13,7 @@ const MONTHS = ["January", "February", "March", "April", "May", "June", "July", 
 const monthLabel = (m: string) => `${MONTHS[Number(m.slice(5, 7)) - 1]} ${m.slice(0, 4)}`;
 const shift = (m: string, by: number) => { const d = new Date(Date.UTC(+m.slice(0, 4), +m.slice(5, 7) - 1 + by, 1)); return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}`; };
 const href = (p: Record<string, string | null | undefined>) => { const s = new URLSearchParams({ module: "races" }); for (const [k, v] of Object.entries(p)) if (v) s.set(k, v); return `/admin?${s}`; };
-const SAVED: Record<string, string> = { published: "Published. Members can now find this race.", archived: "Draft discarded.", rejected: "The member will see your reason." };
+const SAVED: Record<string, string> = { published: "Published. Members can now find this race.", archived: "Draft discarded.", rejected: "The member will see your reason.", accepted: "Proposal accepted. The race is in the catalog as a draft and the member's entry is linked to it." };
 
 function Failure({ code }: { code: string }) {
   return <div className="uss-hub-panel"><p role="alert">{code === "RACE_OFF" ? "Race Hub is switched off." : raceMessage(code)}</p><Link href="/admin?module=races">Try again</Link></div>;
@@ -205,7 +205,13 @@ async function CatalogView({ month, saved }: { month?: string; saved?: string })
                   <td data-label="Date">{p.startDate ? formatLocalDate(p.startDate) : "TBC"}</td>
                   <td data-label="Category">{categoryText(p.categoryLabel, p.distanceM)} · {p.discipline === "trail" ? "Trail" : "Road"}</td>
                   <td data-label="Links"><SourceLinks sources={p.sources} /></td>
-                  <td data-label="Action">{q.canManage ? <RejectProposalForm proposalId={p.id} version={p.version} month={m} /> : "—"}</td>
+                  <td data-label="Action">{q.canManage ? (
+                    <div className="uss-hub-proposal-actions">
+                      <AcceptProposalForm proposalId={p.id} version={p.version} month={m} defaultLabel={p.startDate ? p.startDate.slice(0, 4) : ""}
+                        blockedBy={p.sources.some((x) => x.reviewState === "unreviewed" || x.reviewState === "verified") ? null : "Needs official link"} />
+                      <RejectProposalForm proposalId={p.id} version={p.version} month={m} />
+                    </div>
+                  ) : "—"}</td>
                 </tr>
               ))}
             </tbody>

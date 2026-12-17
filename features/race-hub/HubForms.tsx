@@ -2,6 +2,7 @@
 import { useActionState } from "react";
 import { Button } from "@/components/ui";
 import {
+  acceptProposalAction,
   archiveEditionAction,
   importCommitAction,
   importPreviewAction,
@@ -42,6 +43,26 @@ export function ArchiveButton({ editionId, version, month }: { editionId: string
       <input type="hidden" name="version" value={version} />
       <input type="hidden" name="month" value={month} />
       <Button type="submit" variant="text" loading={pending} loadingLabel="Discarding…">Discard draft</Button>
+      <Problem state={state} />
+    </form>
+  );
+}
+
+/** Accept into the catalog: the edition label decides which edition the race lands in (existing one reused). */
+export function AcceptProposalForm({ proposalId, version, month, defaultLabel, blockedBy }: { proposalId: string; version: number; month: string; defaultLabel: string; blockedBy: string | null }) {
+  const [state, action, pending] = useActionState(acceptProposalAction, null);
+  const reasonId = `accept-reason-${proposalId}`;
+  return (
+    <form action={action} className="uss-hub-accept">
+      <input type="hidden" name="proposalId" value={proposalId} />
+      <input type="hidden" name="version" value={version} />
+      <input type="hidden" name="month" value={month} />
+      <label className="uss-field-label" htmlFor={`edition-${proposalId}`}>Edition</label>
+      <input id={`edition-${proposalId}`} className="uss-control" name="editionLabel" defaultValue={defaultLabel} maxLength={80} required />
+      <span className="uss-hub-actions">
+        <Button type="submit" variant="primary" loading={pending} loadingLabel="Accepting…" disabled={blockedBy !== null} aria-describedby={blockedBy ? reasonId : undefined}>Accept into catalog</Button>
+        {blockedBy && <span id={reasonId} className="uss-hub-reason">{blockedBy}</span>}
+      </span>
       <Problem state={state} />
     </form>
   );

@@ -322,3 +322,17 @@ export async function rejectProposal(f: FormData): Promise<void> {
   if (!r.found) fail("RACE_NOT_FOUND");
   if (r.version === null) fail("RACE_CONFLICT");
 }
+
+export async function acceptProposal(f: FormData): Promise<void> {
+  const access = await requireCatalogManager();
+  const id = str(f, "proposalId"), version = Number(str(f, "version")), editionLabel = str(f, "editionLabel");
+  if (!isUuid(id) || !Number.isInteger(version)) fail("RACE_NOT_FOUND");
+  if (editionLabel.length < 1 || editionLabel.length > 80 || !SAFE_TEXT.test(editionLabel)) fail("RACE_INVALID", { editionLabel: "Enter the edition, for example 2027 (up to 80 characters)." });
+  const r = await repo.acceptPendingProposal(access.auth.account.id, id, version, editionLabel);
+  if (!r.authorized) fail("RACE_FORBIDDEN");
+  if (!r.found) fail("RACE_NOT_FOUND");
+  if (r.blocked === "edition_closed") fail("RACE_INVALID", { editionLabel: "That edition is cancelled or archived. Use a different edition label." });
+  if (r.blocked === "category_archived") fail("RACE_INVALID", { editionLabel: "This category is archived for that edition. Check the catalog before accepting." });
+  if (!r.hasSource) fail("RACE_INVALID", { accept: "Needs official link. Ask the member for the race website or Instagram, or reject with a reason." });
+  if (r.version === null) fail("RACE_CONFLICT");
+}
