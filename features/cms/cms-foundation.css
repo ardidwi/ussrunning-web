@@ -909,3 +909,49 @@
 /* UX audit C01: Control Room overview metrics only, not Race Hub. */
 .uss-control-room-stat dd { font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .uss-control-room-stat dt { line-height: 1.5; }
+
+/* UX density pass: Members table only; leave Race Hub and other table variants alone. */
+.uss-admin-workspace[aria-labelledby="members-heading"] .uss-admin-table {
+  font-variant-numeric: tabular-nums;
+  line-height: 1.5;
+}
+.uss-admin-workspace[aria-labelledby="members-heading"] .uss-admin-table thead th {
+  height: 44px;
+  padding-block: var(--space-2);
+}
+.uss-admin-workspace[aria-labelledby="members-heading"] .uss-admin-table tbody :is(th, td) {
+  vertical-align: middle;
+}
+.uss-admin-workspace[aria-labelledby="members-heading"] .uss-admin-table tbody th {
+  font-weight: 700;
+}
+.uss-admin-workspace[aria-labelledby="members-heading"] .uss-admin-table code {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.uss-admin-workspace[aria-labelledby="members-heading"] .uss-admin-row-action .uss-button {
+  min-height: 44px;
+}
+@media (min-width: 768px) {
+  .uss-admin-workspace[aria-labelledby="members-heading"] .uss-admin-table tbody tr {
+    height: 64px;
+  }
+  .uss-admin-workspace[aria-labelledby="members-heading"] .uss-admin-table tbody :is(th, td) {
+    padding-block: var(--space-2);
+  }
+}
+.uss-admin-workspace[aria-labelledby="members-heading"] .uss-admin-table tbody tr:focus-within {
+  background: var(--uss-surface);
+  outline: 1px solid var(--uss-control-border);
+  outline-offset: -1px;
+}
+@media (hover: hover) and (pointer: fine) {
+  .uss-admin-workspace[aria-labelledby="members-heading"] .uss-admin-table tbody tr:hover {
+    background: var(--uss-bg);
+  }
+}
+@media (max-width: 767px) {
+  .uss-admin-workspace[aria-labelledby="members-heading"] .uss-admin-table tbody tr {
+    gap: var(--space-3);
+  }
+}

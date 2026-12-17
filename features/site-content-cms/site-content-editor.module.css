@@ -92,3 +92,12 @@
 .header h2, .preview h3 { font-size: var(--uss-type-lead); line-height: 1.4; }
 .header p { max-width: 65ch; line-height: 1.5; overflow-wrap: anywhere; }
 .status > span { white-space: normal; overflow-wrap: anywhere; }
+
+/* Keep website slot form errors readable; scope to the CSS module card. */
+.card :global(.uss-field-error) {
+  height: auto;
+  flex-basis: auto;
+  overflow: visible;
+  scrollbar-gutter: auto;
+}
+.card :global(.uss-field-error:empty) { height: 0; flex-basis: 0; }

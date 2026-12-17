@@ -66,3 +66,22 @@
   .uss-event-filters > div { min-width: 100%; }
   .uss-ops-toolbar .uss-event-filters { flex-basis: 100%; }
 }
+
+/* UX density pass: existing Events and Participants controls only. */
+.uss-event-editor-grid .uss-form-section .uss-field-error,
+.uss-ops-toolbar .uss-field-error {
+  height: auto;
+  flex-basis: auto;
+  overflow: visible;
+  scrollbar-gutter: auto;
+}
+.uss-event-editor-grid .uss-form-section .uss-field-error:empty,
+.uss-ops-toolbar .uss-field-error:empty {
+  height: 0;
+  flex-basis: 0;
+}
+.uss-ops-list article { gap: var(--space-4); }
+@media (min-width: 901px) {
+  .uss-ops-list article { padding: var(--space-4) var(--space-6); }
+}
+.uss-ops-actions .uss-button { min-height: 48px; }

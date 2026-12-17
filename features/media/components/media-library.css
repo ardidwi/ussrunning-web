@@ -44,3 +44,12 @@
 .uss-media-queue-item.is-done { opacity: 1; }
 .uss-media-queue-name, .uss-media-tile-copy small { line-height: 1.5; }
 .uss-media-filter-actions .uss-button { white-space: normal; }
+
+/* UX interaction pass: only the actionable media tile, not passive cards. */
+.uss-media-tile:active { border-color: var(--uss-focus); }
+@media (prefers-reduced-motion: no-preference) {
+  .uss-media-tile { transition: border-color 150ms ease, background-color 150ms ease; }
+}
+@media (hover: hover) and (pointer: fine) {
+  .uss-media-tile:hover { background: var(--uss-bg); }
+}
