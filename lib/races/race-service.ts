@@ -5,7 +5,7 @@ import { parseCatalogCsv, IMPORT_LIMITS, type ImportRow, type ImportRowError } f
 import { normalizeOfficialSource } from "@/features/race-journey/domain/official-source";
 import { requireRaceAccess, type RaceAccess } from "./race-access";
 import { RaceError, type RaceCode } from "./race-errors";
-import { parseDuration } from "./race-format";
+import { parseDuration, publishBlocker, PUBLISH_HELP } from "./race-format";
 import * as repo from "./race-repository";
 import type { CatalogEdition, EntryView, HubEdition, HubMonth, OwnProposal, PendingProposal, DraftEdition, CohortView, ImportRowInput } from "./race-types";
 import type { PopularEdition } from "./popular-sql";
@@ -297,7 +297,8 @@ export async function publishEdition(f: FormData): Promise<void> {
   const r = await repo.publishDraftEdition(access.auth.account.id, id, version);
   if (!r.authorized) fail("RACE_FORBIDDEN");
   if (!r.found) fail("RACE_NOT_FOUND");
-  if (!r.ready) fail("RACE_INVALID", { publish: "Add a start date and at least one category before publishing." });
+  const blocked = publishBlocker({ startDate: r.hasDate, categories: r.hasCategory, officialLink: r.hasSource });
+  if (blocked) fail("RACE_INVALID", { publish: `${blocked}. ${PUBLISH_HELP}` });
   if (r.version === null) fail("RACE_CONFLICT");
 }
 
@@ -319,5 +320,19 @@ export async function rejectProposal(f: FormData): Promise<void> {
   const r = await repo.rejectPendingProposal(access.auth.account.id, id, version, reason);
   if (!r.authorized) fail("RACE_FORBIDDEN");
   if (!r.found) fail("RACE_NOT_FOUND");
+  if (r.version === null) fail("RACE_CONFLICT");
+}
+
+export async function acceptProposal(f: FormData): Promise<void> {
+  const access = await requireCatalogManager();
+  const id = str(f, "proposalId"), version = Number(str(f, "version")), editionLabel = str(f, "editionLabel");
+  if (!isUuid(id) || !Number.isInteger(version)) fail("RACE_NOT_FOUND");
+  if (editionLabel.length < 1 || editionLabel.length > 80 || !SAFE_TEXT.test(editionLabel)) fail("RACE_INVALID", { editionLabel: "Enter the edition, for example 2027 (up to 80 characters)." });
+  const r = await repo.acceptPendingProposal(access.auth.account.id, id, version, editionLabel);
+  if (!r.authorized) fail("RACE_FORBIDDEN");
+  if (!r.found) fail("RACE_NOT_FOUND");
+  if (r.blocked === "edition_closed") fail("RACE_INVALID", { editionLabel: "That edition is cancelled or archived. Use a different edition label." });
+  if (r.blocked === "category_archived") fail("RACE_INVALID", { editionLabel: "This category is archived for that edition. Check the catalog before accepting." });
+  if (!r.hasSource) fail("RACE_INVALID", { accept: "Needs official link. Ask the member for the race website or Instagram, or reject with a reason." });
   if (r.version === null) fail("RACE_CONFLICT");
 }

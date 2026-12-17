@@ -182,3 +182,9 @@ a.uss-race-row-title:hover, a.uss-race-row-title:focus-visible { text-decoration
   .uss-hub-table td.num { text-align: left; }
   .uss-hub-table td[data-label]::before { content: attr(data-label); color: var(--uss-muted); font-size: var(--uss-type-caption); font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; }
 }
+
+/* Accept a member proposal (R1B): edition field, then accept or reject. */
+.uss-hub-proposal-actions { display: grid; gap: var(--space-3); min-width: min(100%, 15rem); }
+.uss-hub-accept { display: grid; gap: var(--space-2); margin: 0; }
+.uss-hub-accept .uss-control { min-height: 44px; margin: 0; max-width: 12rem; }
+.uss-hub-proposal-actions details summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; font-weight: 700; }

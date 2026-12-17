@@ -77,3 +77,12 @@ export const ENTRY_STATE_LABEL: Record<string, string> = {
   registered: "Registered (self-reported)",
   withdrawn: "Withdrawn",
 };
+
+/** The publish rule shown to admins; the server re-checks the same three facts in one statement (D02, D07). */
+export const PUBLISH_HELP = "A race needs a start date, at least one category and an official link before members can find it.";
+export function publishBlocker(has: { startDate: boolean; categories: boolean; officialLink: boolean }): string | null {
+  if (!has.startDate) return "Needs start date";
+  if (!has.categories) return "Needs a category";
+  if (!has.officialLink) return "Needs official link";
+  return null;
+}

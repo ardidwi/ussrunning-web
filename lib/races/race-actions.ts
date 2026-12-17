@@ -82,3 +82,6 @@ export async function archiveEditionAction(_: FormState, f: FormData): Promise<F
 export async function rejectProposalAction(_: FormState, f: FormData): Promise<FormState> {
   return staffForm(f, () => service.rejectProposal(f), catalogBack(f, "rejected"));
 }
+export async function acceptProposalAction(_: FormState, f: FormData): Promise<FormState> {
+  return staffForm(f, () => service.acceptProposal(f), catalogBack(f, "accepted"));
+}

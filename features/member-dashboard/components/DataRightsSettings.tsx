@@ -61,7 +61,7 @@ function ExportPanel({ adapter }: { adapter: DataRightsAdapters["exportData"] })
   return (
     <section className="uss-member-panel uss-data-rights-panel" aria-labelledby="data-export-heading">
       <h2 id="data-export-heading">Download your data</h2>
-      <p>Get a JSON file with your account, profile, consents, photo details, event registrations, attendance, passes and the
+      <p>Get a JSON file with your account, profile, consents, photo details, event registrations, attendance, passes, your races and race proposals, and the
         notifications we sent you. It never includes other members&apos; data or internal security records.</p>
       <Button onClick={run} loading={busy} loadingLabel="Preparing file…" variant="secondary">Download my data</Button>
       <p className={`uss-data-rights-notice ${notice ? `uss-tone-${notice.tone}` : ""}`} role={notice?.tone === "error" ? "alert" : "status"} aria-live="polite">

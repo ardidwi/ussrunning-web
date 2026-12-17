@@ -71,4 +71,11 @@ export interface DataExport {
   passes: Record<string, unknown>[];
   notifications: Record<string, unknown>[];
   dataRightsRequests: DeletionRequestDTO[];
+  /** Race Journey (039): own entries with target history, own proposals and links, links submitted to the catalog. */
+  races: {
+    instagramChoice: "no_account" | null;
+    entries: Record<string, unknown>[];
+    proposals: Record<string, unknown>[];
+    catalogLinksSubmitted: Record<string, unknown>[];
+  };
 }

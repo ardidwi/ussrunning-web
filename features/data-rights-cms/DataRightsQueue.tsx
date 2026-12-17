@@ -8,6 +8,8 @@ const SUMMARY_LABELS: Record<string, string> = {
   rolesRemoved: "Roles removed", passesRevoked: "Passes revoked", profilesErased: "Profile erased",
   avatarObjectsQueued: "Photo files", registrationsCancelled: "Upcoming registrations cancelled",
   registrationAnswersErased: "Registration answers erased", notificationsRedacted: "Notifications redacted",
+  raceEntriesErased: "Race entries erased", raceTargetRevisionsErased: "Race target history erased",
+  raceProposalsErased: "Race proposals erased", raceLinksUnlinked: "Race links unlinked", racePreferencesErased: "Race preferences erased",
 };
 
 /** Presentational queue; data loading lives in DataRightsWorkspace (or a fixture in development). */

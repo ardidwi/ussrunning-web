@@ -283,17 +283,25 @@ export async function insertCatalogImport(actor: string, rows: ImportRowInput[])
   ))[0];
 }
 
-/** Explicit admin publish (draft -> published). Needs a local start date and at least one active category. */
+/** A usable official source (D02): website or race Instagram that has not been rejected or marked stale. */
+const usableSource = (where: string) => `EXISTS(SELECT 1 FROM uss.race_sources rs WHERE ${where} AND rs.review_state IN ('unreviewed','verified'))`;
+
+/** Explicit admin publish (draft -> published). Needs a local start date, an active category and an official source (D02). */
 export async function publishDraftEdition(actor: string, editionId: string, version: number) {
-  return (await query<{ authorized: boolean; found: boolean; ready: boolean; version: number | null }>(
+  return (await query<{ authorized: boolean; found: boolean; hasDate: boolean; hasCategory: boolean; hasSource: boolean; version: number | null }>(
     `WITH auth AS (${staff}),
-      cur AS (SELECT ed.id, ed.status, ed.version, ed.local_start_date IS NOT NULL AND EXISTS(SELECT 1 FROM uss.race_categories c WHERE c.edition_id=ed.id AND c.state='active') ready
+      chk AS (SELECT ed.id, ed.status, ed.version, ed.local_start_date IS NOT NULL has_date,
+          EXISTS(SELECT 1 FROM uss.race_categories c WHERE c.edition_id=ed.id AND c.state='active') has_category,
+          ${usableSource("rs.edition_id=ed.id")} has_source
         FROM uss.race_editions ed WHERE ed.id=$3::uuid AND EXISTS(SELECT 1 FROM auth)),
+      cur AS (SELECT chk.*, has_date AND has_category AND has_source ready FROM chk),
       up AS (UPDATE uss.race_editions ed SET status='published', version=ed.version+1, updated_at=now() FROM cur
         WHERE ed.id=cur.id AND cur.ready AND ed.status='draft' AND ed.version=$4::int RETURNING ed.id, ed.version),
       aud AS (INSERT INTO uss.audit_logs(actor_account_id,action,entity_type,entity_id,change_summary)
         SELECT $1,'race.edition_published','race_edition',up.id,jsonb_build_object('from','draft','to','published','version',up.version) FROM up)
-     SELECT EXISTS(SELECT 1 FROM auth) authorized, EXISTS(SELECT 1 FROM cur WHERE status='draft') found, COALESCE((SELECT ready FROM cur),false) ready, (SELECT version FROM up) version`,
+     SELECT EXISTS(SELECT 1 FROM auth) authorized, EXISTS(SELECT 1 FROM cur WHERE status='draft') found,
+       COALESCE((SELECT has_date FROM cur),false) "hasDate", COALESCE((SELECT has_category FROM cur),false) "hasCategory",
+       COALESCE((SELECT has_source FROM cur),false) "hasSource", (SELECT version FROM up) version`,
     [actor, manageRoles(), editionId, version],
   ))[0];
 }
@@ -321,5 +329,63 @@ export async function rejectPendingProposal(actor: string, proposalId: string, v
         SELECT $1,'race.proposal_rejected','race_proposal',up.id,jsonb_build_object('version',up.version) FROM up)
      SELECT EXISTS(SELECT 1 FROM auth) authorized, EXISTS(SELECT 1 FROM cur) found, (SELECT version FROM up) version`,
     [actor, manageRoles(), proposalId, version, reason],
+  ))[0];
+}
+
+export type AcceptOutcome = {
+  authorized: boolean; found: boolean; hasSource: boolean; blocked: string | null; version: number | null;
+  editionId: string | null; categoryId: string | null; createdEdition: boolean; createdCategory: boolean; entryId: string | null;
+};
+/**
+ * Accept a pending member proposal into the catalog in one statement (spec R1B): reuse the series by name, reuse or create
+ * the edition (new editions are drafts; publishing stays a separate admin action), reuse or create the category, copy the
+ * proposal's usable links to the edition as unreviewed sources, create the proposer's entry from the proposal (skipped if
+ * they already have an active entry for that edition or are no longer active), mark the proposal accepted and audit it.
+ * D02: refused unless the resulting edition has an official source. Version-checked; nothing is written when blocked.
+ */
+export async function acceptPendingProposal(actor: string, proposalId: string, version: number, editionLabel: string): Promise<AcceptOutcome> {
+  return (await query<AcceptOutcome>(
+    `WITH auth AS (${staff}),
+      cur AS (SELECT p.* FROM uss.race_proposals p WHERE p.id=$3::uuid AND p.state='pending' AND EXISTS(SELECT 1 FROM auth) FOR UPDATE),
+      ex_series AS (SELECT s.id FROM uss.race_series s, cur WHERE s.normalized_name=cur.normalized_name AND s.archived_at IS NULL ORDER BY s.created_at, s.id LIMIT 1),
+      ex_ed AS (SELECT ed.id, ed.status FROM uss.race_editions ed JOIN ex_series s ON s.id=ed.series_id WHERE lower(btrim(ed.edition_label))=lower(btrim($5::text))),
+      ex_cat AS (SELECT c.id, c.edition_id, c.state FROM uss.race_categories c, ex_ed, cur
+        WHERE c.edition_id=ex_ed.id AND lower(btrim(c.category_label))=lower(btrim(cur.category_label))),
+      chk AS (SELECT cur.id,
+          ${usableSource("rs.proposal_id=cur.id")} OR EXISTS(SELECT 1 FROM ex_ed WHERE ${usableSource("rs.edition_id=ex_ed.id")}) has_source,
+          CASE WHEN EXISTS(SELECT 1 FROM ex_ed WHERE status IN ('cancelled','archived')) THEN 'edition_closed'
+               WHEN EXISTS(SELECT 1 FROM ex_cat WHERE state<>'active') THEN 'category_archived' END blocked
+        FROM cur),
+      go AS (SELECT chk.id FROM chk WHERE chk.has_source AND chk.blocked IS NULL AND EXISTS(SELECT 1 FROM cur WHERE cur.version=$4::int)),
+      new_series AS (INSERT INTO uss.race_series(canonical_name,normalized_name,created_by)
+        SELECT btrim(cur.race_name), cur.normalized_name, $1 FROM cur, go WHERE NOT EXISTS(SELECT 1 FROM ex_series) RETURNING id),
+      series AS (SELECT id FROM ex_series UNION ALL SELECT id FROM new_series),
+      new_ed AS (INSERT INTO uss.race_editions(series_id,edition_label,local_start_date,city,country_code,status,created_by)
+        SELECT series.id, btrim($5::text), cur.local_start_date, cur.city, cur.country_code, 'draft', $1 FROM series, cur, go
+        WHERE NOT EXISTS(SELECT 1 FROM ex_ed) RETURNING id),
+      ed AS (SELECT ex_ed.id, false created FROM ex_ed, go UNION ALL SELECT id, true FROM new_ed),
+      new_cat AS (INSERT INTO uss.race_categories(edition_id,category_label,discipline,distance_m)
+        SELECT ed.id, btrim(cur.category_label), cur.discipline, cur.distance_m FROM ed, cur WHERE NOT EXISTS(SELECT 1 FROM ex_cat) RETURNING id, edition_id),
+      cat AS (SELECT ex_cat.id, ex_cat.edition_id, false created FROM ex_cat, go UNION ALL SELECT id, edition_id, true FROM new_cat),
+      src AS (INSERT INTO uss.race_sources(edition_id,kind,original_url,normalized_url,submitted_by)
+        SELECT ed.id, rs.kind, rs.original_url, rs.normalized_url, rs.submitted_by FROM ed, cur, uss.race_sources rs
+        WHERE rs.proposal_id=cur.id AND rs.review_state IN ('unreviewed','verified') ON CONFLICT DO NOTHING RETURNING id),
+      entry AS (INSERT INTO uss.race_entries(account_id,edition_id,category_id,state,target_kind,target_seconds,support_interest,proposal_id)
+        SELECT cur.submitted_by, cat.edition_id, cat.id, cur.entry_state, cur.target_kind, cur.target_seconds, cur.support_interest, cur.id
+        FROM cur, cat, uss.accounts a WHERE a.id=cur.submitted_by AND a.status='active'
+        ON CONFLICT DO NOTHING RETURNING id),
+      rev AS (INSERT INTO uss.race_target_revisions(entry_id,target_kind,target_seconds,actor_account_id)
+        SELECT entry.id, cur.target_kind, cur.target_seconds, cur.submitted_by FROM entry, cur),
+      up AS (UPDATE uss.race_proposals p SET state='accepted', mapped_category_id=cat.id, reviewed_by=$1, reviewed_at=now(), review_reason=NULL,
+          updated_at=now(), version=p.version+1
+        FROM cat, go WHERE p.id=go.id RETURNING p.id, p.version),
+      aud AS (INSERT INTO uss.audit_logs(actor_account_id,action,entity_type,entity_id,change_summary)
+        SELECT $1,'race.proposal_accepted','race_proposal',up.id,jsonb_build_object('version',up.version,'editionId',(SELECT id FROM ed),
+          'categoryId',(SELECT id FROM cat),'createdEdition',(SELECT created FROM ed),'createdCategory',(SELECT created FROM cat),
+          'entryCreated',EXISTS(SELECT 1 FROM entry),'sourcesCopied',(SELECT count(*) FROM src)) FROM up)
+     SELECT EXISTS(SELECT 1 FROM auth) authorized, EXISTS(SELECT 1 FROM cur) found, COALESCE((SELECT has_source FROM chk),false) "hasSource",
+       (SELECT blocked FROM chk) blocked, (SELECT version FROM up) version, (SELECT id FROM ed) "editionId", (SELECT id FROM cat) "categoryId",
+       COALESCE((SELECT created FROM ed),false) "createdEdition", COALESCE((SELECT created FROM cat),false) "createdCategory", (SELECT id FROM entry) "entryId"`,
+    [actor, manageRoles(), proposalId, version, editionLabel],
   ))[0];
 }
