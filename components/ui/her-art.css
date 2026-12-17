@@ -1,0 +1,239 @@
+/* HER V2 art direction. Import after her-pages.css; hooks are MY USS only. */
+[data-theme="her"].uss-member-shell,
+[data-theme="her"] .uss-member-shell {
+  min-height: 100vh;
+  min-height: 100dvh;
+  background: var(--her-canvas);
+}
+[data-theme="her"] .uss-her-page {
+  min-width: 0;
+  color: var(--her-ink);
+}
+[data-theme="her"] .uss-her-heading {
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 18px;
+}
+[data-theme="her"] .uss-her-headline {
+  font-family: Impact, "Arial Narrow", "Liberation Sans Narrow", sans-serif;
+  font-size: clamp(2.625rem, 4.6vw, 4.25rem);
+  font-weight: 900;
+  line-height: 1;
+  letter-spacing: -.035em;
+  text-transform: uppercase;
+  color: var(--her-ink);
+  overflow-wrap: anywhere;
+  margin: 0;
+}
+[data-theme="her"] .uss-her-headline-accent {
+  display: block;
+  color: var(--her-focus);
+}
+[data-theme="her"] .uss-her-sticker {
+  display: inline-block;
+  padding: 5px 10px;
+  border: 1px solid var(--her-ink);
+  border-radius: 999px;
+  background: var(--her-sticker);
+  color: var(--her-ink);
+  font-size: var(--uss-type-caption, .8125rem);
+  font-weight: 800;
+  letter-spacing: .04em;
+  transform: rotate(3deg);
+}
+[data-theme="her"] .uss-her-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+  align-items: start;
+  gap: 18px;
+}
+[data-theme="her"] .uss-her-page .uss-her-hero-card {
+  position: relative;
+  min-width: 0;
+  padding: clamp(20px, 2.5vw, 28px);
+  background: linear-gradient(125deg, var(--her-attention-fill), var(--her-hero));
+  color: var(--her-ink);
+  --uss-muted: var(--her-ink);
+  --uss-text-muted: var(--her-ink);
+  border: 1px solid var(--her-border);
+  border-radius: var(--her-radius-card);
+  box-shadow: 0 5px 0 var(--her-border);
+}
+[data-theme="her"] .uss-her-hero-copy {
+  position: relative;
+  min-height: 136px;
+  padding-inline-end: 144px;
+  overflow-wrap: anywhere;
+}
+[data-theme="her"] .uss-her-hero-art[aria-hidden="true"] {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-end: 0;
+  width: 128px;
+  height: 128px;
+  background: url("/her/bloom-magenta.svg") center / contain no-repeat;
+  pointer-events: none;
+}
+[data-theme="her"] .uss-her-hero-title {
+  font-family: Impact, "Arial Narrow", "Liberation Sans Narrow", sans-serif;
+  font-size: clamp(2rem, 3.5vw, 3.125rem);
+  line-height: 1.05;
+  color: var(--her-ink);
+  overflow-wrap: anywhere;
+}
+[data-theme="her"] .uss-her-page .uss-her-hero-facts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  padding: 16px;
+  background: var(--her-attention-fill);
+  color: var(--her-ink);
+  border: 1px solid var(--her-border);
+  border-radius: var(--her-radius-compact);
+}
+[data-theme="her"] .uss-her-fact-value {
+  display: block;
+  font-family: Impact, "Arial Narrow", "Liberation Sans Narrow", sans-serif;
+  font-size: clamp(1.875rem, 3vw, 2.875rem);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.1;
+  color: var(--her-ink);
+  overflow-wrap: anywhere;
+}
+[data-theme="her"] .uss-her-page .uss-her-card-soft {
+  min-width: 0;
+  background: var(--her-secondary);
+  color: var(--her-ink);
+  --uss-muted: var(--her-muted);
+  --uss-text-muted: var(--her-muted);
+  border: 1px solid var(--her-border);
+  border-radius: var(--her-radius-card);
+  box-shadow: 0 4px 0 var(--her-divider);
+  overflow-wrap: anywhere;
+}
+[data-theme="her"] .uss-her-page .uss-her-card-surface {
+  background: var(--her-surface);
+  color: var(--her-ink);
+  border: 1px solid var(--her-border);
+  border-radius: var(--her-radius-card);
+  box-shadow: 0 4px 0 var(--her-divider);
+  min-width: 0;
+}
+[data-theme="her"] .uss-her-page .uss-her-chip {
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+  padding: 5px 10px;
+  border-radius: 6px;
+  border: 1px solid var(--her-ink);
+  background: var(--her-ink);
+  color: var(--her-white);
+  font-size: var(--uss-type-caption, .8125rem);
+  font-weight: 800;
+  overflow-wrap: anywhere;
+}
+[data-theme="her"] .uss-her-tagline {
+  color: var(--her-focus);
+  font-family: Georgia, "Times New Roman", serif;
+  font-style: italic;
+  font-weight: 700;
+  font-size: clamp(1.375rem, 2vw, 1.625rem);
+  line-height: 1.2;
+}
+[data-theme="her"] .uss-her-tip {
+  background: var(--her-sticker);
+  color: var(--her-ink);
+  border: 1px solid var(--her-border);
+  border-radius: var(--her-radius-compact);
+  padding: 16px;
+}
+[data-theme="her"] .uss-her-frame {
+  padding: 12px;
+  border: 2px solid var(--her-focus);
+  border-radius: var(--her-radius-card);
+  background: var(--her-secondary);
+  box-shadow: 0 5px 0 var(--her-hero);
+}
+[data-theme="her"] .uss-member-nav a[aria-current="page"] {
+  background: var(--her-header);
+  color: var(--her-wordmark);
+  border-color: var(--her-header);
+  border-radius: var(--her-radius-control);
+  box-shadow: 3px 3px 0 var(--her-action);
+}
+[data-theme="her"] .uss-her-page .uss-race-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  border-bottom: 1px solid var(--her-border);
+}
+[data-theme="her"] .uss-her-page .uss-race-tabs a {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 10px 12px;
+  color: var(--her-muted);
+  border-bottom: 3px solid transparent;
+}
+[data-theme="her"] .uss-her-page .uss-race-tabs a[aria-current="page"] {
+  color: var(--her-focus);
+  border-bottom-color: var(--her-action);
+  font-weight: 700;
+}
+[data-theme="her"] .uss-her-tab-count {
+  font-variant-numeric: tabular-nums;
+  font-size: var(--uss-type-caption, .8125rem);
+}
+[data-theme="her"] .uss-her-page .uss-button-primary:not(.uss-member-card, .uss-member-card *) {
+  color: var(--her-white);
+  background: var(--her-action-hover);
+  border-color: var(--her-focus);
+  box-shadow: 0 3px 0 var(--her-focus);
+  min-height: 44px;
+  transition: transform 120ms ease, box-shadow 120ms ease;
+}
+[data-theme="her"] .uss-her-page .uss-button-primary:not(.uss-member-card, .uss-member-card *):hover:not(:disabled, [aria-disabled="true"]) {
+  background: var(--her-focus);
+  color: var(--her-white);
+}
+[data-theme="her"] .uss-her-page .uss-button-primary:not(.uss-member-card, .uss-member-card *):active:not(:disabled, [aria-disabled="true"]) {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 var(--her-focus);
+}
+[data-theme="her"] .uss-her-page .uss-button-primary:not(.uss-member-card, .uss-member-card *):is(:disabled, [aria-disabled="true"]) {
+  background: var(--her-surface);
+  color: var(--her-muted);
+  opacity: 1;
+  box-shadow: none;
+}
+[data-theme="her"] .uss-her-page :is(.uss-button-primary, .uss-race-tabs a):not(.uss-member-card, .uss-member-card *):focus-visible {
+  outline: 3px solid var(--her-focus);
+  outline-offset: 3px;
+}
+@media (max-width: 1100px) {
+  [data-theme="her"] .uss-her-grid { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 767px) {
+  [data-theme="her"] .uss-her-heading { align-items: start; }
+  [data-theme="her"] .uss-her-heading > .uss-button-primary { width: 100%; }
+  [data-theme="her"] .uss-her-hero-copy { min-height: 84px; padding-inline-end: 76px; }
+  [data-theme="her"] .uss-her-hero-art[aria-hidden="true"] { width: 64px; height: 64px; }
+  [data-theme="her"] .uss-her-page .uss-her-hero-facts { padding: 12px; }
+}
+@media (max-width: 360px) {
+  [data-theme="her"] .uss-her-hero-copy { padding-inline-end: 0; min-height: 0; }
+  [data-theme="her"] .uss-her-hero-art[aria-hidden="true"] { display: none; }
+  [data-theme="her"] .uss-her-page .uss-her-hero-facts { grid-template-columns: minmax(0, 1fr); }
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-theme="her"] .uss-her-page .uss-button-primary:not(.uss-member-card, .uss-member-card *) { transition: none; }
+  [data-theme="her"] .uss-her-page .uss-button-primary:not(.uss-member-card, .uss-member-card *):active { transform: none; }
+}
+@media (forced-colors: active) {
+  [data-theme="her"] .uss-her-hero-art[aria-hidden="true"] { display: none; }
+  [data-theme="her"] .uss-member-nav a[aria-current="page"] { border: 2px solid currentColor; box-shadow: none; }
+  [data-theme="her"] .uss-her-page .uss-race-tabs a[aria-current="page"] { border-bottom-color: currentColor; }
+}
