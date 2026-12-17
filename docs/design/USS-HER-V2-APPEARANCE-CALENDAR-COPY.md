@@ -92,4 +92,3 @@ Use disabled reason visibly near CTA or omit CTA when appropriate; never expose 
 - Verify device behavior for Google draft, Apple/other .ics and reminder choices; no invented race times or false "Saved" feedback. Confirm actual handoff; initiation-only fallback if browser cannot observe completion.
 - Test all disabled reasons, multi-day date range and unknown save outcomes; export remains manual and privacy-minimized.
 - Owner reviews actual synthetic screenshots in both themes before activation. No theme resolver, settings, race, auth, profile, scanner or protected code edits. ChatGPT never merges.
-

@@ -1,0 +1,2 @@
+# Calendar golden fixtures: folded iCalendar lines keep significant trailing spaces (RFC 5545).
+docs/design/USS-CALENDAR-GOLDEN-FIXTURES.md -whitespace

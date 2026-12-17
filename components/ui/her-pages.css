@@ -290,18 +290,18 @@
   [data-theme="her"] .uss-race-next {
     background-size: 100% 100%, 128px 128px, 72px 72px;
   }
-  
+
   [data-theme="her"] .uss-member-identity {
     background-size: 100% 100%, 128px 128px;
   }
-  
+
   [data-theme="her"] .uss-member-panel,
   [data-theme="her"] .uss-race-next,
   [data-theme="her"] .uss-race-popular,
   [data-theme="her"] .uss-modal {
     border-radius: var(--her-radius-compact);
   }
-  
+
 }
 
 @media (forced-colors: active) {
@@ -309,9 +309,9 @@
   [data-theme="her"] .uss-member-identity {
     background-image: none;
   }
-  
+
   [data-theme="her"] .uss-member-card {
     box-shadow: none;
   }
-  
+
 }
