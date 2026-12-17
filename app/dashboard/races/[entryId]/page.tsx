@@ -2,7 +2,7 @@ import Link from "next/link";
 import { redirectIncompleteMember } from "@/features/member-onboarding/server";
 import { loadOwnEntry } from "@/lib/races/race-service";
 import { raceMessage } from "@/lib/races/race-errors";
-import { daysUntil, formatDateRange, formatDistance } from "@/lib/races/race-format";
+import { categoryText, daysUntil, formatDateRange } from "@/lib/races/race-format";
 import { loadOrNotFound } from "@/features/race-journey/components/load";
 import { SourceLinks, StaffPreviewBanner, StateTag, TargetText } from "@/features/race-journey/components/RaceParts";
 import { EditEntryForm, WithdrawForm } from "@/features/race-journey/components/RaceForms";
@@ -44,7 +44,7 @@ export default async function EntryPage({ params, searchParams }: { params: Prom
         <section className="uss-member-panel" aria-labelledby="facts-title">
           <h2 id="facts-title">Race facts</h2>
           <dl className="uss-race-facts">
-            <div><dt>Category</dt><dd>{e.categoryLabel} · {formatDistance(e.distanceM)}</dd></div>
+            <div><dt>Category</dt><dd>{categoryText(e.categoryLabel, e.distanceM)}</dd></div>
             <div><dt>Countdown</dt><dd className="uss-race-num">{days === null ? "Date to be confirmed" : past ? "Race date has passed" : days === 0 ? "Race day" : `${days} ${days === 1 ? "day" : "days"}`}</dd></div>
             <div><dt>Target</dt><dd><TargetText entry={e} /></dd></div>
             <div><dt>Status</dt><dd><StateTag state={e.state} /></dd></div>

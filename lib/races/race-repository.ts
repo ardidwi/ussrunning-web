@@ -198,7 +198,7 @@ export async function readReviewQueue(actor: string): Promise<{ authorized: bool
       COALESCE((SELECT jsonb_agg(d ORDER BY o, i) FROM (SELECT ${draftProjection} d, ed.local_start_date o, ed.id i FROM uss.race_editions ed JOIN uss.race_series s ON s.id=ed.series_id
         WHERE EXISTS(SELECT 1 FROM auth) AND ed.status='draft' ORDER BY ed.local_start_date NULLS LAST, ed.id LIMIT 200) q),'[]'::jsonb) drafts,
       COALESCE((SELECT jsonb_agg(d ORDER BY i) FROM (SELECT ${draftProjection} d, ed.id i FROM uss.race_editions ed JOIN uss.race_series s ON s.id=ed.series_id
-        WHERE EXISTS(SELECT 1 FROM auth) AND (ed.status='postponed' OR (ed.local_start_date IS NULL AND ed.status='published')) LIMIT 50) q),'[]'::jsonb) "datesToReview"`,
+        WHERE EXISTS(SELECT 1 FROM auth) AND (ed.status='postponed' OR (ed.local_start_date IS NULL AND ed.status IN ('draft','published'))) LIMIT 50) q),'[]'::jsonb) "datesToReview"`,
     [actor, readRoles()],
   ))[0];
 }

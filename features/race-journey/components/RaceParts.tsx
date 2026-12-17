@@ -1,7 +1,7 @@
 import Link from "next/link";
 import type { SourceView, EntryView } from "@/lib/races/race-types";
 import type { PopularEdition } from "@/lib/races/popular-sql";
-import { formatDateRange, formatDistance, formatDuration, formatLocalDate, formatPace, ENTRY_STATE_LABEL, daysUntil } from "@/lib/races/race-format";
+import { categoryText, formatDateRange, formatDuration, formatLocalDate, formatPace, ENTRY_STATE_LABEL, daysUntil } from "@/lib/races/race-format";
 
 /** Shown on every race screen while the switch is OFF: only super admins can see it. */
 export function StaffPreviewBanner({ what }: { what: string }) {
@@ -70,7 +70,7 @@ export function EntryRow({ entry }: { entry: EntryView }) {
       <div className="uss-race-row-date uss-race-num">{entry.startDate ? formatLocalDate(entry.startDate) : "Date TBC"}</div>
       <div className="uss-race-row-main">
         <Link href={`/dashboard/races/${entry.id}`} className="uss-race-row-title">{entry.raceName}</Link>
-        <span className="uss-race-muted">{entry.categoryLabel} · {formatDistance(entry.distanceM)} · {entry.discipline === "trail" ? "Trail" : "Road"}</span>
+        <span className="uss-race-muted">{categoryText(entry.categoryLabel, entry.distanceM)} · {entry.discipline === "trail" ? "Trail" : "Road"}</span>
       </div>
       <div className="uss-race-row-target"><span className="uss-race-label">Target</span> <TargetText entry={entry} /></div>
       <div className="uss-race-row-state"><StateTag state={entry.state} /></div>

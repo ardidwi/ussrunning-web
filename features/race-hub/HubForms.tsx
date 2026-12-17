@@ -10,7 +10,7 @@ import {
   type FormState,
 } from "@/lib/races/race-actions";
 import { raceMessage } from "@/lib/races/race-errors";
-import { formatDateRange, formatDistance } from "@/lib/races/race-format";
+import { categoryText, formatDateRange } from "@/lib/races/race-format";
 
 function Problem({ state, field }: { state: FormState; field?: string }) {
   const detail = field ? state?.fieldErrors?.[field] : undefined;
@@ -115,7 +115,7 @@ export function ImportPanel() {
                   <td className="num" data-label="Line">{r.line}</td>
                   <td data-label="Race"><strong>{r.raceName}</strong> <span className="uss-race-muted">{r.editionLabel}{r.city ? ` · ${r.city}` : ""}</span></td>
                   <td data-label="Date">{formatDateRange(r.localStartDate, r.localEndDate)}</td>
-                  <td data-label="Categories">{r.categories.map((c) => `${c.label} (${formatDistance(c.distanceM)})`).join(", ")}</td>
+                  <td data-label="Categories">{r.categories.map((c) => categoryText(c.label, c.distanceM)).join(", ")}</td>
                   <td data-label="Link">{r.officialSource ? (r.officialSource.kind === "instagram" ? "Instagram" : "Website") : "—"}</td>
                   <td data-label="Result">
                     <span className={`uss-hub-outcome-${r.outcome}`}>{OUTCOME[r.outcome]}</span>

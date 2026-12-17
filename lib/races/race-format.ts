@@ -31,6 +31,16 @@ export function formatPace(totalSeconds: number | null | undefined, distanceM: s
   return `${Math.floor(perKm / 60)}:${String(perKm % 60).padStart(2, "0")} /km`;
 }
 
+/** One category label without repeating itself: "10K", "Half Marathon · 21.0975 km", "Sprint · 7.5 km". */
+export function categoryText(label: string, distanceM: string | number): string {
+  const metres = typeof distanceM === "number" ? distanceM : Number(distanceM);
+  const km = Number((metres / 1000).toFixed(4));
+  const clean = label.trim();
+  if (clean.replace(/\s+/g, "").toUpperCase() === `${km}K`) return clean;
+  if (metres === 42195 || metres === 21097.5) return `${clean} · ${km} km`;
+  return `${clean} · ${formatDistance(metres)}`;
+}
+
 export function formatDistance(distanceM: string | number): string {
   const metres = typeof distanceM === "number" ? distanceM : Number(distanceM);
   if (!(metres > 0)) return "";

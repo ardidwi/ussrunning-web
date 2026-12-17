@@ -2,7 +2,7 @@ import Link from "next/link";
 import type { Query } from "@/features/history/query";
 import { attempt, loadCohort, loadHub, loadReviewQueue } from "@/lib/races/race-service";
 import { raceMessage } from "@/lib/races/race-errors";
-import { formatDateRange, formatDistance, formatDuration, formatLocalDate, ENTRY_STATE_LABEL } from "@/lib/races/race-format";
+import { categoryText, formatDateRange, formatDuration, formatLocalDate, ENTRY_STATE_LABEL } from "@/lib/races/race-format";
 import { SourceLinks, StaffPreviewBanner } from "@/features/race-journey/components/RaceParts";
 import { ArchiveButton, ImportPanel, PublishButton, RejectProposalForm } from "./HubForms";
 
@@ -43,7 +43,8 @@ async function MonthView({ query }: { query: Query }) {
   const r = await attempt(() => loadHub({ month: one(query, "month"), discipline: one(query, "discipline"), state: one(query, "state") }));
   if (!r.ok) return <Failure code={r.code} />;
   const h = r.data, s = h.summary, m = h.month.slice(0, 7);
-  const queueCount = (s.pendingProposals ?? 0) + (s.datesToReview ?? 0) + h.queue.drafts.length;
+  // An undated draft is both a draft and a date to confirm: count each edition once in the total.
+  const queueCount = (s.pendingProposals ?? 0) + new Set([...h.queue.drafts, ...h.queue.datesToReview].map((d) => d.editionId)).size;
   return (
     <div className="uss-hub">
       {h.preview && <StaffPreviewBanner what="Race Hub" />}
@@ -92,9 +93,9 @@ async function MonthView({ query }: { query: Query }) {
           <ul className="uss-hub-queue">
             <li><span>Member race proposals</span><strong className="uss-race-num">{s.pendingProposals ?? 0}</strong></li>
             <li><span>Draft editions (imports)</span><strong className="uss-race-num">{h.queue.drafts.length}</strong></li>
-            <li><span>Dates to confirm / postponed</span><strong className="uss-race-num">{s.datesToReview ?? 0}</strong></li>
+            <li><span>Dates to confirm / postponed</span><strong className="uss-race-num">{h.queue.datesToReview.length}</strong></li>
           </ul>
-          <p><Link href={href({ view: "catalog", month: m })}>Review catalog →</Link></p>
+          <p className="uss-hub-queue-link"><Link href={href({ view: "catalog", month: m })}>Review catalog →</Link></p>
           {h.canManage && <p><Link href={href({ view: "import", month: m })}>Import races from CSV →</Link></p>}
         </aside>
       </div>
@@ -126,7 +127,7 @@ async function Cohort({ editionId, month }: { editionId: string; month?: string 
         <h2 id="cat-title">Categories</h2>
         <ul className="uss-hub-bars">
           {c.categories.map((x) => (
-            <li key={x.label}><span>{x.label} <span className="uss-race-muted">{formatDistance(x.distanceM)}</span></span>
+            <li key={x.label}><span>{categoryText(x.label, x.distanceM)}</span>
               <span className="uss-hub-bar" aria-hidden="true"><span style={{ width: `${(x.entries / max) * 100}%` }} /></span>
               <strong className="uss-race-num">{x.entries}</strong></li>
           ))}
@@ -200,7 +201,7 @@ async function CatalogView({ month, saved }: { month?: string; saved?: string })
                 <tr key={p.id}>
                   <td data-label="Race"><strong>{p.raceName}</strong>{p.city ? <span className="uss-race-muted"> · {p.city}</span> : null}</td>
                   <td data-label="Date">{p.startDate ? formatLocalDate(p.startDate) : "TBC"}</td>
-                  <td data-label="Category">{p.categoryLabel} · {formatDistance(p.distanceM)} · {p.discipline}</td>
+                  <td data-label="Category">{categoryText(p.categoryLabel, p.distanceM)} · {p.discipline === "trail" ? "Trail" : "Road"}</td>
                   <td data-label="Links"><SourceLinks sources={p.sources} /></td>
                   <td data-label="Action">{q.canManage ? <RejectProposalForm proposalId={p.id} version={p.version} month={m} /> : "—"}</td>
                 </tr>
@@ -213,7 +214,7 @@ async function CatalogView({ month, saved }: { month?: string; saved?: string })
       <section className="uss-hub-panel" aria-labelledby="dates-title">
         <h2 id="dates-title">Dates to confirm / postponed <span className="uss-race-muted uss-race-num">{q.datesToReview.length}</span></h2>
         {q.datesToReview.length === 0 ? <p className="uss-race-muted">Nothing to confirm.</p> : (
-          <ul>{q.datesToReview.map((d) => <li key={d.editionId}>{d.raceName} {d.editionLabel} — {d.status}</li>)}</ul>
+          <ul>{q.datesToReview.map((d) => <li key={d.editionId}>{d.raceName} {d.editionLabel} — {d.status === "draft" ? "draft, no start date yet" : d.status === "postponed" ? "postponed" : "published without a date"}</li>)}</ul>
         )}
       </section>
     </div>

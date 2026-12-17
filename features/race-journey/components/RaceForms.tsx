@@ -3,7 +3,7 @@ import { useActionState, useState } from "react";
 import { Button, Field, Input } from "@/components/ui";
 import { addRaceAction, updateRaceAction, withdrawRaceAction, proposeRaceAction, noInstagramAction, type FormState } from "@/lib/races/race-actions";
 import { raceMessage } from "@/lib/races/race-errors";
-import { splitDuration, formatDistance } from "@/lib/races/race-format";
+import { splitDuration, categoryText } from "@/lib/races/race-format";
 import type { CatalogCategory, EntryView } from "@/lib/races/race-types";
 
 function FormError({ state }: { state: FormState }) {
@@ -68,7 +68,7 @@ export function AddEntryForm({ categories }: { categories: CatalogCategory[] }) 
         <legend>Category</legend>
         {categories.map((c) => (
           <label key={c.id} className="uss-race-choice">
-            <input type="radio" name="categoryId" value={c.id} defaultChecked={chosen === c.id} /> {c.label} · {formatDistance(c.distanceM)} · {c.discipline === "trail" ? "Trail" : "Road"}
+            <input type="radio" name="categoryId" value={c.id} defaultChecked={chosen === c.id} /> {categoryText(c.label, c.distanceM)} · {c.discipline === "trail" ? "Trail" : "Road"}
           </label>
         ))}
         {state?.fieldErrors?.categoryId && <p className="uss-field-error">{state.fieldErrors.categoryId}</p>}

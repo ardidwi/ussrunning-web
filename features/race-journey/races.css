@@ -39,6 +39,12 @@ a.uss-race-row-title:hover, a.uss-race-row-title:focus-visible { text-decoration
 .uss-race-tag-pending { border-color: var(--uss-warning); color: var(--uss-warning); }
 .uss-race-tag-withdrawn { color: var(--uss-text-muted, var(--uss-muted)); }
 .uss-race-side h2, .uss-race-popular h2, .uss-race-empty h2 { margin-bottom: var(--space-3); }
+/* Narrow side column: date and status on top, race and target below (never squeeze the race name). */
+.uss-race-side .uss-race-row { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "date state" "main main" "target target"; gap: var(--space-2); }
+.uss-race-side .uss-race-row-date { grid-area: date; }
+.uss-race-side .uss-race-row-main { grid-area: main; }
+.uss-race-side .uss-race-row-target { grid-area: target; }
+.uss-race-side .uss-race-row-state { grid-area: state; }
 
 .uss-race-sources { list-style: none; padding: 0; margin: var(--space-2) 0; display: flex; flex-wrap: wrap; gap: var(--space-3) var(--space-6); }
 .uss-race-sources li { display: flex; gap: var(--space-2); align-items: center; }
@@ -97,6 +103,7 @@ a.uss-race-row-title:hover, a.uss-race-row-title:focus-visible { text-decoration
 .uss-hub-bar span { display: block; height: 100%; background: var(--uss-text); }
 .uss-hub-queue { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-3); }
 .uss-hub-queue li { display: flex; justify-content: space-between; gap: var(--space-3); align-items: center; }
+.uss-hub-queue-link { margin-top: var(--space-6); }
 .uss-hub-tabs { display: flex; flex-wrap: wrap; gap: var(--space-2); border-bottom: 1px solid var(--uss-divider, var(--uss-border)); }
 .uss-hub-tabs a { min-height: 44px; display: inline-flex; align-items: center; padding: 0 var(--space-4); color: var(--uss-text-muted, var(--uss-muted)); text-decoration: none; border-bottom: 2px solid transparent; }
 .uss-hub-tabs a[aria-current="page"] { color: var(--uss-text); border-bottom-color: var(--uss-accent); }
