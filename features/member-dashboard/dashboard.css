@@ -200,7 +200,7 @@
 /* Settings tabs and read-only System Health. */
 .uss-settings-tabs { display: flex; flex-wrap: wrap; gap: var(--space-2); border-bottom: 1px solid var(--uss-border); }
 .uss-settings-tabs a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 var(--space-4); color: var(--uss-text); text-decoration: none; border-bottom: 3px solid transparent; font-size: var(--uss-type-label); font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; }
-.uss-settings-tabs a[aria-current="page"] { border-bottom-color: var(--red); }
+.uss-settings-tabs a[aria-current="page"] { border-bottom-color: var(--red); text-decoration: underline; text-underline-offset: 0.25em; }
 .uss-settings-tabs a:focus-visible { outline: 2px solid var(--uss-focus); outline-offset: 2px; }
 .uss-health-summary { display: flex; flex-wrap: wrap; gap: var(--space-2); margin: 0; }
 .uss-health-list { display: grid; gap: var(--space-3); margin: 0; padding: 0; list-style: none; }
@@ -213,6 +213,13 @@
 .uss-health-item p { margin: 0; }
 .uss-health-details { display: flex; flex-wrap: wrap; gap: var(--space-2); margin: 0; padding: 0; list-style: none; }
 .uss-health-details code { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: var(--uss-type-small); }
+/* Round 2: Control Room settings and health display only. */
+.uss-settings[aria-labelledby="settings-heading"] .uss-settings-tabs a { white-space: normal; overflow-wrap: anywhere; }
+.uss-settings[aria-labelledby="settings-heading"] .uss-settings-state p { max-width: 65ch; line-height: 1.6; }
+.uss-settings[aria-labelledby="settings-heading"] .uss-health-head > * { min-width: 0; overflow-wrap: anywhere; }
+.uss-settings[aria-labelledby="settings-heading"] .uss-health-item p { line-height: 1.5; }
+.uss-settings[aria-labelledby="settings-heading"] .uss-health-details li { min-width: 0; overflow-wrap: anywhere; }
+.uss-settings[aria-labelledby="settings-heading"] .uss-health-details code { font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 
 /* 6.5 admin operations overview. */
 .uss-admin-events { margin-bottom: var(--space-6); }
