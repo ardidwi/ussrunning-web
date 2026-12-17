@@ -210,6 +210,8 @@ a.uss-race-row-title:hover, a.uss-race-row-title:focus-visible { text-decoration
 .uss-hub-date-range p { grid-column: 1 / -1; }
 .uss-hub-filters .uss-hub-filter-actions { align-self: end; }
 .uss-hub-result, .uss-hub-date-range p { margin: 0; }
+.uss-hub-freshness { margin: calc(var(--space-2) * -1) 0 0; font-size: var(--uss-type-caption); }
+.uss-hub-link-button { padding: 0; border: 0; background: none; font: inherit; font-weight: 700; text-decoration: underline; cursor: pointer; }
 .uss-hub-pagination { margin-top: var(--space-4); justify-content: center; }
 .uss-hub-catalog-list { list-style: none; margin: var(--space-3) 0 0; padding: 0; }
 .uss-hub-catalog-row { border-top: 1px solid var(--uss-divider); padding-block: var(--space-4); }

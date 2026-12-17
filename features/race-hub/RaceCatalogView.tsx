@@ -4,6 +4,7 @@ import { SourceLinks, StaffPreviewBanner } from "@/features/race-journey/compone
 import { categoryText, formatDateRange } from "@/lib/races/race-format";
 import { attempt, loadStaffCatalog, loadStaffCatalogEdition } from "@/lib/races/race-service";
 import { CATALOG_STATUSES, type StaffCatalogEdition } from "@/lib/races/race-types";
+import { CatalogFilters } from "./CatalogFilters";
 import { HubFailure, HubPagination, HubTabs } from "./HubNavigation";
 import { catalogParams, hubHref, one } from "./hub-query";
 
@@ -31,45 +32,9 @@ export async function RaceCatalogView({ query }: { query: Query }) {
       {preview && <StaffPreviewBanner what="Race Hub" />}
       <CatalogHeading />
       <HubTabs view="race-catalog" />
-      <form key={hubHref({ ...params, page: null })} action="/admin" method="get" className="uss-hub-filters uss-hub-catalog-filters" aria-label="Race catalog filters">
-        <input type="hidden" name="module" value="races" />
-        <input type="hidden" name="view" value="race-catalog" />
-        <label>
-          Race name or city
-          <input className="uss-control" name="q" type="search" maxLength={80} defaultValue={filters.q} />
-        </label>
-        <label>
-          Discipline
-          <select className="uss-control" name="discipline" defaultValue={filters.discipline ?? ""}>
-            <option value="">All disciplines</option><option value="road">Road</option><option value="trail">Trail</option>
-          </select>
-        </label>
-        <label>
-          Publication status
-          <select className="uss-control" name="publication" defaultValue={filters.status}>
-            {CATALOG_STATUSES.map((status) => <option key={status} value={status}>{publicationLabels[status]}</option>)}
-            <option value="all">All statuses</option>
-          </select>
-        </label>
-        <fieldset className="uss-hub-date-range">
-          <legend>Date range</legend>
-          <label>From<input className="uss-control" name="from" type="date" defaultValue={filters.from ?? ""} /></label>
-          <label>To<input className="uss-control" name="to" type="date" defaultValue={filters.to ?? ""} /></label>
-          <p className="uss-race-muted">{filters.from || filters.to
-            ? <Link className="uss-race-tap" href={hubHref({ ...params, from: null, to: null, page: null })}>All dates</Link>
-            : "All dates, including dates to confirm."}</p>
-        </fieldset>
-        <label>
-          Sort by date
-          <select className="uss-control" name="sort" defaultValue={filters.sort}>
-            <option value="date-asc">Earliest first</option><option value="date-desc">Latest first</option>
-          </select>
-        </label>
-        <div className="uss-hub-filter-actions">
-          <button type="submit" className="uss-button uss-button-secondary">Search catalog</button>
-          <Link className="uss-race-tap" href={reset}>Reset filters</Link>
-        </div>
-      </form>
+      <CatalogFilters
+        values={{ q: filters.q, discipline: filters.discipline ?? "", publication: filters.status, from: filters.from ?? "", to: filters.to ?? "", sort: filters.sort }}
+        statuses={[...CATALOG_STATUSES.map((value) => ({ value, label: publicationLabels[value] })), { value: "all", label: "All statuses" }]} />
       <section className="uss-hub-panel" aria-label="Race catalog results">
         <p className="uss-hub-result uss-race-muted" role="status">{total} {total === 1 ? "race edition" : "race editions"}</p>
         {items.length === 0 ? (

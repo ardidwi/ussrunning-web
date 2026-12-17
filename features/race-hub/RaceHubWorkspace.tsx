@@ -48,6 +48,7 @@ async function MonthView({ query }: { query: Query }) {
       <HubTabs view="month" month={m} />
       <ActivityFilters values={{ month: m, discipline: h.discipline ?? "", state: h.state ?? "" }} today={h.today} />
       <p className="uss-race-muted uss-hub-result" role="status">{monthLabel(m)} · {activityDisciplineLabel(h.discipline)} · {h.state ? ENTRY_STATE_LABEL[h.state] : "All active"} · {s.editions} {editionLabel}</p>
+      <p className="uss-race-muted uss-hub-freshness">Data as of {s.asOf ? new Date(s.asOf).toLocaleString("en-GB", { timeZone: "Asia/Jakarta", hour: "2-digit", minute: "2-digit", day: "numeric", month: "short" }) : "now"} WIB · statuses are self-reported</p>
       <dl className="uss-hub-kpis" aria-label="Member activity totals">
         <div className="uss-hub-kpi"><dt>Race editions</dt><dd>{s.editions ?? 0}</dd><small>with at least one member</small></div>
         <div className="uss-hub-kpi"><dt>Unique runners</dt><dd>{s.uniqueRunners ?? 0}</dd><small>across all entries</small></div>
