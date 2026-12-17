@@ -107,7 +107,7 @@ a.uss-race-row-title:hover, a.uss-race-row-title:focus-visible { text-decoration
 .uss-hub-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; }
 .uss-hub-actions form { margin: 0; }
 .uss-hub-actions .uss-button { margin: 0; min-height: 44px; }
-.uss-hub-import textarea { width: 100%; min-height: 160px; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 13px; }
+.uss-hub-import textarea { width: 100%; min-height: 160px; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 16px; }
 .uss-hub-outcome-new_race { color: var(--uss-success-text); }
 .uss-hub-outcome-new_edition { color: var(--uss-text); }
 .uss-hub-outcome-already_in_catalog { color: var(--uss-text-muted, var(--uss-muted)); }
