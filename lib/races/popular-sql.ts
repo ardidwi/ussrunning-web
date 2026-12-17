@@ -14,7 +14,8 @@ export const ELIGIBLE_ENTRY_SQL = `e.state IN ('planning','registered') AND ed.s
 
 /**
  * $1 date: first local date to include (today in Asia/Jakarta, D07); $2 int: row limit (<= POPULAR_MAX_ROWS);
- * $3 text|null: discipline filter ('road'|'trail'). Ordered by members desc, then race date, then id (stable).
+ * $3 text|null: filter editions by their active categories ('road'|'trail'). Counts remain edition-wide.
+ * Ordered by members desc, then race date, then id (stable).
  */
 export const POPULAR_EDITIONS_SQL = `
 SELECT ed.id AS "editionId", s.canonical_name AS "raceName", ed.edition_label AS "editionLabel",
@@ -27,7 +28,13 @@ JOIN uss.race_categories c ON c.id = e.category_id AND c.edition_id = e.edition_
 JOIN uss.accounts a ON a.id = e.account_id
 WHERE ${ELIGIBLE_ENTRY_SQL} AND s.archived_at IS NULL
   AND ed.local_start_date >= $1::date
-  AND ($3::text IS NULL OR c.discipline = $3::text)
+  AND ($3::text IS NULL OR EXISTS (
+    SELECT 1
+    FROM uss.race_categories eligible_category
+    WHERE eligible_category.edition_id = ed.id
+      AND eligible_category.state = 'active'
+      AND eligible_category.discipline = $3::text
+  ))
 GROUP BY ed.id, s.canonical_name, ed.edition_label, ed.local_start_date, ed.city
 HAVING count(DISTINCT e.account_id) >= ${POPULAR_MIN_MEMBERS}
 ORDER BY members DESC, ed.local_start_date, ed.id

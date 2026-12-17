@@ -162,3 +162,19 @@ test("Member activity totals count distinct runners across editions and stay sta
   assert.deepEqual(plannedTrail.items, []);
   assert.ok((await repo.readStaffCatalogEdition(staff, noEntries)).edition);
 });
+
+test("popular: mixed-discipline editions keep one thresholded total across filters", async () => {
+  const mixed = await edition("Mixed Discipline Race", "2027-05-16");
+  const road = await category(mixed, "10K Road", "road", 10000);
+  const trail = await category(mixed, "17K Trail", "trail", 17000);
+
+  for (const [i, member] of (await members(7)).entries()) {
+    await entry(member, mixed, i < 5 ? road : trail, "registered");
+  }
+
+  for (const discipline of [null, "road", "trail"]) {
+    const rows = await popular("2027-05-01", 20, discipline);
+    const editionResult = rows.find((row) => row.editionId === mixed);
+    assert.equal(editionResult?.members, 7, `${discipline ?? "all disciplines"} must show the edition-wide total`);
+  }
+});
