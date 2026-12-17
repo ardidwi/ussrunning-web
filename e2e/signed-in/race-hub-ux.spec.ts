@@ -9,6 +9,12 @@ const evidence = "test-results/race-hub-ux/after";
 let month: string;
 
 async function seed(request: APIRequestContext) {
+  // A retry or a new worker reruns beforeAll: seed once per harness database.
+  const existing = await request.post("http://127.0.0.1:3141/sql", { data: {
+    query: "SELECT to_char(date_trunc('month', now() AT TIME ZONE 'Asia/Jakarta'),'YYYY-MM'), EXISTS(SELECT 1 FROM uss.race_series WHERE normalized_name='fixture road a')" } });
+  expect(existing.ok()).toBeTruthy();
+  const [[current, seeded]] = (await existing.json()).rows as [string, boolean | string][];
+  if (seeded === true || seeded === "t") { month = String(current); return; }
   const response = await request.post("http://127.0.0.1:3141/sql", {
     data: {
       query: `WITH day AS (SELECT date_trunc('month', now() AT TIME ZONE 'Asia/Jakarta')::date m),
@@ -84,11 +90,11 @@ test("UX-01 and UX-03: activity applies URL filters, keeps them on reload and co
   expect(new URL(page.url()).searchParams.get("discipline")).toBe("trail");
   await page.getByRole("link", { name: "Next month" }).click();
   await expect(totals).toHaveText(["1", "1", "1", "1"]);
-  await page.getByLabel("Status", { exact: true }).selectOption("planning");
+  await page.getByRole("combobox", { name: /^Status/ }).selectOption("planning");
   await expect(page.getByText("No matching races. Try changing or resetting your filters.")).toBeVisible();
   await page.getByRole("link", { name: "Member activity" }).click();
   await expect(summary(page)).toHaveText(/All disciplines · All active · 2 race editions/);
-  await page.getByLabel("Month", { exact: true }).selectOption(month.endsWith("-01") ? "02" : "01");
+  await page.getByRole("combobox", { name: /^Month/ }).selectOption(month.endsWith("-01") ? "02" : "01");
   await page.getByRole("link", { name: "This month", exact: true }).click();
   await expect(totals).toHaveText(["2", "3", "4", "3"]);
   await page.getByRole("group", { name: "Member activity filters" }).getByRole("link", { name: "Reset filters" }).click();
