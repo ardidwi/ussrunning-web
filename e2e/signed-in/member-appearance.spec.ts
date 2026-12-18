@@ -228,7 +228,7 @@ test.describe("USS HER member route evidence", () => {
   test("HER cursor on every MY USS route: states only under data-cursor=on, reduced motion, one reused sparkle", async ({ browser, request }) => {
     await sql(request, `UPDATE uss.member_profiles SET appearance_theme='her', cursor_effects=true,
       appearance_notice_seen_at=COALESCE(appearance_notice_seen_at, now()) WHERE account_id=ANY($1::uuid[])`, [[member, incomplete]]);
-    const cursorOf = (page: Page, selector: string) => page.locator(selector).first().evaluate((el) => getComputedStyle(el).cursor);
+    const cursorOf = (page: Page, selector: string) => page.locator(selector).first().evaluate((el) => getComputedStyle(el).cursor, undefined, { timeout: 10_000 });
     const desktop = async (persona: Persona) => {
       const opened = await open(browser, persona, 1440, 900);
       await opened.page.emulateMedia({ reducedMotion: "no-preference" });
@@ -244,7 +244,9 @@ test.describe("USS HER member route evidence", () => {
         await memberPage(page, path, "her");
         await expect(shell(page), path).toHaveAttribute("data-cursor", "on");
         expect(await cursorOf(page, "#member-content"), `${path} content`).toMatch(/cursor-default\.svg/);
-        expect(await cursorOf(page, "#member-content a[href]"), `${path} link`).toMatch(/cursor-hover\.svg/);
+        // Pointer variant on the page's first action, when it has one (the photo-less Member Card has no enabled action).
+        const action = page.locator("#member-content :is(a[href], button:not(:disabled))");
+        if (await action.count()) expect(await cursorOf(page, "#member-content :is(a[href], button:not(:disabled))"), `${path} action`).toMatch(/cursor-hover\.svg/);
       }
       // Member Card: the card body keeps the HER arrow, the QR area stays native.
       await memberPage(runner.page, "/dashboard/member-card", "her");
