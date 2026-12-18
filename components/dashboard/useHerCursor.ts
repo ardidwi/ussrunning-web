@@ -1,20 +1,5 @@
-"use client";
-
-import { useSyncExternalStore } from "react";
-
-const mediaQuery = "(hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) and (forced-colors: none)";
-
-function subscribe(onChange: () => void) {
-  const media = window.matchMedia(mediaQuery);
-  media.addEventListener("change", onChange);
-  return () => media.removeEventListener("change", onChange);
-}
-
-const unsubscribe = () => {};
-const disabledSubscription = () => unsubscribe;
-const inactive = () => false;
-const matches = () => window.matchMedia(mediaQuery).matches;
-
-export function useHerCursor(enabled: boolean): boolean {
-  return useSyncExternalStore(enabled ? subscribe : disabledSubscription, enabled ? matches : inactive, inactive);
-}
+/**
+ * Media conditions for the HER click burst: a real mouse-like pointer and no reduced-motion request. The cursor itself
+ * is pure CSS (components/ui/her-cursor.css) under [data-cursor="on"] and (hover: hover) and (pointer: fine).
+ */
+export const HER_BURST_MEDIA = "(hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) and (forced-colors: none)";

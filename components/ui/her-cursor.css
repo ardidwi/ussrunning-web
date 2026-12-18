@@ -1,28 +1,39 @@
-/* HER cursor only. Lead applies the preference attribute to the member theme
-   root or a contained preference subtree. Native controls take precedence. */
-@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) and (forced-colors: none) {
-  [data-theme="her"][data-cursor="on"],
-  [data-theme="her"] [data-cursor="on"] {
+/* USS HER cursor (owner prototype: pink flower arrow, lemon arrow on actions; plus a lemon pressed state).
+   Pure CSS, set from first paint: only under [data-cursor="on"] (the member's Cursor effects setting, rendered by the
+   server on the HER member shell) and only on devices with hover + a fine pointer. Reduced motion keeps these colours
+   (motion is only the click burst). Native text/select cursors, disabled feedback and the Member Card QR stay native. */
+@media (hover: hover) and (pointer: fine) and (forced-colors: none) {
+  [data-theme="her"][data-cursor="on"] {
     cursor: url("/her/cursor-default.svg") 3 2, auto;
   }
 
-  [data-theme="her"][data-cursor="on"] :is(a[href], button, [role="button"], [role="tab"], summary):not(:disabled):not([aria-disabled="true"]):not(.uss-member-card *),
-  [data-theme="her"] [data-cursor="on"] :is(a[href], button, [role="button"], [role="tab"], summary):not(:disabled):not([aria-disabled="true"]):not(.uss-member-card *) {
+  [data-theme="her"][data-cursor="on"] :is(a[href], button, [role="button"], [role="tab"], summary, label:has(input[type="radio"]), label:has(input[type="checkbox"])):not(:disabled):not([aria-disabled="true"]) {
     cursor: url("/her/cursor-hover.svg") 3 2, pointer;
   }
 
-  [data-theme="her"][data-cursor="on"] .uss-member-card {
-    cursor: auto;
+  [data-theme="her"][data-cursor="on"] :is(a[href], button, [role="button"], [role="tab"], summary, label:has(input[type="radio"]), label:has(input[type="checkbox"])):not(:disabled):not([aria-disabled="true"]):active {
+    cursor: url("/her/cursor-pressed.svg") 3 2, pointer;
   }
 
-  /* Revert to native input/control behavior, including resize handles. */
-  [data-theme="her"][data-cursor="on"] :is(input, select, textarea, [contenteditable="true"]),
-  [data-theme="her"] [data-cursor="on"] :is(input, select, textarea, [contenteditable="true"]) {
-    cursor: auto;
+  /* Field labels and plain text keep the HER arrow rather than the UA default arrow. */
+  [data-theme="her"][data-cursor="on"] label {
+    cursor: url("/her/cursor-default.svg") 3 2, auto;
   }
 
-  [data-theme="her"][data-cursor="on"] :is(:disabled, [aria-disabled="true"], [aria-disabled="true"] *),
-  [data-theme="her"] [data-cursor="on"] :is(:disabled, [aria-disabled="true"], [aria-disabled="true"] *) {
+  /* Native behaviour wins: text entry, selects, resize handles, disabled controls, and the QR code area. */
+  [data-theme="her"][data-cursor="on"] :is(input:not([type="radio"]):not([type="checkbox"]), textarea, [contenteditable="true"]) {
+    cursor: text;
+  }
+
+  [data-theme="her"][data-cursor="on"] select {
+    cursor: default;
+  }
+
+  [data-theme="her"][data-cursor="on"] :is(:disabled, [aria-disabled="true"], [aria-disabled="true"] *) {
     cursor: not-allowed;
+  }
+
+  [data-theme="her"][data-cursor="on"] :is(.uss-card-code-frame, .uss-card-code-frame *) {
+    cursor: auto;
   }
 }

@@ -136,7 +136,8 @@ test.describe("USS HER member route evidence", () => {
       await screenshot(user.page, "1440-her-appearance-notice");
       const html = await (await user.context.request.get(origin + "/dashboard/settings")).text();
       expect(html).not.toMatch(/"gender"|"female"|appearanceReason|automatic because female/i);
-      await expect(shell(user.page)).not.toHaveAttribute("data-cursor", "on");
+      // Cursor effects default on: the server renders the preference; CSS decides whether the device can show it.
+      await expect(shell(user.page)).toHaveAttribute("data-cursor", "on");
 
       await user.page.getByRole("radio", { name: "Automatic" }).focus();
       await user.page.keyboard.press("ArrowDown");
@@ -194,7 +195,8 @@ test.describe("USS HER member route evidence", () => {
             if (name === "member-card") {
               qrDiffs.set(theme, await qrPixels(runner.page, `${width}-${theme}-qr`));
             }
-            await expect(shell(runner.page)).not.toHaveAttribute("data-cursor", "on");
+            if (theme === "her") await expect(shell(runner.page)).toHaveAttribute("data-cursor", "on");
+            else await expect(shell(runner.page)).not.toHaveAttribute("data-cursor", "on");
             await screenshot(runner.page, `${width}-${theme}-${name}`);
           }
 
@@ -212,20 +214,6 @@ test.describe("USS HER member route evidence", () => {
           // The scanner evidence must show the camera controls, never the loading screen.
           await expect(staff.page.getByRole("button", { name: "Start camera" })).toBeVisible();
 
-          await runner.page.emulateMedia({ reducedMotion: "no-preference" });
-          if (width === 1440 && theme === "her") {
-            await expect(shell(runner.page)).toHaveAttribute("data-cursor", "on");
-            await expect(shell(runner.page)).toHaveCSS("cursor", /cursor-default\.svg/);
-            const radio = runner.page.getByRole("radio", { name: "USS HER" });
-            await expect(radio).toHaveCSS("cursor", "auto");
-            await runner.page.getByRole("heading", { level: 1 }).click();
-            await expect(runner.page.locator(".uss-her-click-sparkle")).toHaveCount(1);
-            await expect(runner.page.locator(".uss-her-click-sparkle")).toHaveCount(0);
-            await runner.page.emulateMedia({ reducedMotion: "reduce" });
-            await expect(shell(runner.page)).not.toHaveAttribute("data-cursor", "on");
-          } else {
-            await expect(shell(runner.page)).not.toHaveAttribute("data-cursor", "on");
-          }
           expect(errors).toEqual([]);
         } finally {
           await runner.context.close();
@@ -236,6 +224,78 @@ test.describe("USS HER member route evidence", () => {
       expect(qrDiffs.get("her")).toEqual(qrDiffs.get("classic"));
     });
   }
+
+  test("HER cursor on every MY USS route: states only under data-cursor=on, reduced motion, one reused sparkle", async ({ browser, request }) => {
+    await sql(request, `UPDATE uss.member_profiles SET appearance_theme='her', cursor_effects=true,
+      appearance_notice_seen_at=COALESCE(appearance_notice_seen_at, now()) WHERE account_id=ANY($1::uuid[])`, [[member, incomplete]]);
+    const cursorOf = (page: Page, selector: string) => page.locator(selector).first().evaluate((el) => getComputedStyle(el).cursor);
+    const desktop = async (persona: Persona) => {
+      const opened = await open(browser, persona, 1440, 900);
+      await opened.page.emulateMedia({ reducedMotion: "no-preference" });
+      return opened;
+    };
+    const runner = await desktop("member"), newcomer = await desktop("incomplete");
+    try {
+      const routes: [Page, string][] = [[runner.page, "/dashboard"], [runner.page, "/dashboard/profile"], [runner.page, "/dashboard/member-card"],
+        [runner.page, "/dashboard/events"], [runner.page, `/dashboard/registrations/${registration}?eventId=${event}`], [runner.page, "/dashboard/races"],
+        [runner.page, "/dashboard/races/new"], [runner.page, `/dashboard/races/${entry}`], [runner.page, "/dashboard/settings"],
+        [newcomer.page, "/dashboard/onboarding"]];
+      for (const [page, path] of routes) {
+        await memberPage(page, path, "her");
+        await expect(shell(page), path).toHaveAttribute("data-cursor", "on");
+        expect(await cursorOf(page, "#member-content"), `${path} content`).toMatch(/cursor-default\.svg/);
+        expect(await cursorOf(page, "#member-content a[href]"), `${path} link`).toMatch(/cursor-hover\.svg/);
+      }
+      // Member Card: the card body keeps the HER arrow, the QR area stays native.
+      await memberPage(runner.page, "/dashboard/member-card", "her");
+      expect(await cursorOf(runner.page, ".uss-card-code-frame")).toBe("auto");
+
+      // Pressed state: lemon variant while the mouse is held on an action (released elsewhere, so nothing navigates).
+      await memberPage(runner.page, "/dashboard/races", "her");
+      const add = runner.page.getByRole("link", { name: "+ Add a race" });
+      const box = (await add.boundingBox())!;
+      await runner.page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+      await runner.page.mouse.down();
+      expect(await add.evaluate((el) => getComputedStyle(el).cursor)).toMatch(/cursor-pressed\.svg/);
+      await runner.page.mouse.move(5, 5);
+      await runner.page.mouse.up();
+
+      // One burst per click on the SAME element; nothing left running afterwards; never on the QR.
+      const sparkles = runner.page.locator(".uss-her-click-sparkle"), playing = runner.page.locator(".uss-her-click-sparkle.is-playing");
+      await expect(sparkles).toHaveCount(1);
+      await expect(playing).toHaveCount(0);
+      for (let i = 0; i < 3; i++) await runner.page.getByRole("heading", { level: 1 }).click();
+      await expect(playing).toHaveCount(1);
+      await expect(sparkles).toHaveCount(1);
+      await expect(sparkles).toHaveAttribute("aria-hidden", "true");
+      await expect(sparkles).toHaveCSS("pointer-events", "none");
+      await expect(sparkles).toHaveCSS("position", "fixed");
+      await expect(playing).toHaveCount(0, { timeout: 2_000 });
+      expect(await sparkles.evaluate((el) => el.getAnimations().length)).toBe(0);
+      await expect(sparkles).toBeHidden();
+      await memberPage(runner.page, "/dashboard/member-card", "her");
+      await runner.page.locator(".uss-card-code-frame").click();
+      await expect(playing).toHaveCount(0);
+
+      // Reduced motion: cursor colours stay, no burst.
+      await memberPage(runner.page, "/dashboard/races", "her");
+      await runner.page.emulateMedia({ reducedMotion: "reduce" });
+      expect(await cursorOf(runner.page, "#member-content")).toMatch(/cursor-default\.svg/);
+      await runner.page.getByRole("heading", { level: 1 }).click();
+      await expect(playing).toHaveCount(0);
+
+      // Cursor effects off: no data-cursor, no HER cursor, no sparkle element.
+      await sql(request, "UPDATE uss.member_profiles SET cursor_effects=false WHERE account_id=$1", [member]);
+      await memberPage(runner.page, "/dashboard/races", "her");
+      await expect(shell(runner.page)).not.toHaveAttribute("data-cursor", "on");
+      expect(await cursorOf(runner.page, "#member-content")).not.toMatch(/her\/cursor/);
+      await expect(sparkles).toHaveCount(0);
+    } finally {
+      await sql(request, "UPDATE uss.member_profiles SET cursor_effects=true WHERE account_id=$1", [member]);
+      await runner.context.close();
+      await newcomer.context.close();
+    }
+  });
 
   test("Member Card PNG export is byte-identical from Classic and from the HER panel (no HER colours, frame or art)", async ({ browser, request }) => {
     // The harness has no media storage, so a member photo cannot be served and the real button stays disabled. This test

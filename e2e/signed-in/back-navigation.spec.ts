@@ -22,8 +22,8 @@ const hoursAgo = (hours: number) => new Date(Date.now() - hours * 3600_000);
 
 const IDLE_TITLE = "You were signed out after 2 hours without activity.";
 const adminShown = (page: Page) => expect(page.getByText(/Signed in as .* Super Admin/i).first()).toBeVisible();
-// The dashboard breadcrumb is the same in Classic and in the USS HER staff preview (headlines differ by theme).
-const dashboardShown = (page: Page) => expect(page.getByText("MY USS / YOUR CREW. YOUR NEXT RUN.").first()).toBeVisible();
+// The "Member identity" section exists in Classic and in the USS HER staff preview (headline and breadcrumb differ by theme).
+const dashboardShown = (page: Page) => expect(page.getByRole("region", { name: "Member identity" })).toBeVisible();
 const signInShown = (page: Page) => expect(page.getByRole("heading", { name: "Welcome back" })).toBeVisible();
 async function idleSignInShown(page: Page) {
   await expect(page).toHaveURL(/\/login\?.*reason=idle/);

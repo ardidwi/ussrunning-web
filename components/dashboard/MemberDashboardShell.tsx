@@ -4,7 +4,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState, useTransition, type PointerEvent, type ReactNode } from "react";
 import type { MemberTheme } from "@/lib/member/appearance-policy";
 import { AppearanceNotice } from "./AppearanceNotice";
-import { useHerCursor } from "./useHerCursor";
+import { HER_BURST_MEDIA } from "./useHerCursor";
 import { MemberThemeProvider } from "./member-theme";
 import { Button, Modal, ToastProvider } from "@/components/ui";
 import { PermissionGate } from "@/features/permissions/Permissions";
@@ -77,20 +77,26 @@ export default function MemberDashboardShell({
         : currentPath;
   const isCheckIn = currentPath === "/dashboard/check-in" || currentPath.startsWith("/dashboard/check-in/");
   const memberTheme = isCheckIn ? "classic" : theme;
-  const cursorOn = useHerCursor(memberTheme === "her" && cursorEffects);
-  const [sparkle, setSparkle] = useState<{ x: number; y: number; id: number } | null>(null);
-  const sparkleId = useRef(0);
-  useEffect(() => {
-    if (!sparkle) return;
-    const cleanup = window.setTimeout(() => setSparkle(null), 500);
-    return () => window.clearTimeout(cleanup);
-  }, [sparkle]);
+  // The cursor preference is rendered by the server (no hydration gap, same on every page); CSS alone decides whether the
+  // device can show it (hover + fine pointer). Reduced motion keeps the cursor colours and only skips the click burst.
+  const cursorOn = memberTheme === "her" && cursorEffects;
+  const sparkle = useRef<HTMLSpanElement>(null);
+  const sparkleTimer = useRef<number | undefined>(undefined);
+  useEffect(() => () => window.clearTimeout(sparkleTimer.current), []);
 
+  /** One reused, aria-hidden element; restarted per click, hidden again when its 400 ms animation ends (no idle loop). */
   function showClickSparkle(event: PointerEvent<HTMLDivElement>) {
-    if (!cursorOn || event.pointerType !== "mouse" || event.button !== 0 || !(event.target instanceof Element)) return;
-    if (event.target.closest("input, label, select, textarea, [contenteditable], .uss-member-card, :disabled, [aria-disabled=true]")) return;
-    sparkleId.current += 1;
-    setSparkle({ x: event.clientX, y: event.clientY, id: sparkleId.current });
+    const node = sparkle.current;
+    if (!node || event.pointerType !== "mouse" || event.button !== 0 || !(event.target instanceof Element)) return;
+    if (!window.matchMedia(HER_BURST_MEDIA).matches) return;
+    if (event.target.closest("input, select, textarea, [contenteditable], .uss-card-code-frame, :disabled, [aria-disabled=true]")) return;
+    node.classList.remove("is-playing");
+    node.style.left = `${event.clientX}px`;
+    node.style.top = `${event.clientY}px`;
+    void node.offsetWidth; // restart the CSS animation on the same element
+    node.classList.add("is-playing");
+    window.clearTimeout(sparkleTimer.current);
+    sparkleTimer.current = window.setTimeout(() => node.classList.remove("is-playing"), 600);
   }
 
   const items = showRaces
@@ -245,9 +251,8 @@ export default function MemberDashboardShell({
             </PermissionGate>
             {signOutAction && <MemberSignOut action={signOutAction} />}
           </Modal>
-          {cursorOn && sparkle &&
-            <span key={sparkle.id} aria-hidden="true" className="uss-her-click-sparkle"
-              style={{ left: sparkle.x, top: sparkle.y }} onAnimationEnd={() => setSparkle(null)} />}
+          {cursorOn && <span ref={sparkle} aria-hidden="true" className="uss-her-click-sparkle"
+            onAnimationEnd={(event) => event.currentTarget.classList.remove("is-playing")} />}
         </MemberNavigationGuard>
       </ToastProvider>
     </div>

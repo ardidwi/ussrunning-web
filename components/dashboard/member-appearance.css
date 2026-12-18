@@ -88,14 +88,20 @@
   font-weight: 700;
 }
 
+/* One reused click-burst element (aria-hidden, fixed, no pointer events). Hidden and idle until a click adds
+   .is-playing; the 400 ms animation ends and the class is removed again. Reduced motion: never shown. */
 .uss-her-click-sparkle {
   position: fixed;
   z-index: 5;
+  display: none;
   pointer-events: none;
-  width: 32px;
-  height: 32px;
+  width: 40px;
+  height: 30px;
   background: center / contain no-repeat url("/her/click-sparkle.svg");
-  animation: uss-her-click 420ms ease-out both;
+}
+.uss-her-click-sparkle.is-playing {
+  display: block;
+  animation: uss-her-click 400ms ease-out both;
 }
 
 @keyframes uss-her-click {
@@ -103,6 +109,6 @@
   to { transform: translate(-50%, -50%) scale(1.2); opacity: 0; }
 }
 
-@media (prefers-reduced-motion: reduce), (forced-colors: active) {
-  .uss-her-click-sparkle { display: none; animation: none; }
+@media (prefers-reduced-motion: reduce) {
+  .uss-her-click-sparkle, .uss-her-click-sparkle.is-playing { display: none; animation: none; }
 }

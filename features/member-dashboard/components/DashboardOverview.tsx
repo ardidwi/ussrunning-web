@@ -9,6 +9,11 @@ import type { MemberDashboardSummary } from "@/lib/member/dashboard-summary";
 import { MemberSummaryPanels } from "./MemberSummaryPanels";
 import { HerBloom } from "@/components/dashboard/PageTitle";
 import { HerCopy } from "@/components/dashboard/member-theme";
+/** First word of the saved name for the HER greeting; "runner" when no name is saved. */
+function firstName(displayName: string | null | undefined) {
+  return displayName?.trim().split(/\s+/)[0] || "runner";
+}
+
 export function DashboardOverview({
   member,
   registrations,
@@ -22,7 +27,7 @@ export function DashboardOverview({
     <>
       <header className="uss-member-intro">
         <p className="uss-member-kicker">
-          MY USS / YOUR CREW. YOUR NEXT RUN.
+          <HerCopy classic="MY USS / YOUR CREW. YOUR NEXT RUN." her="MY USS / OVERVIEW" />
           <span className="uss-her-only uss-her-sticker" aria-hidden="true">HER EDITION ✦</span>
         </p>
         <HerCopy
@@ -49,7 +54,7 @@ export function DashboardOverview({
           <div className="uss-her-hero-copy">
             <span className="uss-her-only uss-her-hero-art" aria-hidden="true" />
             <HerCopy classic={<p className="uss-member-kicker">MEMBER IDENTITY</p>}
-              her={<><p className="uss-member-kicker">YOUR USS</p><p className="uss-her-hero-title uss-her-greeting">Hello, runner.</p><p>Your membership is active.</p></>} />
+              her={<><p className="uss-member-kicker">YOUR USS</p><p className="uss-her-hero-title uss-her-greeting">Hello, {firstName(member.displayName)}.</p><p>Your membership is active.</p></>} />
           </div>
           <div className="uss-dashboard-person">
             <MemberAvatar

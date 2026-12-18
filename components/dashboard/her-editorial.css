@@ -176,8 +176,17 @@
 [data-theme="her"] .uss-member-identity .uss-her-hero-copy > p:not(.uss-member-kicker, .uss-her-greeting) { margin: 0; }
 @media (max-width: 1100px) { [data-theme="her"] .uss-her-overview { grid-template-columns: minmax(0, 1fr); } }
 
+/* Inner panels and empty/error/notice states inside HER cards: consistent padding (24px desktop, 16px phone) and no
+   stray child margins, so headings never touch the edge and there is no dead space at the bottom. */
+[data-theme="her"] .uss-member-content :is(.uss-empty-state, .uss-race-notice, .uss-race-preview, .uss-race-error, .uss-data-rights-request, .uss-registration-feedback, .uss-appearance-notice):not(.uss-member-card *) {
+  min-height: 0; padding: 24px; border-radius: var(--her-radius-control); }
+[data-theme="her"] .uss-member-content :is(.uss-empty-state, .uss-race-notice, .uss-race-preview, .uss-race-error, .uss-data-rights-request, .uss-registration-feedback, .uss-appearance-notice):not(.uss-member-card *) > :first-child { margin-top: 0; }
+[data-theme="her"] .uss-member-content :is(.uss-empty-state, .uss-race-notice, .uss-race-preview, .uss-race-error, .uss-data-rights-request, .uss-registration-feedback, .uss-appearance-notice):not(.uss-member-card *) > :last-child { margin-bottom: 0; }
+[data-theme="her"] .uss-member-panel .uss-empty-state:not(.uss-member-card *) { align-self: stretch; border: 1px solid #e5c4d4; }
+
 @media (max-width: 767px) {
   [data-theme="her"] .uss-member-header { height: 80px; min-height: 80px; }
+  [data-theme="her"] .uss-member-content :is(.uss-empty-state, .uss-race-notice, .uss-race-preview, .uss-race-error, .uss-data-rights-request, .uss-registration-feedback, .uss-appearance-notice):not(.uss-member-card *) { padding: 16px; }
   [data-theme="her"] .uss-her-lockup-word { font-size: 42px; }
   [data-theme="her"] .uss-her-lockup-flower { width: 22px; height: 22px; }
   [data-theme="her"] .uss-member-layout { min-height: calc(100dvh - 80px); }
